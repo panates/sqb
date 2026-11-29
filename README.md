@@ -246,5 +246,5 @@ SQB is available under the [BSD 3-Clause](LICENSE) license.
 [downloads-url]: https://npmjs.org/package/@sqb/builder
 [ci-test-image]: https://github.com/panates/sqb/actions/workflows/test.yml/badge.svg
 [ci-test-url]: https://github.com/panates/sqb/actions/workflows/test.yml
-[coveralls-image]: https://coveralls.io/repos/github/panates/sqb/badge.svg?branch=dev
-[coveralls-url]: https://coveralls.io/github/panates/sqb?branch=dev
+[coveralls-image]: https://coveralls.io/repos/github/panates/sqb/badge.svg?branch=main
+[coveralls-url]: https://coveralls.io/github/panates/sqb?branch=main
