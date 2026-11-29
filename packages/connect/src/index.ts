@@ -30,6 +30,7 @@ export * from './orm/decorators/index.decorator.js';
 export * from './orm/decorators/link.decorator.js';
 export * from './orm/decorators/primarykey.decorator.js';
 export * from './orm/decorators/transform.decorator.js';
+export type * from './orm/entity-path.type.js';
 export * from './orm/model/association.js';
 export * from './orm/model/association-field-metadata.js';
 export * from './orm/model/association-node.js';

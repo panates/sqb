@@ -16,13 +16,17 @@ import { CreateCommand } from './commands/create.command.js';
 import { DeleteCommand } from './commands/delete.command.js';
 import { FindCommand } from './commands/find.command.js';
 import { UpdateCommand } from './commands/update.command.js';
+import type {
+  EntityProjectionField,
+  EntitySortField,
+} from './entity-path.type.js';
 import { EntityMetadata } from './model/entity-metadata.js';
 import { extractKeyValues } from './util/extract-keyvalues.js';
 
 /** Options controlling which fields a `create`/`find`/`update` operation returns. */
-interface Projection {
+interface Projection<T = any> {
   /** Fields to include (or, prefixed with `-`, exclude) in the result - see `parseFieldsProjection`. */
-  projection?: string | string[];
+  projection?: EntityProjectionField<T> | EntityProjectionField<T>[];
 }
 
 /** Options controlling which rows an operation applies to. */
@@ -66,7 +70,8 @@ export namespace Repository {
   }
 
   /** Options for {@link Repository.create}/{@link Repository.createOnly}. */
-  export interface CreateOptions extends CommandOptions, Projection {}
+  export interface CreateOptions<T = any>
+    extends CommandOptions, Projection<T> {}
 
   /** Options for {@link Repository.count}. */
   export interface CountOptions extends CommandOptions, Filtering {}
@@ -81,18 +86,19 @@ export namespace Repository {
   export interface DeleteManyOptions extends CommandOptions, Filtering {}
 
   /** Options for {@link Repository.findById}. */
-  export interface FindOptions extends CommandOptions, Projection, Filtering {}
+  export interface FindOptions<T = any>
+    extends CommandOptions, Projection<T>, Filtering {}
 
   /** Options for {@link Repository.findOne}. */
-  export interface FindOneOptions extends FindOptions {
-    /** Column(s) to sort by (a leading `-` sorts descending); see `Select.orderBy`. */
-    sort?: string[];
+  export interface FindOneOptions<T = any> extends FindOptions<T> {
+    /** Field paths to sort by (a leading `-` sorts descending); see `Select.orderBy`. */
+    sort?: EntitySortField<T>[];
     /** Number of matching rows to skip before returning results. */
     offset?: number;
   }
 
   /** Options for {@link Repository.findMany}. */
-  export interface FindManyOptions extends FindOneOptions {
+  export interface FindManyOptions<T = any> extends FindOneOptions<T> {
     /** Maximum number of rows to return. */
     limit?: number;
     /** Adds `DISTINCT` to the generated query. */
@@ -106,8 +112,8 @@ export namespace Repository {
   }
 
   /** Options for {@link Repository.update}. */
-  export interface UpdateOptions
-    extends CommandOptions, Projection, Filtering {}
+  export interface UpdateOptions<T = any>
+    extends CommandOptions, Projection<T>, Filtering {}
 
   /** Options for {@link Repository.updateOnly}. */
   export interface UpdateOnlyOptions extends CommandOptions, Filtering {}
@@ -184,12 +190,15 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
    */
   create(
     input: PartialDTO<T>,
-    options: RequiredSome<Repository.CreateOptions, 'projection'>,
+    options: RequiredSome<Repository.CreateOptions<T>, 'projection'>,
   ): Promise<PartialDTO<T>>;
-  create(input: PartialDTO<T>, options?: Repository.CreateOptions): Promise<T>;
   create(
     input: PartialDTO<T>,
-    options?: Repository.CreateOptions,
+    options?: Repository.CreateOptions<T>,
+  ): Promise<T>;
+  create(
+    input: PartialDTO<T>,
+    options?: Repository.CreateOptions<T>,
   ): Promise<PartialDTO<T> | T> {
     return this._execute(async connection => {
       const keyValue = await this._create(input, {
@@ -214,7 +223,7 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
    */
   createOnly(
     input: PartialDTO<T>,
-    options?: StrictOmit<Repository.CreateOptions, keyof Projection>,
+    options?: StrictOmit<Repository.CreateOptions<T>, keyof Projection<T>>,
   ): Promise<any> {
     return this._execute(async connection => {
       const r = await this._create(input, {
@@ -310,15 +319,15 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
    */
   findById(
     keyValue: any | Record<string, any>,
-    options: RequiredSome<Repository.FindOptions, 'projection'>,
+    options: RequiredSome<Repository.FindOptions<T>, 'projection'>,
   ): Promise<PartialDTO<T> | undefined>;
   findById(
     keyValue: any | Record<string, any>,
-    options?: Repository.FindOptions,
+    options?: Repository.FindOptions<T>,
   ): Promise<T | undefined>;
   findById(
     keyValue: any | Record<string, any>,
-    options?: Repository.FindOptions,
+    options?: Repository.FindOptions<T>,
   ): Promise<PartialDTO<T> | T | undefined> {
     return this._execute(
       async connection => this._find(keyValue, { ...options, connection }),
@@ -333,11 +342,11 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
    * @return {Promise<PartialDTO<T> | undefined>} A promise that resolves with the found document or undefined if no document is found.
    */
   findOne(
-    options: RequiredSome<Repository.FindOneOptions, 'projection'>,
+    options: RequiredSome<Repository.FindOneOptions<T>, 'projection'>,
   ): Promise<PartialDTO<T> | undefined>;
-  findOne(options?: Repository.FindOneOptions): Promise<T | undefined>;
+  findOne(options?: Repository.FindOneOptions<T>): Promise<T | undefined>;
   findOne(
-    options?: Repository.FindOneOptions,
+    options?: Repository.FindOneOptions<T>,
   ): Promise<PartialDTO<T> | T | undefined> {
     return this._execute(
       async connection =>
@@ -356,11 +365,11 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
    * @return A Promise that resolves to an array of partial outputs of type T.
    */
   findMany(
-    options: RequiredSome<Repository.FindManyOptions, 'projection'>,
+    options: RequiredSome<Repository.FindManyOptions<T>, 'projection'>,
   ): Promise<PartialDTO<T>[]>;
-  findMany(options?: Repository.FindManyOptions): Promise<T[]>;
+  findMany(options?: Repository.FindManyOptions<T>): Promise<T[]>;
   findMany(
-    options?: Repository.FindManyOptions,
+    options?: Repository.FindManyOptions<T>,
   ): Promise<(PartialDTO<T> | T)[]> {
     return this._execute(
       async connection => this._findMany({ ...options, connection }),
@@ -380,17 +389,17 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
   update(
     keyValue: any | Record<string, any>,
     input: PatchDTO<T>,
-    options: RequiredSome<Repository.UpdateOptions, 'projection'>,
+    options: RequiredSome<Repository.UpdateOptions<T>, 'projection'>,
   ): Promise<PartialDTO<T> | undefined>;
   update(
     keyValue: any | Record<string, any>,
     input: PatchDTO<T>,
-    options?: Repository.UpdateOptions,
+    options?: Repository.UpdateOptions<T>,
   ): Promise<T | undefined>;
   update(
     keyValue: any | Record<string, any>,
     input: PatchDTO<T>,
-    options?: Repository.UpdateOptions,
+    options?: Repository.UpdateOptions<T>,
   ): Promise<PartialDTO<T> | T | undefined> {
     return this._execute(async connection => {
       const opts = { ...options, connection };
@@ -464,7 +473,7 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
   /** Inserts a new row via `CreateCommand`, returning its primary key value(s) when `options.returning` is set. */
   protected async _create(
     values: PartialDTO<T>,
-    options: Repository.CreateOptions & {
+    options: Repository.CreateOptions<T> & {
       connection: SqbConnection;
       returning?: boolean;
     },
@@ -529,7 +538,7 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
 
   /** Runs a find query via `FindCommand`, returning all matching (converted) rows. */
   protected async _findMany(
-    options: Repository.FindManyOptions & {
+    options: Repository.FindManyOptions<T> & {
       connection: SqbConnection;
     },
   ): Promise<PartialDTO<T>[]> {
@@ -541,7 +550,7 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
 
   /** Runs {@link Repository._findMany} limited to one row, returning it (or `undefined`). */
   protected async _findOne(
-    options: Repository.FindOneOptions & {
+    options: Repository.FindOneOptions<T> & {
       connection: SqbConnection;
     },
   ): Promise<PartialDTO<T> | undefined> {
@@ -555,7 +564,7 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
   /** Finds the single row matching `keyValue` (plus any `options.filter`). */
   protected async _find(
     keyValue: any | Record<string, any>,
-    options: Repository.FindOptions & {
+    options: Repository.FindOptions<T> & {
       connection: SqbConnection;
     },
   ): Promise<PartialDTO<T> | undefined> {
@@ -604,7 +613,7 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
   protected async _update(
     keyValue: any | Record<string, any>,
     values: PatchDTO<T>,
-    options: Repository.UpdateOptions & {
+    options: Repository.UpdateOptions<T> & {
       connection: SqbConnection;
     },
   ): Promise<Record<string, any> | undefined> {
