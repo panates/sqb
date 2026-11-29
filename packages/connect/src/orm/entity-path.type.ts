@@ -1,3 +1,5 @@
+import type { PartialDTO } from 'ts-gems';
+
 /** Value types an entity path stops at: they hold data, not further fields. */
 type PathLeaf =
   | string
@@ -61,3 +63,77 @@ export type EntitySortField<T> =
  */
 export type EntityProjectionField<T> =
   `${'' | '+' | '-'}${EntityPath<T>}` | (string & {});
+
+/** A projection item without its `+`/`-` prefix. */
+type Unsigned<P> = P extends `${'+' | '-'}${infer R}` ? R : P;
+
+/** The first segment of a dotted path. */
+type HeadOf<P> = P extends `${infer H}.${string}` ? H : P;
+
+/** The sub-paths below field `K` in the projection items `P` (`'name'` out of `'country.name'`). */
+type SubItemsOf<P, K extends string> = P extends unknown
+  ? Unsigned<P> extends `${K}.${infer R}`
+    ? R
+    : never
+  : never;
+
+/** The fields one projection level removes: a `-` prefix drops the whole field. */
+type ExcludedOf<P> = HeadOf<Unsigned<Extract<P, `-${string}`>>>;
+
+/** The fields one projection level names to include, with or without `+`. */
+type ListedOf<P> = HeadOf<Unsigned<Exclude<P, `-${string}`>>>;
+
+/** Whether one projection level names a field without a prefix, which turns off the default fields. */
+type PicksOnly<P> = [Exclude<P, `${'+' | '-'}${string}`>] extends [never]
+  ? false
+  : true;
+
+/** The result type of one field value under its sub-projection `S`. */
+type ProjectedValue<V, S extends string> =
+  | Extract<V, null>
+  | (NonNullable<V> extends infer N
+      ? N extends PathLeaf
+        ? N
+        : N extends readonly (infer E)[]
+          ? ProjectedValue<E, S>[]
+          : [S] extends [never]
+            ? PartialDTO<N>
+            : ProjectedLevel<N, S>
+      : never);
+
+/** The result type of one projection level of entity type `T`. */
+type ProjectedLevel<T, P extends string> = {
+  [
+    K in keyof T & string as K extends ExcludedOf<P>
+      ? never
+      : NonNullable<T[K]> extends Function
+        ? never
+        : PicksOnly<P> extends true
+          ? K extends ListedOf<P>
+            ? K
+            : never
+          : K
+  ]?: ProjectedValue<T[K], SubItemsOf<P, K>>;
+};
+
+/**
+ * The result type of a repository call on entity type `T` with the
+ * projection items `P`, following what `FindCommand` selects:
+ *
+ * - When a level names a field without a prefix, only the named fields
+ *   come back (`['givenName', 'country.name']`).
+ * - When it names fields only with `+` or `-`, the default fields come back,
+ *   `+` fields are added and `-` fields are left out.
+ * - A dotted path applies the same rules one level down, in the object or
+ *   link target the first segment names.
+ *
+ * Fields stay optional, as in `PartialDTO<T>`. The type cannot see which
+ * fields are `exclusive`, so in the default case it keeps them. When a
+ * projection item is not a known path (a runtime string, or the comma or
+ * bracket forms), the result falls back to `PartialDTO<T>`.
+ */
+export type ProjectedDTO<T, P extends string> = string extends P
+  ? PartialDTO<T>
+  : [Exclude<P, `${'' | '+' | '-'}${EntityPath<T>}`>] extends [never]
+    ? ProjectedLevel<T, P>
+    : PartialDTO<T>;

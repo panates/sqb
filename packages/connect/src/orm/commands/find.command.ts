@@ -154,7 +154,7 @@ export class FindCommand {
       tableAlias?: string;
       converter?: RowConverter;
       entity?: EntityMetadata;
-      projection?: FieldsProjection | string | string[];
+      projection?: FieldsProjection | string | readonly string[];
       sort?: string[];
       prefix?: string;
       suffix?: string;
@@ -166,8 +166,8 @@ export class FindCommand {
 
     const projection =
       typeof opts.projection === 'string' || Array.isArray(opts.projection)
-        ? parseFieldsProjection(opts.projection)
-        : opts.projection;
+        ? parseFieldsProjection(opts.projection as string | readonly string[])
+        : (opts.projection as FieldsProjection | undefined);
     const defaultFields =
       !projection || !Object.values(projection).find(p => !p.sign);
 

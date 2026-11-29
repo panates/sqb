@@ -36,10 +36,10 @@ export namespace FieldsProjection {
  * @throws {TypeError} If a field path segment doesn't match the expected identifier format.
  */
 export function parseFieldsProjection(
-  projection: string | string[],
+  projection: string | readonly string[],
   keepCase?: boolean,
 ): FieldsProjection | undefined {
-  const arr = Array.isArray(projection) ? projection : [projection];
+  const arr = typeof projection === 'string' ? [projection] : projection;
   if (!(arr && arr.length)) return;
   const out = new FieldsProjection();
   for (let s of arr) {

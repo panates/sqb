@@ -1,12 +1,6 @@
 import { LogicalOperator, type TableName } from '@sqb/builder';
 import { AsyncEventEmitter, TypedEventEmitterClass } from 'strict-typed-events';
-import type {
-  PartialDTO,
-  PatchDTO,
-  RequiredSome,
-  StrictOmit,
-  Type,
-} from 'ts-gems';
+import type { PartialDTO, PatchDTO, StrictOmit, Type } from 'ts-gems';
 import { FieldInfoMap } from '../client/field-info-map.js';
 import type { SqbClient } from '../client/sqb-client.js';
 import type { SqbConnection } from '../client/sqb-connection.js';
@@ -19,6 +13,7 @@ import { UpdateCommand } from './commands/update.command.js';
 import type {
   EntityProjectionField,
   EntitySortField,
+  ProjectedDTO,
 } from './entity-path.type.js';
 import { EntityMetadata } from './model/entity-metadata.js';
 import { extractKeyValues } from './util/extract-keyvalues.js';
@@ -26,7 +21,12 @@ import { extractKeyValues } from './util/extract-keyvalues.js';
 /** Options controlling which fields a `create`/`find`/`update` operation returns. */
 interface Projection<T = any> {
   /** Fields to include (or, prefixed with `-`, exclude) in the result - see `parseFieldsProjection`. */
-  projection?: EntityProjectionField<T> | EntityProjectionField<T>[];
+  projection?: EntityProjectionField<T> | readonly EntityProjectionField<T>[];
+}
+
+/** A `projection` option holding the items `P`, as one string or an array. */
+interface ProjectionOf<P extends string> {
+  projection: P | readonly P[];
 }
 
 /** Options controlling which rows an operation applies to. */
@@ -188,10 +188,10 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
    * @returns {Promise<PartialDTO<T>>} A promise that resolves to the created resource
    * @throws {Error} if an unknown error occurs while creating the resource
    */
-  create(
+  create<const P extends EntityProjectionField<T>>(
     input: PartialDTO<T>,
-    options: RequiredSome<Repository.CreateOptions<T>, 'projection'>,
-  ): Promise<PartialDTO<T>>;
+    options: Omit<Repository.CreateOptions<T>, 'projection'> & ProjectionOf<P>,
+  ): Promise<ProjectedDTO<T, P>>;
   create(
     input: PartialDTO<T>,
     options?: Repository.CreateOptions<T>,
@@ -317,10 +317,10 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
    * @param {Repository.FindOneOptions} [options] - The options for the find query.
    * @return {Promise<PartialDTO<T | undefined>>} - A promise resolving to the found document, or undefined if not found.
    */
-  findById(
+  findById<const P extends EntityProjectionField<T>>(
     keyValue: any | Record<string, any>,
-    options: RequiredSome<Repository.FindOptions<T>, 'projection'>,
-  ): Promise<PartialDTO<T> | undefined>;
+    options: Omit<Repository.FindOptions<T>, 'projection'> & ProjectionOf<P>,
+  ): Promise<ProjectedDTO<T, P> | undefined>;
   findById(
     keyValue: any | Record<string, any>,
     options?: Repository.FindOptions<T>,
@@ -341,9 +341,9 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
    * @param {Repository.FindOneOptions} options - The options for the query.
    * @return {Promise<PartialDTO<T> | undefined>} A promise that resolves with the found document or undefined if no document is found.
    */
-  findOne(
-    options: RequiredSome<Repository.FindOneOptions<T>, 'projection'>,
-  ): Promise<PartialDTO<T> | undefined>;
+  findOne<const P extends EntityProjectionField<T>>(
+    options: Omit<Repository.FindOneOptions<T>, 'projection'> & ProjectionOf<P>,
+  ): Promise<ProjectedDTO<T, P> | undefined>;
   findOne(options?: Repository.FindOneOptions<T>): Promise<T | undefined>;
   findOne(
     options?: Repository.FindOneOptions<T>,
@@ -364,9 +364,10 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
    * @param {Repository.FindManyOptions} options - The options for the find operation.
    * @return A Promise that resolves to an array of partial outputs of type T.
    */
-  findMany(
-    options: RequiredSome<Repository.FindManyOptions<T>, 'projection'>,
-  ): Promise<PartialDTO<T>[]>;
+  findMany<const P extends EntityProjectionField<T>>(
+    options: Omit<Repository.FindManyOptions<T>, 'projection'> &
+      ProjectionOf<P>,
+  ): Promise<ProjectedDTO<T, P>[]>;
   findMany(options?: Repository.FindManyOptions<T>): Promise<T[]>;
   findMany(
     options?: Repository.FindManyOptions<T>,
@@ -386,11 +387,11 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
    * @returns {Promise<PartialDTO<T> | undefined>} A promise that resolves to the updated document or
    * undefined if the document was not found.
    */
-  update(
+  update<const P extends EntityProjectionField<T>>(
     keyValue: any | Record<string, any>,
     input: PatchDTO<T>,
-    options: RequiredSome<Repository.UpdateOptions<T>, 'projection'>,
-  ): Promise<PartialDTO<T> | undefined>;
+    options: Omit<Repository.UpdateOptions<T>, 'projection'> & ProjectionOf<P>,
+  ): Promise<ProjectedDTO<T, P> | undefined>;
   update(
     keyValue: any | Record<string, any>,
     input: PatchDTO<T>,
