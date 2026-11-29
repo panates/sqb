@@ -1,6 +1,18 @@
 # Changelog
 
-<!-- rman:documented-up-to 86043c361e0849f18d1d96df7ad157295212e262 -->
+<!-- rman:documented-up-to 429c878eb0359fe46207e0c6d699d818debd1c34 -->
+
+## v6.5.1 (2026-11-29)
+
+### 📚 Documentation
+
+- Point the Coveralls badges at main, where the release sends coverage (4b94678)
+
+### 🧹 Chores
+
+- Update dependencies (f362a92)
+
+---
 
 ## v6.5.0 (2026-11-28)
 
