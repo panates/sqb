@@ -174,7 +174,7 @@ importers:
         version: 2.4.0(@eslint/js@10.0.1(eslint@10.16.0(supports-color@8.1.1)))(eslint-config-prettier@10.1.9(eslint@10.16.0(supports-color@8.1.1)))(eslint-plugin-import-x@4.18.1(@typescript-eslint/utils@8.74.0(eslint@10.16.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3))(eslint@10.16.0(supports-color@8.1.1))(supports-color@8.1.1))(eslint-plugin-prettier@5.5.7(eslint-config-prettier@10.1.9(eslint@10.16.0(supports-color@8.1.1)))(eslint@10.16.0(supports-color@8.1.1))(prettier@3.10.1))(eslint-plugin-security@4.2.1)(eslint-plugin-simple-import-sort@14.0.0(eslint@10.16.0(supports-color@8.1.1)))(eslint@10.16.0(supports-color@8.1.1))(globals@17.14.0)(typescript-eslint@8.74.0(eslint@10.16.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3))(typescript@6.0.3)
       '@panates/rman-preset':
         specifier: ^2.2.2
-        version: 2.2.2(dpdm@4.3.0)(eslint@10.16.0(supports-color@8.1.1))(prettier@3.10.1)(rman@2.46.2)
+        version: 2.2.2(dpdm@4.3.0)(eslint@10.16.0(supports-color@8.1.1))(prettier@3.10.1)(rman@2.47.1)
       '@panates/tsconfig':
         specifier: ^2.1.8
         version: 2.1.8
@@ -206,8 +206,8 @@ importers:
         specifier: ^12.0.3
         version: 12.0.3
       postgrejs:
-        specifier: ^3.15.3
-        version: 3.15.3
+        specifier: ^3.16.1
+        version: 3.16.1
       putil-varhelpers:
         specifier: ^1.7.0
         version: 1.7.0
@@ -289,8 +289,8 @@ importers:
         specifier: ^1.10.3
         version: 1.10.3
       lightning-pool:
-        specifier: ^4.14.3
-        version: 4.14.3
+        specifier: ^4.15.0
+        version: 4.15.0
       lodash:
         specifier: ^4.18.1
         version: 4.18.1
@@ -316,8 +316,8 @@ importers:
         specifier: ^2.8.0
         version: 2.8.0
       ts-gems:
-        specifier: ^4.0.4
-        version: 4.0.4
+        specifier: ^4.0.6
+        version: 4.0.6
       tslib:
         specifier: ^2.9.1
         version: 2.9.1
@@ -332,8 +332,8 @@ importers:
         specifier: ^30.5.2
         version: 30.5.2
       postgrejs:
-        specifier: ^3.15.3
-        version: 3.15.3
+        specifier: ^3.16.1
+        version: 3.16.1
 
   packages/mariadb:
     dependencies:
@@ -412,8 +412,8 @@ importers:
         specifier: ^2.8.0
         version: 2.8.0
       ts-gems:
-        specifier: ^4.0.4
-        version: 4.0.4
+        specifier: ^4.0.6
+        version: 4.0.6
       tslib:
         specifier: ^2.9.1
         version: 2.9.1
@@ -440,8 +440,8 @@ importers:
         specifier: ^26.0.0
         version: 26.0.0
       postgrejs:
-        specifier: ^3.15.3
-        version: 3.15.3
+        specifier: ^3.16.1
+        version: 3.16.1
       sql.js:
         specifier: ^1.17.0
         version: 1.17.0
@@ -568,8 +568,8 @@ importers:
         specifier: ^30.5.2
         version: 30.5.2
       postgrejs:
-        specifier: ^3.15.3
-        version: 3.15.3
+        specifier: ^3.16.1
+        version: 3.16.1
       rxjs:
         specifier: ^7.8.2
         version: 7.8.2
@@ -614,8 +614,8 @@ importers:
         specifier: ^2.9.1
         version: 2.9.1
       valgen:
-        specifier: ^7.0.13
-        version: 7.0.13
+        specifier: ^7.0.14
+        version: 7.0.14
     devDependencies:
       expect:
         specifier: ^30.5.2
@@ -649,8 +649,8 @@ importers:
         specifier: ^30.5.2
         version: 30.5.2
       postgrejs:
-        specifier: ^3.15.3
-        version: 3.15.3
+        specifier: ^3.16.1
+        version: 3.16.1
 
   packages/postgres-dialect:
     dependencies:
@@ -1892,8 +1892,8 @@ packages:
   cross-dirname@0.1.0:
     resolution: {integrity: sha512-+R08/oI0nl3vfPcqftZRpytksBXDzOUveBq/NBVx0sUp1axwzPQrKinNx5yd5sxPu8j1wIy8AfnVQ+5eFdha6Q==}
 
-  cross-spawn@7.0.6:
-    resolution: {integrity: sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==}
+  cross-spawn@7.1.2:
+    resolution: {integrity: sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==}
     engines: {node: '>= 8'}
 
   date-fns@4.4.0:
@@ -2483,8 +2483,8 @@ packages:
     resolution: {integrity: sha512-+bT2uH4E5LGE7h/n3evcS/sQlJXCpIp6ym8OWJ5eV6+67Dsql/LaaT7qJBAt2rzfoa/5QBGBhxDix1dMt2kQKQ==}
     engines: {node: '>= 0.8.0'}
 
-  lightning-pool@4.14.3:
-    resolution: {integrity: sha512-bBnzdAcb4U52phf4VckE8qKMooEm3RNyC3W/Rfszb+QxYo/rCJpokeKIQA2k+hiiRRfG6ztqeKtaWB4VTDa9kQ==}
+  lightning-pool@4.15.0:
+    resolution: {integrity: sha512-y51LmbnUybEa4Ga1oBlMxd+q0gW+OwZAXGkHzXmOA9mmbi8azmNxNIZpnJ/DxaMLkX18U1g2odgb/EgltbtQNw==}
     engines: {node: '>=22'}
 
   load-esm@1.0.3:
@@ -2526,8 +2526,8 @@ packages:
   long@5.3.2:
     resolution: {integrity: sha512-mNAgZ1GmyNhD7AuqnTG3/VQ26o760+ZYBPKjPvugO8+nLbYfX6TVpJPseBvopbdY+qpZ/lKUnmEc1LeZYS3QAA==}
 
-  lru-cache@11.5.3:
-    resolution: {integrity: sha512-U4N8FgzmWxc8k1VH8Kr6lQg18U7Fjvby6wXHVRX/ZZ7IwWbRMgrRbP0Wrb5q5NVinryp4SQampHKdvtecItxUg==}
+  lru-cache@11.5.4:
+    resolution: {integrity: sha512-B8nJCTi8JuSaDBg0tBdnImV6j5O2CXaqKfdj24ZTCFbyivN8KZ2Z+RL3aHjwJAfLutD9cNnObG4SIgW4gMufiw==}
     engines: {node: 20 || >=22}
 
   lru.min@1.1.5:
@@ -2734,8 +2734,8 @@ packages:
     resolution: {integrity: sha512-3O/iVVsJAPsOnpwWIeD+d6z/7PmqApyQePUtCndjatj/9I5LylHvt5qluFaBT3I5h3r1ejfR056c+FCv+NnNXg==}
     engines: {node: 18 || 20 || >=22}
 
-  path-scurry@3.0.0:
-    resolution: {integrity: sha512-1pTbQqH1wIwMi/eleQ5leFTTCkzFsPcgXNjwOA8YGGW/W4/kHT3dssE7Z6NH+zuqNLOzOB0uaD61yl7cAcVhgg==}
+  path-scurry@3.0.3:
+    resolution: {integrity: sha512-Ie3c3F+7WJOUCr0r8V8uEunY5Sj4PGFDoBZvFw7JmHJs/+H5GZK+GsIM8tHMcZy7c27Zj+U1NOcVzqlC7tBJpg==}
     engines: {node: 18 || 20 || >=22}
 
   path-to-regexp@8.4.2:
@@ -2756,8 +2756,8 @@ packages:
     resolution: {integrity: sha512-TfySrs/5nm8fQJDcBDuUng3VOUKsd7S+zqvbOTiGXHfxX4wK31ard+hoNuvkicM/2YFzlpDgABOevKSsB4G/FA==}
     engines: {node: '>= 6'}
 
-  postgrejs@3.15.3:
-    resolution: {integrity: sha512-0RGXYMAooBpw6JxSc4+0hj5RKVea+WEDUpTFwnw+XoBHSEJikg5uV07GOStVH6V5CcLeZHszstKsJt/ZfBfQXA==}
+  postgrejs@3.16.1:
+    resolution: {integrity: sha512-YpkqqSxJdE+G8TyJ2g7yqifWQ3VWtNHlw0Z+iDjn1spqr7sx9Dr4/jq5iOXraqASl14rExy7P5PufcEa51/enw==}
     engines: {node: '>=22.0'}
 
   power-tasks@1.14.2:
@@ -2872,8 +2872,8 @@ packages:
     resolution: {integrity: sha512-g6QUff04oZpHs0eG5p83rFLhHeV00ug/Yf9nZM6fLeUrPguBTkTQOdpAWWspMh55TZfVQDPaN3NQJfbVRAxdIw==}
     engines: {iojs: '>=1.0.0', node: '>=0.10.0'}
 
-  rman@2.46.2:
-    resolution: {integrity: sha512-Aqy8GisvmbzfR++h6pIhmKzzVeGi2f1v3gm0SFAvzTdZsJIlXMtbbzUNOX80csrF9Zrpw3TCC+2b02TLjhlN7w==}
+  rman@2.47.1:
+    resolution: {integrity: sha512-ZkxZKaCJjtyC/uPaXEcgzcPUkySB9Q7MNwnh3EU3FFFh9vUtT/aN8A9RPfDosO6rswQ5v++b0PDKj0husE6sPw==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -2956,6 +2956,10 @@ packages:
     resolution: {integrity: sha512-g9Q1haeby36OSStwb4ntCGGGaKsaVSjQ68fBxoQcutl5fS1vuY18H3wSt3jFyFtrkx+Kz0V1G85A4MyAdDMi2Q==}
     engines: {node: '>=8'}
 
+  smol-toml@1.9.1:
+    resolution: {integrity: sha512-j7WyPdf0CJoutMzMoPLF/bVXHtKZIT9Rb4eGeEbWw8X2t5oirjPgpL+OpaENZrILYaXqYwnVH+qgUwVbl+pUJQ==}
+    engines: {node: '>= 18'}
+
   source-map-support@0.5.21:
     resolution: {integrity: sha512-uBHU3L3czsIyYXKX88fdrGovxdSCoTGDRZ6SYXtSRxLZUzHg5P/66Ht6uoUlHu9EZod+inXhKo3qQgwXUT/y1w==}
 
@@ -2972,8 +2976,8 @@ packages:
   spdx-license-ids@3.0.24:
     resolution: {integrity: sha512-cLS9TtWkIQFyLkJ3/5aFQAOHOSKTlOs/7WDut/XPSdjom1fJhUdkepeJAKXa9Y05+FabHd0sti+Et559vDtkpQ==}
 
-  sql-escaper@1.9.1:
-    resolution: {integrity: sha512-4p522TVYaJXTbMlYgAwacjyg3EJyYe9KYWYlYJVwZG1YjtzxU5m5iSzsZoGI69Po7j3i/2tKlpZQi7uvhTL+WA==}
+  sql-escaper@1.10.0:
+    resolution: {integrity: sha512-VUdatKvOeFF4AWButQ2W0PhQ0qM2Umd30K4FojOsl/7NpW0Wu0NhRbzIQGoP+/4tjgjuXeGei+WZ6mvCTajcvw==}
     engines: {bun: '>=1.0.0', deno: '>=2.0.0', node: '>=12.0.0'}
 
   sql.js@1.17.0:
@@ -3083,8 +3087,9 @@ packages:
   ts-gems@3.12.0:
     resolution: {integrity: sha512-49S+SeAmwtbb/fnJ3yiRj4aw0Kdxwq4u0bZazX86kuXbLu4YDmZAwwBWNd+LZ/ALfJilug61gGl1g3LOfADUYA==}
 
-  ts-gems@4.0.4:
-    resolution: {integrity: sha512-PtOMCStD3a8DGJDdFKirDVr9Rt13/DcjmZu+Lh1ZAshyaS0R1gcpUgkTRCz0V1/vB0O1vFzGjee8l6pxcRq/7w==}
+  ts-gems@4.0.6:
+    resolution: {integrity: sha512-CPK+acQjr8fr0MuB+OHIwPB0YspxSSRZRvTBw+KO3Hb+S3L8azBv06a5OWYchvQGxBZLRdIfX35xr4e/AiWlWQ==}
+    engines: {node: '>=22'}
 
   tslib@2.9.1:
     resolution: {integrity: sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA==}
@@ -3151,8 +3156,8 @@ packages:
     resolution: {integrity: sha512-kiGUalWN+rgBJ/1OHZsBtU4rXZOfj/7rKQxULKlIzwzQSvMJUUNgPwJEEh7gU6xEVxC0ahoOBvN2YI8GH6FNgA==}
     engines: {node: '>=10.12.0'}
 
-  valgen@7.0.13:
-    resolution: {integrity: sha512-3KOD11vbqN/c1NWUtinVgP20CVUsc/lQGa2cHIMq8MNYleuLBU7ja0YkoUEmlbRF50wXv90SfEhBmIB3E4qN9w==}
+  valgen@7.0.14:
+    resolution: {integrity: sha512-oJmU26+r407gAcrFEdvyHmH0yWqxA7RmPZb6Yiqm4H2VYTPAvIuY9oIfPeodOfL63I8MgQi6wOn7cQECJXbqvA==}
     engines: {node: '>=22.0'}
 
   validate-npm-package-name@8.0.0:
@@ -3641,7 +3646,7 @@ snapshots:
       '@gar/promise-retry': 1.0.3
       '@npmcli/promise-spawn': 10.0.1
       ini: 7.0.0
-      lru-cache: 11.5.3
+      lru-cache: 11.5.4
       npm-pick-manifest: 12.0.0
       proc-log: 7.0.0
       semver: 7.8.6
@@ -3748,13 +3753,13 @@ snapshots:
       eslint-plugin-simple-import-sort: 14.0.0(eslint@10.16.0(supports-color@8.1.1))
       globals: 17.14.0
 
-  '@panates/rman-preset@2.2.2(dpdm@4.3.0)(eslint@10.16.0(supports-color@8.1.1))(prettier@3.10.1)(rman@2.46.2)':
+  '@panates/rman-preset@2.2.2(dpdm@4.3.0)(eslint@10.16.0(supports-color@8.1.1))(prettier@3.10.1)(rman@2.47.1)':
     dependencies:
       '@npmcli/package-json': 8.0.1
       dpdm: 4.3.0
       eslint: 10.16.0(supports-color@8.1.1)
       prettier: 3.10.1
-      rman: 2.46.2
+      rman: 2.47.1
       tinyglobby: 0.2.17
 
   '@panates/tsconfig@2.1.8': {}
@@ -4329,7 +4334,7 @@ snapshots:
 
   cross-dirname@0.1.0: {}
 
-  cross-spawn@7.0.6:
+  cross-spawn@7.1.2:
     dependencies:
       path-key: 3.1.1
       shebang-command: 2.0.0
@@ -4504,7 +4509,7 @@ snapshots:
       '@humanwhocodes/retry': 0.4.3
       '@types/estree': 1.0.11
       ajv: 6.15.0
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       debug: 4.4.3(supports-color@8.1.1)
       escape-string-regexp: 4.0.0
       eslint-scope: 9.1.2
@@ -4667,12 +4672,12 @@ snapshots:
 
   flexy-buffer@1.1.2:
     dependencies:
-      ts-gems: 4.0.4
+      ts-gems: 4.0.6
       tslib: 2.9.1
 
   foreground-child@3.3.1:
     dependencies:
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       signal-exit: 4.1.0
 
   form-data@4.0.6:
@@ -4749,7 +4754,7 @@ snapshots:
     dependencies:
       minimatch: 11.0.9
       minipass: 7.1.3
-      path-scurry: 3.0.0
+      path-scurry: 3.0.3
 
   globals@17.14.0: {}
 
@@ -4779,7 +4784,7 @@ snapshots:
 
   hosted-git-info@10.1.1:
     dependencies:
-      lru-cache: 11.5.3
+      lru-cache: 11.5.4
 
   html-escaper@2.0.2: {}
 
@@ -4972,7 +4977,7 @@ snapshots:
       prelude-ls: 1.2.1
       type-check: 0.4.0
 
-  lightning-pool@4.14.3:
+  lightning-pool@4.15.0:
     dependencies:
       doublylinked: 2.5.6
       putil-promisify: 1.10.1
@@ -5007,7 +5012,7 @@ snapshots:
 
   long@5.3.2: {}
 
-  lru-cache@11.5.3: {}
+  lru-cache@11.5.4: {}
 
   lru.min@1.1.5: {}
 
@@ -5021,7 +5026,7 @@ snapshots:
       '@types/node': 26.6.11
       denque: 2.1.0
       iconv-lite: 0.7.3
-      lru-cache: 11.5.3
+      lru-cache: 11.5.4
 
   math-intrinsics@1.1.0: {}
 
@@ -5117,7 +5122,7 @@ snapshots:
       long: 5.3.2
       lru.min: 1.1.5
       named-placeholders: 1.1.6
-      sql-escaper: 1.9.1
+      sql-escaper: 1.10.0
 
   named-placeholders@1.1.6:
     dependencies:
@@ -5243,12 +5248,12 @@ snapshots:
 
   path-scurry@2.0.2:
     dependencies:
-      lru-cache: 11.5.3
+      lru-cache: 11.5.4
       minipass: 7.1.3
 
-  path-scurry@3.0.0:
+  path-scurry@3.0.3:
     dependencies:
-      lru-cache: 11.5.3
+      lru-cache: 11.5.4
       minipass: 7.1.3
 
   path-to-regexp@8.4.2: {}
@@ -5261,12 +5266,12 @@ snapshots:
 
   pirates@4.0.7: {}
 
-  postgrejs@3.15.3:
+  postgrejs@3.16.1:
     dependencies:
       '@jsopen/objects': 2.3.4
       doublylinked: 2.5.6
       flexy-buffer: 1.1.2
-      lightning-pool: 4.14.3
+      lightning-pool: 4.15.0
       power-tasks: 1.14.2
       putil-promisify: 1.10.1
       putil-varhelpers: 1.7.0
@@ -5363,7 +5368,7 @@ snapshots:
 
   reusify@1.1.0: {}
 
-  rman@2.46.2:
+  rman@2.47.1:
     dependencies:
       '@jsopen/objects': 2.3.4
       '@netlify/parse-npm-script': 0.1.2
@@ -5379,6 +5384,7 @@ snapshots:
       power-tasks: 1.14.2
       semver: 7.8.6
       signal-exit: 4.1.0
+      smol-toml: 1.9.1
       yargs: 18.2.0
 
   router@2.3.0(supports-color@8.1.1):
@@ -5480,6 +5486,8 @@ snapshots:
 
   slash@3.0.0: {}
 
+  smol-toml@1.9.1: {}
+
   source-map-support@0.5.21:
     dependencies:
       buffer-from: 1.1.2
@@ -5496,7 +5504,7 @@ snapshots:
 
   spdx-license-ids@3.0.24: {}
 
-  sql-escaper@1.9.1: {}
+  sql-escaper@1.10.0: {}
 
   sql.js@1.17.0: {}
 
@@ -5622,7 +5630,7 @@ snapshots:
 
   ts-gems@3.12.0: {}
 
-  ts-gems@4.0.4: {}
+  ts-gems@4.0.6: {}
 
   tslib@2.9.1: {}
 
@@ -5707,13 +5715,13 @@ snapshots:
       '@types/istanbul-lib-coverage': 2.0.6
       convert-source-map: 2.0.0
 
-  valgen@7.0.13:
+  valgen@7.0.14:
     dependencies:
       '@browsery/validator': 13.15.35
       '@jsopen/objects': 2.3.4
       date-fns: 4.4.0
       reflect-metadata: 0.2.2
-      ts-gems: 4.0.4
+      ts-gems: 4.0.6
       tslib: 2.9.1
 
   validate-npm-package-name@8.0.0: {}
