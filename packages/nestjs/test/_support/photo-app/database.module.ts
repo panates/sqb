@@ -1,4 +1,4 @@
-import { DynamicModule, Module } from '@nestjs/common';
+import { type DynamicModule, Module } from '@nestjs/common';
 import { SqbModule } from '@sqb/nestjs';
 import { dbConfig } from './config.js';
 

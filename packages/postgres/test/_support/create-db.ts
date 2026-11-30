@@ -1,5 +1,5 @@
 import { getInsertSQLsForTestData } from '@sqb/adapter-tests';
-import { Connection, stringifyValueForSQL } from 'postgrejs';
+import { Connection } from 'postgrejs';
 
 const schemaCreated = {};
 
@@ -195,7 +195,6 @@ export async function createTestSchema(schema: string) {
     const dataFiles = getInsertSQLsForTestData({
       dialect: 'postgres',
       schema,
-      stringifyValueForSQL,
     });
     for (const table of dataFiles)
       await connection.execute(table.scripts.join(';\n'));

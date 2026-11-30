@@ -1,5 +1,5 @@
 import { getDirname } from 'cross-dirname';
-import { MigrationPackageConfig } from '../../src/index.js';
+import type { MigrationPackageConfig } from '../../src/index.js';
 
 export const Test1MariadbMigrationPackage: MigrationPackageConfig = {
   name: 'TestMariadb',
