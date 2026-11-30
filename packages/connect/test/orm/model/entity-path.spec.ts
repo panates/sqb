@@ -154,7 +154,7 @@ describe('connect:EntityFilter', () => {
         city: null,
         countryCode: Param('code'),
         or: [{ id: 1 }, { 'id >': 10 }],
-        builtAtRuntime: 'any value',
+        [runtimeString()]: 'a key known only at runtime',
       },
     });
     await repo.count({ filter: [Eq('id', 1), { vip: false }] });
@@ -180,5 +180,31 @@ describe('connect:EntityFilter', () => {
     const runtime: object = { anything: 1 };
     const options: Repository.CountOptions = { filter: [runtime] };
     expect(options.filter).toBeDefined();
+  });
+});
+
+describe('connect:CheckedOptions', () => {
+  /* Only type-checked, never called: it needs a database. */
+  async function checks(repo: Repository<Customer>, anyRepo: Repository<any>) {
+    // @ts-expect-error misspelled sort field
+    await repo.findMany({ sort: ['givenNmae'] });
+    // @ts-expect-error misspelled projection path
+    await repo.findMany({ projection: ['cuntry.name'] });
+    // @ts-expect-error misspelled filter field
+    await repo.count({ filter: { cuntry: 'TR' } });
+    // @ts-expect-error misspelled filter field inside "or"
+    await repo.deleteMany({ filter: { or: [{ id: 1 }, { idd: 2 }] } });
+
+    await repo.findMany({
+      sort: ['-givenName', runtimeString()],
+      projection: ['+country', '-familyName', 'country.-code'],
+      filter: { 'id>=': 1, [runtimeString()]: 1 },
+    });
+    await repo.findMany({ projection: 'country(code,name)' });
+    await anyRepo.findMany({ sort: ['anything'], filter: { anything: 1 } });
+  }
+
+  it('should reject misspelled literal fields and keep runtime strings', () => {
+    expect(checks).toBeDefined();
   });
 });

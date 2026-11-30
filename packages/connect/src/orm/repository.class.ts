@@ -11,10 +11,11 @@ import { DeleteCommand } from './commands/delete.command.js';
 import { FindCommand } from './commands/find.command.js';
 import { UpdateCommand } from './commands/update.command.js';
 import type {
+  CheckedOptions,
   EntityFilterInput,
   EntityProjectionField,
   EntitySortField,
-  ProjectedDTO,
+  ProjectedResult,
 } from './entity-path.type.js';
 import { EntityMetadata } from './model/entity-metadata.js';
 import { extractKeyValues } from './util/extract-keyvalues.js';
@@ -23,11 +24,6 @@ import { extractKeyValues } from './util/extract-keyvalues.js';
 interface Projection<T = any> {
   /** Fields to include (or, prefixed with `-`, exclude) in the result - see `parseFieldsProjection`. */
   projection?: EntityProjectionField<T> | readonly EntityProjectionField<T>[];
-}
-
-/** A `projection` option holding the items `P`, as one string or an array. */
-interface ProjectionOf<P extends string> {
-  projection: P | readonly P[];
 }
 
 /** Options controlling which rows an operation applies to. */
@@ -96,7 +92,7 @@ export namespace Repository {
   /** Options for {@link Repository.findOne}. */
   export interface FindOneOptions<T = any> extends FindOptions<T> {
     /** Field paths to sort by (a leading `-` sorts descending); see `Select.orderBy`. */
-    sort?: EntitySortField<T>[];
+    sort?: readonly EntitySortField<T>[];
     /** Number of matching rows to skip before returning results. */
     offset?: number;
   }
@@ -194,18 +190,14 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
    * @returns {Promise<PartialDTO<T>>} A promise that resolves to the created resource
    * @throws {Error} if an unknown error occurs while creating the resource
    */
-  create<const P extends EntityProjectionField<T>>(
+  create<O extends Repository.CreateOptions<T>>(
     input: PartialDTO<T>,
-    options: Omit<Repository.CreateOptions<T>, 'projection'> & ProjectionOf<P>,
-  ): Promise<ProjectedDTO<T, P>>;
+    options?: O & CheckedOptions<T, O>,
+  ): Promise<ProjectedResult<T, O>>;
   create(
     input: PartialDTO<T>,
     options?: Repository.CreateOptions<T>,
-  ): Promise<T>;
-  create(
-    input: PartialDTO<T>,
-    options?: Repository.CreateOptions<T>,
-  ): Promise<PartialDTO<T> | T> {
+  ): Promise<any> {
     return this._execute(async connection => {
       const keyValue = await this._create(input, {
         ...options,
@@ -249,6 +241,9 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
    * @param {Repository.CountOptions} options - The options for the count operation.
    * @return {Promise<number>} - A promise that resolves to the count of records
    */
+  count<O extends Repository.CountOptions<T>>(
+    options?: O & CheckedOptions<T, O>,
+  ): Promise<number>;
   count(options?: Repository.CountOptions<T>): Promise<number> {
     return this._execute(
       async connection => this._count({ ...options, connection }),
@@ -263,6 +258,10 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
    * @param {Repository.DeleteOptions} [options] - Optional delete options.
    * @return {Promise<boolean>} - A Promise that resolves true or false. True when resource deleted.
    */
+  delete<O extends Repository.DeleteOptions<T>>(
+    keyValue: any | Record<string, any>,
+    options?: O & CheckedOptions<T, O>,
+  ): Promise<boolean>;
   delete(
     keyValue: any | Record<string, any>,
     options?: Repository.DeleteOptions<T>,
@@ -279,6 +278,9 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
    * @param {Repository.DeleteManyOptions} options - The options for the delete operation.
    * @return {Promise<number>} - A promise that resolves to the number of resources deleted.
    */
+  deleteMany<O extends Repository.DeleteManyOptions<T>>(
+    options?: O & CheckedOptions<T, O>,
+  ): Promise<number>;
   deleteMany(options?: Repository.DeleteManyOptions<T>): Promise<number> {
     return this._execute(
       async connection => this._deleteMany({ ...options, connection }),
@@ -293,6 +295,10 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
    * @param {Repository.ExistsOptions} [options] - The options for the query (optional).
    * @return {Promise<boolean>} - A Promise that resolves to a boolean indicating whether the record exists or not.
    */
+  exists<O extends Repository.ExistsOptions<T>>(
+    keyValue: any | Record<string, any>,
+    options?: O & CheckedOptions<T, O>,
+  ): Promise<boolean>;
   exists(
     keyValue: any | Record<string, any>,
     options?: Repository.ExistsOptions<T>,
@@ -309,6 +315,9 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
    * @param {Repository.ExistsOptions} [options] - The options for the query (optional).
    * @return {Promise<boolean>} - A Promise that resolves to a boolean indicating whether the record exists or not.
    */
+  existsOne<O extends Repository.ExistsOptions<T>>(
+    options?: O & CheckedOptions<T, O>,
+  ): Promise<boolean>;
   existsOne(options?: Repository.ExistsOptions<T>): Promise<boolean> {
     return this._execute(
       async connection => this._existsOne({ ...options, connection }),
@@ -323,18 +332,14 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
    * @param {Repository.FindOneOptions} [options] - The options for the find query.
    * @return {Promise<PartialDTO<T | undefined>>} - A promise resolving to the found document, or undefined if not found.
    */
-  findById<const P extends EntityProjectionField<T>>(
+  findById<O extends Repository.FindOptions<T>>(
     keyValue: any | Record<string, any>,
-    options: Omit<Repository.FindOptions<T>, 'projection'> & ProjectionOf<P>,
-  ): Promise<ProjectedDTO<T, P> | undefined>;
+    options?: O & CheckedOptions<T, O>,
+  ): Promise<ProjectedResult<T, O> | undefined>;
   findById(
     keyValue: any | Record<string, any>,
     options?: Repository.FindOptions<T>,
-  ): Promise<T | undefined>;
-  findById(
-    keyValue: any | Record<string, any>,
-    options?: Repository.FindOptions<T>,
-  ): Promise<PartialDTO<T> | T | undefined> {
+  ): Promise<any> {
     return this._execute(
       async connection => this._find(keyValue, { ...options, connection }),
       options,
@@ -347,13 +352,10 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
    * @param {Repository.FindOneOptions} options - The options for the query.
    * @return {Promise<PartialDTO<T> | undefined>} A promise that resolves with the found document or undefined if no document is found.
    */
-  findOne<const P extends EntityProjectionField<T>>(
-    options: Omit<Repository.FindOneOptions<T>, 'projection'> & ProjectionOf<P>,
-  ): Promise<ProjectedDTO<T, P> | undefined>;
-  findOne(options?: Repository.FindOneOptions<T>): Promise<T | undefined>;
-  findOne(
-    options?: Repository.FindOneOptions<T>,
-  ): Promise<PartialDTO<T> | T | undefined> {
+  findOne<O extends Repository.FindOneOptions<T>>(
+    options?: O & CheckedOptions<T, O>,
+  ): Promise<ProjectedResult<T, O> | undefined>;
+  findOne(options?: Repository.FindOneOptions<T>): Promise<any> {
     return this._execute(
       async connection =>
         await this._findOne({
@@ -370,14 +372,10 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
    * @param {Repository.FindManyOptions} options - The options for the find operation.
    * @return A Promise that resolves to an array of partial outputs of type T.
    */
-  findMany<const P extends EntityProjectionField<T>>(
-    options: Omit<Repository.FindManyOptions<T>, 'projection'> &
-      ProjectionOf<P>,
-  ): Promise<ProjectedDTO<T, P>[]>;
-  findMany(options?: Repository.FindManyOptions<T>): Promise<T[]>;
-  findMany(
-    options?: Repository.FindManyOptions<T>,
-  ): Promise<(PartialDTO<T> | T)[]> {
+  findMany<O extends Repository.FindManyOptions<T>>(
+    options?: O & CheckedOptions<T, O>,
+  ): Promise<ProjectedResult<T, O>[]>;
+  findMany(options?: Repository.FindManyOptions<T>): Promise<any[]> {
     return this._execute(
       async connection => this._findMany({ ...options, connection }),
       options,
@@ -393,21 +391,16 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
    * @returns {Promise<PartialDTO<T> | undefined>} A promise that resolves to the updated document or
    * undefined if the document was not found.
    */
-  update<const P extends EntityProjectionField<T>>(
+  update<O extends Repository.UpdateOptions<T>>(
     keyValue: any | Record<string, any>,
     input: PatchDTO<T>,
-    options: Omit<Repository.UpdateOptions<T>, 'projection'> & ProjectionOf<P>,
-  ): Promise<ProjectedDTO<T, P> | undefined>;
+    options?: O & CheckedOptions<T, O>,
+  ): Promise<ProjectedResult<T, O> | undefined>;
   update(
     keyValue: any | Record<string, any>,
     input: PatchDTO<T>,
     options?: Repository.UpdateOptions<T>,
-  ): Promise<T | undefined>;
-  update(
-    keyValue: any | Record<string, any>,
-    input: PatchDTO<T>,
-    options?: Repository.UpdateOptions<T>,
-  ): Promise<PartialDTO<T> | T | undefined> {
+  ): Promise<any> {
     return this._execute(async connection => {
       const opts = { ...options, connection };
       const keyValues = await this._update(keyValue, input, opts);
@@ -423,6 +416,11 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
    * @param {Repository.UpdateOptions} options - The options for updating the document.
    * @returns {Promise<number>} - A Promise that resolves true or false. True when resource updated.
    */
+  updateOnly<O extends Repository.UpdateOnlyOptions<T>>(
+    keyValue: any | Record<string, any>,
+    input: PatchDTO<T>,
+    options?: O & CheckedOptions<T, O>,
+  ): Promise<boolean>;
   updateOnly(
     keyValue: any | Record<string, any>,
     input: PatchDTO<T>,
@@ -442,6 +440,10 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
    * @param {Repository.UpdateManyOptions} options - The options for updating the documents.
    * @return {Promise<number>} - A promise that resolves to the number of documents matched and modified.
    */
+  updateMany<O extends Repository.UpdateManyOptions<T>>(
+    input: PartialDTO<T>,
+    options?: O & CheckedOptions<T, O>,
+  ): Promise<number>;
   updateMany(
     input: PartialDTO<T>,
     options?: Repository.UpdateManyOptions<T>,

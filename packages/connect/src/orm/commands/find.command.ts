@@ -155,7 +155,7 @@ export class FindCommand {
       converter?: RowConverter;
       entity?: EntityMetadata;
       projection?: FieldsProjection | string | readonly string[];
-      sort?: string[];
+      sort?: readonly string[];
       prefix?: string;
       suffix?: string;
     } = {},
@@ -321,7 +321,7 @@ export class FindCommand {
    *
    * @throws {Error} If a sort path doesn't resolve to a real, sortable (column) field.
    */
-  async sort(sortFields: string[]): Promise<void> {
+  async sort(sortFields: readonly string[]): Promise<void> {
     const out: string[] = [];
     for (const item of sortFields) {
       const m = item.match(SORT_ORDER_PATTERN);

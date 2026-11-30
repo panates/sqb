@@ -191,10 +191,6 @@ export type EntityFilter<T> =
     : {
         [P in EntityColumnPath<T>]?: EntityFilterValue<PathValue<T, P>>;
       } & {
-        [P in EntityColumnPath<T> as `${P} ${string}`]?: EntityFilterValue<
-          PathValue<T, P>
-        >;
-      } & {
         and?: EntityFilterInput<T>;
         or?: EntityFilterInput<T>;
         [key: string]: unknown;
@@ -203,3 +199,135 @@ export type EntityFilter<T> =
 /** What a repository `filter` option takes for entity type `T`: plain-object filters, `@sqb/builder` operators, or an array of both. */
 export type EntityFilterInput<T> =
   EntityFilter<T> | SqlElement | readonly (EntityFilter<T> | SqlElement)[];
+
+/** The projection strings `parseFieldsProjection` reads beyond plain paths: comma lists and brackets. */
+type ProjectionSyntax = `${string},${string}` | `${string}(${string}`;
+
+/** A projection item with the `+`/`-` prefixes removed from every segment (`'+countries.-code'` → `'countries.code'`). */
+type UnsignedSegments<E extends string> = E extends `${'+' | '-'}${infer R}`
+  ? UnsignedSegments<R>
+  : E extends `${infer A}.${'+' | '-'}${infer B}`
+    ? UnsignedSegments<`${A}.${B}`>
+    : E;
+
+/** Checks one projection string `E`: each segment may carry its own sign. */
+type CheckedProjectionString<E, V> = E extends string
+  ? string extends E
+    ? E
+    : E extends ProjectionSyntax
+      ? E
+      : UnsignedSegments<E> extends V
+        ? E
+        : UnknownField<E>
+  : E;
+
+/**
+ * What a misspelled literal `E` turns into, so the call fails to compile
+ * with the field name in the message: `E` itself, marked as unknown.
+ */
+type UnknownField<E extends string> = E & { readonly 'Unknown field': E };
+
+/**
+ * Checks one string `E` against the accepted strings `V`. A literal that is
+ * not in `V` turns into {@link UnknownField}, so the call fails to compile.
+ * A plain `string` (a runtime value) passes.
+ */
+type CheckedString<E, V> = E extends string
+  ? string extends E
+    ? E
+    : E extends V
+      ? E
+      : UnknownField<E>
+  : E;
+
+/** {@link CheckedString} over one value or each element of an array. */
+type CheckedList<L, V> = L extends readonly unknown[]
+  ? { [I in keyof L]: CheckedString<L[I], V> }
+  : CheckedString<L, V>;
+
+/** The column path in filter key `K`: the key itself, or the part before its operator (`'id >='` → `'id'`, `'id>='` → `'id'`). */
+type FilterKeyPath<K extends string> = K extends `${infer P} ${string}`
+  ? P
+  : K extends `${infer P}${'>=' | '<=' | '!='}`
+    ? P
+    : K extends `${infer P}${'>' | '<' | '='}`
+      ? P
+      : K;
+
+/** The value a filter key `K` of entity type `T` accepts, or an error message type when `K` names no column. */
+type FilterKeyValue<T, K extends string, V> =
+  FilterKeyPath<K> extends EntityColumnPath<T>
+    ? EntityFilterValue<PathValue<T, FilterKeyPath<K>>>
+    : K extends 'exists' | '!exists'
+      ? V
+      : `Unknown filter field: ${K}`;
+
+/**
+ * Checks a plain-object filter `F` (and arrays and nested `and`/`or`
+ * filters) against entity type `T`: each literal key must name a column,
+ * optionally with an operator, and its value must fit that column.
+ */
+type CheckedFilter<T, F> = F extends SqlElement
+  ? F
+  : F extends readonly unknown[]
+    ? { [I in keyof F]: CheckedFilter<T, F[I]> }
+    : F extends object
+      ? {
+          [K in keyof F]: K extends string
+            ? string extends K
+              ? F[K]
+              : Lowercase<K> extends 'and' | 'or'
+                ? CheckedFilter<T, F[K]>
+                : FilterKeyValue<T, K, F[K]>
+            : F[K];
+        }
+      : F;
+
+/**
+ * The checks a repository call applies to the literal values in its options
+ * `O`, for entity type `T`: each `sort` item, each `projection` item, and
+ * each key of a plain-object `filter` must name a field of `T`. Values only
+ * known at runtime (typed `string`) are not checked here; the repository
+ * checks them when the query runs. Nothing is checked when `T` is `any`.
+ */
+export type CheckedOptions<T, O> =
+  IsAny<T> extends true
+    ? unknown
+    : {
+        sort?: O extends { sort?: infer S }
+          ? string extends ElementOf<NonNullable<S>>
+            ? unknown
+            : CheckedList<S, `${'' | '+' | '-'}${EntityPath<T>}`>
+          : unknown;
+        projection?: O extends { projection?: infer P }
+          ? string extends ElementOf<NonNullable<P>>
+            ? unknown
+            : P extends readonly unknown[]
+              ? {
+                  [I in keyof P]: CheckedProjectionString<P[I], EntityPath<T>>;
+                }
+              : CheckedProjectionString<P, EntityPath<T>>
+          : unknown;
+        filter?: O extends { filter?: infer F }
+          ? F extends EntityFilterInput<T>
+            ? EntityFilterInput<T> extends F
+              ? unknown
+              : CheckedFilter<T, F>
+            : unknown
+          : unknown;
+      };
+
+/** The projection items of options `O`, or `never` when `O` has no required `projection`. */
+type ProjectionItemsOf<O> = O extends { projection: infer P }
+  ? undefined extends P
+    ? never
+    : ElementOf<P> & string
+  : never;
+
+/**
+ * The row type a repository call on entity type `T` with options `O`
+ * returns: `T` without a projection, otherwise {@link ProjectedDTO}.
+ */
+export type ProjectedResult<T, O> = [ProjectionItemsOf<O>] extends [never]
+  ? T
+  : ProjectedDTO<T, ProjectionItemsOf<O>>;

@@ -288,7 +288,7 @@ describe('connect:Repository.findMany() (OneToMany)', () => {
       const repo2 = client.getRepository(Customer);
       await expect(() =>
         repo2.findMany({
-          filter: { code: 'US' },
+          filter: { countryCode: 'US' },
           projection: ['id', 'country.code', 'country.customers.country'],
         }),
       ).rejects.toThrow('Circular');
