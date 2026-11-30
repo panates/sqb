@@ -155,6 +155,11 @@ jobs:
           rman check
           rman lint
 
+      # mocha runs the tests through swc, which drops the types without checking them, and the
+      # package tsconfigs cover only src. This checks src and test together.
+      - name: Type-check sources and tests
+        run: pnpm run typecheck
+
       - name: Run unit tests
         run: pnpm run citest
         env:
