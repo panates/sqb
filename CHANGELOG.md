@@ -1,6 +1,35 @@
 # Changelog
 
-<!-- rman:documented-up-to 429c878eb0359fe46207e0c6d699d818debd1c34 -->
+<!-- rman:documented-up-to 29b21afa770850c56e082f98c6e1fbbd21f2759c -->
+
+## v6.6.0 (2026-11-30)
+
+### ✨ Features
+
+- **connect:** Type sort and projection paths from the entity (7be7615)
+- **connect:** Narrow repository results to the projection (aea33f3)
+- **connect:** Type repository filters from the entity (0ed4962)
+- **connect:** Reject misspelled literal fields in repository options (9daaaaa)
+
+### 📚 Documentation
+
+- Shorten the root README (a6ebd79)
+
+### 🧪 Tests
+
+- Fix type errors in the test files (0ddefc4)
+
+### 🤖 Continuous Integration
+
+- Type-check sources and tests (1aa593b)
+
+### 🧹 Chores
+
+- Remove the unused support/test-db fixtures (0fd1b13)
+- Update lockfile (glob 14.0.7) (b395dc0)
+- Upgrade mysql2 to 3.25.0 (3f69c7a)
+
+---
 
 ## v6.5.1 (2026-11-29)
 
