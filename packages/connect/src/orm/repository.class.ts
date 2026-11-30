@@ -1,4 +1,4 @@
-import { LogicalOperator, type TableName } from '@sqb/builder';
+import type { TableName } from '@sqb/builder';
 import { AsyncEventEmitter, TypedEventEmitterClass } from 'strict-typed-events';
 import type { PartialDTO, PatchDTO, StrictOmit, Type } from 'ts-gems';
 import { FieldInfoMap } from '../client/field-info-map.js';
@@ -11,6 +11,7 @@ import { DeleteCommand } from './commands/delete.command.js';
 import { FindCommand } from './commands/find.command.js';
 import { UpdateCommand } from './commands/update.command.js';
 import type {
+  EntityFilterInput,
   EntityProjectionField,
   EntitySortField,
   ProjectedDTO,
@@ -30,9 +31,9 @@ interface ProjectionOf<P extends string> {
 }
 
 /** Options controlling which rows an operation applies to. */
-interface Filtering {
-  /** Condition(s) narrowing which rows the operation applies to (a `@sqb/builder` operator, or a plain object condition). */
-  filter?: LogicalOperator | LogicalOperator[] | object | object[];
+interface Filtering<T = any> {
+  /** Condition(s) narrowing which rows the operation applies to: `@sqb/builder` operators, plain-object conditions (`EntityFilter`), or an array of both. */
+  filter?: EntityFilterInput<T>;
   /** Bind parameter values for `filter`. */
   params?: any;
 }
@@ -74,20 +75,23 @@ export namespace Repository {
     extends CommandOptions, Projection<T> {}
 
   /** Options for {@link Repository.count}. */
-  export interface CountOptions extends CommandOptions, Filtering {}
+  export interface CountOptions<T = any> extends CommandOptions, Filtering<T> {}
 
   /** Options for {@link Repository.exists}/{@link Repository.existsOne}. */
-  export interface ExistsOptions extends CommandOptions, Filtering {}
+  export interface ExistsOptions<T = any>
+    extends CommandOptions, Filtering<T> {}
 
   /** Options for {@link Repository.delete}. */
-  export interface DeleteOptions extends CommandOptions, Filtering {}
+  export interface DeleteOptions<T = any>
+    extends CommandOptions, Filtering<T> {}
 
   /** Options for {@link Repository.deleteMany}. */
-  export interface DeleteManyOptions extends CommandOptions, Filtering {}
+  export interface DeleteManyOptions<T = any>
+    extends CommandOptions, Filtering<T> {}
 
   /** Options for {@link Repository.findById}. */
   export interface FindOptions<T = any>
-    extends CommandOptions, Projection<T>, Filtering {}
+    extends CommandOptions, Projection<T>, Filtering<T> {}
 
   /** Options for {@link Repository.findOne}. */
   export interface FindOneOptions<T = any> extends FindOptions<T> {
@@ -113,13 +117,15 @@ export namespace Repository {
 
   /** Options for {@link Repository.update}. */
   export interface UpdateOptions<T = any>
-    extends CommandOptions, Projection<T>, Filtering {}
+    extends CommandOptions, Projection<T>, Filtering<T> {}
 
   /** Options for {@link Repository.updateOnly}. */
-  export interface UpdateOnlyOptions extends CommandOptions, Filtering {}
+  export interface UpdateOnlyOptions<T = any>
+    extends CommandOptions, Filtering<T> {}
 
   /** Options for {@link Repository.updateMany}. */
-  export interface UpdateManyOptions extends CommandOptions, Filtering {}
+  export interface UpdateManyOptions<T = any>
+    extends CommandOptions, Filtering<T> {}
 }
 
 /** Events emitted by a {@link Repository}. */
@@ -243,7 +249,7 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
    * @param {Repository.CountOptions} options - The options for the count operation.
    * @return {Promise<number>} - A promise that resolves to the count of records
    */
-  count(options?: Repository.CountOptions): Promise<number> {
+  count(options?: Repository.CountOptions<T>): Promise<number> {
     return this._execute(
       async connection => this._count({ ...options, connection }),
       options,
@@ -259,7 +265,7 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
    */
   delete(
     keyValue: any | Record<string, any>,
-    options?: Repository.DeleteOptions,
+    options?: Repository.DeleteOptions<T>,
   ): Promise<boolean> {
     return this._execute(
       async connection => this._delete(keyValue, { ...options, connection }),
@@ -273,7 +279,7 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
    * @param {Repository.DeleteManyOptions} options - The options for the delete operation.
    * @return {Promise<number>} - A promise that resolves to the number of resources deleted.
    */
-  deleteMany(options?: Repository.DeleteManyOptions): Promise<number> {
+  deleteMany(options?: Repository.DeleteManyOptions<T>): Promise<number> {
     return this._execute(
       async connection => this._deleteMany({ ...options, connection }),
       options,
@@ -289,7 +295,7 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
    */
   exists(
     keyValue: any | Record<string, any>,
-    options?: Repository.ExistsOptions,
+    options?: Repository.ExistsOptions<T>,
   ): Promise<boolean> {
     return this._execute(
       async connection => this._exists(keyValue, { ...options, connection }),
@@ -303,7 +309,7 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
    * @param {Repository.ExistsOptions} [options] - The options for the query (optional).
    * @return {Promise<boolean>} - A Promise that resolves to a boolean indicating whether the record exists or not.
    */
-  existsOne(options?: Repository.ExistsOptions): Promise<boolean> {
+  existsOne(options?: Repository.ExistsOptions<T>): Promise<boolean> {
     return this._execute(
       async connection => this._existsOne({ ...options, connection }),
       options,
@@ -420,7 +426,7 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
   updateOnly(
     keyValue: any | Record<string, any>,
     input: PatchDTO<T>,
-    options?: Repository.UpdateOnlyOptions,
+    options?: Repository.UpdateOnlyOptions<T>,
   ): Promise<boolean> {
     return this._execute(
       async connection =>
@@ -438,7 +444,7 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
    */
   updateMany(
     input: PartialDTO<T>,
-    options?: Repository.UpdateManyOptions,
+    options?: Repository.UpdateManyOptions<T>,
   ): Promise<number> {
     return this._execute(async connection =>
       this._updateMany(input, { ...options, connection }),
@@ -493,11 +499,11 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
   /** Checks whether a row matching `keyValue` (plus any `options.filter`) exists. */
   protected async _exists(
     keyValue: any | Record<string, any>,
-    options: Repository.ExistsOptions & {
+    options: Repository.ExistsOptions<T> & {
       connection: SqbConnection;
     },
   ): Promise<boolean> {
-    const filter = [extractKeyValues(this._entity, keyValue, true)];
+    const filter: any[] = [extractKeyValues(this._entity, keyValue, true)];
     if (options && options.filter) {
       if (Array.isArray(options.filter)) filter.push(...options.filter);
       else filter.push(options.filter);
@@ -510,7 +516,7 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
 
   /** Checks whether any row matching `options.filter` exists, via `FindCommand` (limited to one row). */
   protected async _existsOne(
-    options: Repository.ExistsOptions & {
+    options: Repository.ExistsOptions<T> & {
       connection: SqbConnection;
     },
   ): Promise<boolean> {
@@ -529,7 +535,7 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
 
   /** Counts rows matching `options.filter`, via `CountCommand`. */
   protected async _count(
-    options: Repository.CountOptions & { connection: SqbConnection },
+    options: Repository.CountOptions<T> & { connection: SqbConnection },
   ): Promise<number> {
     return CountCommand.execute({
       ...options,
@@ -569,7 +575,7 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
       connection: SqbConnection;
     },
   ): Promise<PartialDTO<T> | undefined> {
-    const filter = [extractKeyValues(this._entity, keyValue, true)];
+    const filter: any[] = [extractKeyValues(this._entity, keyValue, true)];
     if (options && options.filter) {
       if (Array.isArray(options.filter)) filter.push(...options.filter);
       else filter.push(options.filter);
@@ -580,11 +586,11 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
   /** Deletes the single row matching `keyValue` (plus any `options.filter`), via `DeleteCommand`. */
   protected async _delete(
     keyValue: any | Record<string, any>,
-    options: Repository.DeleteOptions & {
+    options: Repository.DeleteOptions<T> & {
       connection: SqbConnection;
     },
   ): Promise<boolean> {
-    const filter = [extractKeyValues(this._entity, keyValue, true)];
+    const filter: any[] = [extractKeyValues(this._entity, keyValue, true)];
     if (options && options.filter) {
       if (Array.isArray(options.filter)) filter.push(...options.filter);
       else filter.push(options.filter);
@@ -598,7 +604,7 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
 
   /** Deletes every row matching `options.filter`, via `DeleteCommand`. */
   protected async _deleteMany(
-    options: Repository.DeleteManyOptions & {
+    options: Repository.DeleteManyOptions<T> & {
       connection: SqbConnection;
     },
   ): Promise<number> {
@@ -639,7 +645,7 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
   /** Updates every row matching `options.filter`, via `UpdateCommand`. */
   protected async _updateMany(
     values: PartialDTO<T>,
-    options: Repository.UpdateManyOptions & {
+    options: Repository.UpdateManyOptions<T> & {
       connection: SqbConnection;
     },
   ): Promise<number> {

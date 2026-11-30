@@ -1,3 +1,4 @@
+import { Eq, Param } from '@sqb/builder';
 import type { EntityPath, EntitySortField, Repository } from '@sqb/connect';
 import { expect } from 'expect';
 import type { PartialDTO } from 'ts-gems';
@@ -133,5 +134,51 @@ describe('connect:ProjectedDTO', () => {
 
   it('should narrow the result type to the projection', () => {
     expect(checks).toBeDefined();
+  });
+});
+
+describe('connect:EntityFilter', () => {
+  /* Only type-checked, never called: it needs a database. */
+  async function checks(repo: Repository<Customer>, runtime: object) {
+    await repo.findMany({
+      filter: {
+        givenName: 'John',
+        'id >=': 5,
+        id: [1, 2],
+        'id between': [1, 5],
+        'birthDate <': new Date(),
+        'birthDate >': '2020-01-01',
+        'country.name like': 'T%',
+        'tags.color': 'red',
+        vip: true,
+        city: null,
+        countryCode: Param('code'),
+        or: [{ id: 1 }, { 'id >': 10 }],
+        builtAtRuntime: 'any value',
+      },
+    });
+    await repo.count({ filter: [Eq('id', 1), { vip: false }] });
+    await repo.findMany({ filter: { ...runtime } });
+
+    // @ts-expect-error string for a number column
+    await repo.findMany({ filter: { id: 'x' } });
+    // @ts-expect-error string for a number column, with an operator
+    await repo.deleteMany({ filter: { 'id >=': 'x' } });
+    // @ts-expect-error string for a boolean column
+    await repo.exists(1, { filter: { vip: 'yes' } });
+    // @ts-expect-error number for a string column of a link target
+    await repo.findOne({ filter: { 'country.name': 5 } });
+    // @ts-expect-error checked inside "or" as well
+    await repo.updateMany({}, { filter: { or: [{ id: 'x' }] } });
+  }
+
+  it('should check filter values against the column types', () => {
+    expect(checks).toBeDefined();
+  });
+
+  it('should keep the filter loose without a type argument', () => {
+    const runtime: object = { anything: 1 };
+    const options: Repository.CountOptions = { filter: [runtime] };
+    expect(options.filter).toBeDefined();
   });
 });

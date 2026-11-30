@@ -1,3 +1,4 @@
+import type { SqlElement } from '@sqb/builder';
 import type { PartialDTO } from 'ts-gems';
 
 /** Value types an entity path stops at: they hold data, not further fields. */
@@ -137,3 +138,68 @@ export type ProjectedDTO<T, P extends string> = string extends P
   : [Exclude<P, `${'' | '+' | '-'}${EntityPath<T>}`>] extends [never]
     ? ProjectedLevel<T, P>
     : PartialDTO<T>;
+
+/** The type of the value at the dotted path `P` of `T`, through arrays. */
+type PathValue<T, P extends string> = P extends `${infer H}.${infer R}`
+  ? H extends keyof T
+    ? PathValue<ElementOf<NonNullable<T[H]>>, R>
+    : never
+  : P extends keyof T
+    ? NonNullable<T[P]>
+    : never;
+
+/** The paths of `T` that end at a data column, the only ones a filter can compare. */
+export type EntityColumnPath<T> = {
+  [P in EntityPath<T>]: ElementOf<PathValue<T, P>> extends PathLeaf ? P : never;
+}[EntityPath<T>];
+
+/** The values a filter accepts for one column value type `V`. */
+type FilterScalar<V> = V extends Date
+  ? Date | string
+  : V extends number
+    ? number | bigint
+    : V;
+
+/**
+ * A filter value for a column of type `V`: the value itself, an array (for
+ * `in` and `between`, or a bare array that means `in`), `null`, or a
+ * `@sqb/builder` element such as `Param('name')` or `Field('other')`.
+ */
+export type EntityFilterValue<V> =
+  | FilterScalar<ElementOf<V>>
+  | readonly FilterScalar<ElementOf<V>>[]
+  | null
+  | SqlElement;
+
+/** `true` when `T` is `any`. */
+type IsAny<T> = 0 extends 1 & T ? true : false;
+
+/**
+ * A plain-object filter for entity type `T`, as `@sqb/builder` reads it:
+ * each key is a column path with an optional operator after a space
+ * (`'age >='`, `'country.name like'`), and its value is compared with that
+ * column. A key without an operator means `eq`, or `in` for an array value.
+ *
+ * The value of a known column path is checked against the column's type.
+ * `and`/`or` take nested filters. Keys that are not column paths are still
+ * accepted with any value, so filters built at runtime keep compiling; the
+ * repository checks them when the query runs.
+ */
+export type EntityFilter<T> =
+  IsAny<T> extends true
+    ? object
+    : {
+        [P in EntityColumnPath<T>]?: EntityFilterValue<PathValue<T, P>>;
+      } & {
+        [P in EntityColumnPath<T> as `${P} ${string}`]?: EntityFilterValue<
+          PathValue<T, P>
+        >;
+      } & {
+        and?: EntityFilterInput<T>;
+        or?: EntityFilterInput<T>;
+        [key: string]: unknown;
+      };
+
+/** What a repository `filter` option takes for entity type `T`: plain-object filters, `@sqb/builder` operators, or an array of both. */
+export type EntityFilterInput<T> =
+  EntityFilter<T> | SqlElement | readonly (EntityFilter<T> | SqlElement)[];
