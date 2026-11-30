@@ -154,8 +154,8 @@ export class FindCommand {
       tableAlias?: string;
       converter?: RowConverter;
       entity?: EntityMetadata;
-      projection?: FieldsProjection | string | string[];
-      sort?: string[];
+      projection?: FieldsProjection | string | readonly string[];
+      sort?: readonly string[];
       prefix?: string;
       suffix?: string;
     } = {},
@@ -166,8 +166,8 @@ export class FindCommand {
 
     const projection =
       typeof opts.projection === 'string' || Array.isArray(opts.projection)
-        ? parseFieldsProjection(opts.projection)
-        : opts.projection;
+        ? parseFieldsProjection(opts.projection as string | readonly string[])
+        : (opts.projection as FieldsProjection | undefined);
     const defaultFields =
       !projection || !Object.values(projection).find(p => !p.sign);
 
@@ -321,7 +321,7 @@ export class FindCommand {
    *
    * @throws {Error} If a sort path doesn't resolve to a real, sortable (column) field.
    */
-  async sort(sortFields: string[]): Promise<void> {
+  async sort(sortFields: readonly string[]): Promise<void> {
     const out: string[] = [];
     for (const item of sortFields) {
       const m = item.match(SORT_ORDER_PATTERN);

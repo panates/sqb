@@ -10,7 +10,7 @@ release together under one version (lockstep, `v*` tags).
   `packages/<db>-dialect`: the SQL serializer an adapter loads.
 - `packages/migrator`, `packages/nestjs`.
 - `packages/adapter-tests` (`@sqb/adapter-tests`): the conformance suite every adapter runs, and in
-  `src/data` the test data the tests load into each database. `support/test-db`: schema fixtures.
+  `src/data` the test data the tests load into each database.
 
 ## Session handoff
 
@@ -45,7 +45,7 @@ steps in order, and push only when all of them pass:
 2. If it lists any, `rman deps -u` to upgrade them.
 3. `rman ci` - deletes `node_modules` and lockfiles in every package and reinstalls from scratch, so
    the install matches what CI will do.
-4. Check: `rman check` and `rman lint` (the same checks CI runs).
+4. Check: `rman check`, `rman lint` and `pnpm typecheck` (the same checks CI runs).
 5. Test: `pnpm test`. Test suites for databases not running locally fail with connection errors;
    report those as such rather than as test failures.
 6. Commit any changes these steps made to `package.json` files or `pnpm-lock.yaml` with a `chore:`

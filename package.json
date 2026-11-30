@@ -22,6 +22,7 @@
     "citest": "c8 mocha",
     "lint": "rman lint",
     "check": "rman check",
+    "typecheck": "tsc -p tsconfig-test.json --noEmit",
     "format": "rman format",
     "graph": "graphify update ."
   },

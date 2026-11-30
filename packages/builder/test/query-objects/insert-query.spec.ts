@@ -51,6 +51,7 @@ describe('builder:Serialize insert query', () => {
 
   it('should validate second (values) argument', () => {
     expect(() => Insert('table1', [1, 'aaa'])).toThrow('as second argument');
+    // @ts-expect-error checks the runtime validation of a wrong type
     expect(() => Insert('table1', 'sdfds')).toThrow('as second argument');
   });
 

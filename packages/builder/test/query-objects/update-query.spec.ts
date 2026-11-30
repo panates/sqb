@@ -71,6 +71,7 @@ describe('builder:Serialize update query', () => {
     expect(() => Update('table1', [1, 'aaa'])).toThrow(
       'instance required as second argument',
     );
+    // @ts-expect-error checks the runtime validation of a wrong type
     expect(() => Update('table1', 'sdfds')).toThrow(
       'instance required as second argument',
     );

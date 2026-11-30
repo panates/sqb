@@ -21,9 +21,6 @@ on:
       # a file means the tests quietly do not run and nobody finds out, while one that matches too
       # much costs a minute of CI.
       - 'packages/*/*'
-      # Fixtures under `support/` (the adapter test data itself is in
-      # `packages/adapter-tests/src/data`, covered above).
-      - 'support/**'
       - '.mocharc.cjs'
       - 'package.json'
       # **The lockfile and the workspace file too.** They decide what gets installed, and release.yml
@@ -157,6 +154,11 @@ jobs:
         run: |
           rman check
           rman lint
+
+      # mocha runs the tests through swc, which drops the types without checking them, and the
+      # package tsconfigs cover only src. This checks src and test together.
+      - name: Type-check sources and tests
+        run: pnpm run typecheck
 
       - name: Run unit tests
         run: pnpm run citest
