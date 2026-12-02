@@ -79,7 +79,7 @@ describe('oracle-dialect:OracleSerializer', () => {
     it('should serialize date-time with "to_date()" function', () => {
       const query = Select()
         .from('table1')
-        .where(Eq('dt', new Date(Date.UTC(2017, 0, 1, 10, 30, 15))));
+        .where(Eq('dt', new Date(2017, 0, 1, 10, 30, 15)));
       const result = query.generate({ dialect: 'oracle' });
       expect(result.sql).toStrictEqual(
         "select * from table1 where dt = to_date('2017-01-01 10:30:15', 'yyyy-mm-dd hh24:mi:ss')",
@@ -89,7 +89,7 @@ describe('oracle-dialect:OracleSerializer', () => {
     it('should serialize date with "to_date()" function', () => {
       const query = Select()
         .from('table1')
-        .where(Eq('dt', new Date(Date.UTC(2017, 0, 1, 0, 0, 0))));
+        .where(Eq('dt', new Date(2017, 0, 1, 0, 0, 0)));
       const result = query.generate({ dialect: 'oracle' });
       expect(result.sql).toStrictEqual(
         "select * from table1 where dt = to_date('2017-01-01', 'yyyy-mm-dd')",
