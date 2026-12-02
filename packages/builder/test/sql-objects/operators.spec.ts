@@ -545,6 +545,52 @@ describe('builder:serialize "Operators"', () => {
       const result = query.generate(options);
       expect(result.sql).toStrictEqual("select * from table1 where a like '1'");
     });
+
+    it('should serialize the escape character', () => {
+      const query = Select()
+        .from('table1')
+        .where(Like('name', Param('name'), { escape: '\\' }));
+      const result = query.generate(
+        Object.assign({ params: { name: 'a\\%b' } }, options),
+      );
+      expect(result.sql).toStrictEqual(
+        "select * from table1 where name like :name escape '\\'",
+      );
+      expect(result.params.name).toStrictEqual('a\\%b');
+    });
+
+    it('should double a quote used as the escape character', () => {
+      const query = Select()
+        .from('table1')
+        .where(Like('name', "a'%b", { escape: "'" }));
+      const result = query.generate(options);
+      expect(result.sql).toStrictEqual(
+        "select * from table1 where name like 'a''%b' escape ''''",
+      );
+    });
+
+    it('should reject an escape that is not a single character', () => {
+      expect(() => Like('name', 'a', { escape: '\\\\' })).toThrow(
+        'single character',
+      );
+      expect(() => Like('name', 'a', { escape: '' })).toThrow(
+        'single character',
+      );
+    });
+
+    it('should carry the escape through notLike, iLike and notILike', () => {
+      const gen = (op: any) =>
+        Select().from('table1').where(op).generate(options).sql;
+      expect(gen(NotLike('name', 'a', { escape: '\\' }))).toStrictEqual(
+        "select * from table1 where name not like 'a' escape '\\'",
+      );
+      expect(gen(ILike('name', 'a', { escape: '\\' }))).toStrictEqual(
+        "select * from table1 where name ilike 'a' escape '\\'",
+      );
+      expect(gen(NotILike('name', 'a', { escape: '\\' }))).toStrictEqual(
+        "select * from table1 where name not ilike 'a' escape '\\'",
+      );
+    });
   });
 
   /*

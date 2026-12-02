@@ -1,14 +1,22 @@
 import { OperatorType } from '../../enums.js';
 import { SqlElement } from '../../serializable.js';
 import { CompOperator } from './comp-operator.js';
-import { Like } from './like.js';
+import { Like, type LikeOptions } from './like.js';
 
 /** A case-insensitive `ILIKE` pattern-match comparison. Construct via the exported {@link ILike} factory rather than this class directly. */
 class ILikeClass extends Like {}
 
 interface ILikeCtor {
-  new (left: string | SqlElement, right?: string | SqlElement): ILike;
-  (left: string | SqlElement, right?: string | SqlElement): ILike;
+  new (
+    left: string | SqlElement,
+    right?: string | SqlElement,
+    options?: LikeOptions,
+  ): ILike;
+  (
+    left: string | SqlElement,
+    right?: string | SqlElement,
+    options?: LikeOptions,
+  ): ILike;
   prototype: ILike;
 }
 
@@ -22,15 +30,25 @@ interface ILikeCtor {
  *
  * @param left - A `field[]` expression string (`[]` suffix marks it as an array field), or a {@link SqlElement}.
  * @param right - The pattern to match against, or a {@link SqlElement}.
- * @throws {TypeError} If `left` is a string that doesn't match the expected expression format.
+ * @param options - `escape` sets the pattern's escape character (see {@link LikeOptions}).
+ * @throws {TypeError} If `left` is a string that doesn't match the expected expression format, or `options.escape` is not a single character.
  */
 export const ILike = function (
   this: ILike,
   left: string | SqlElement,
   right?: string | SqlElement,
+  options?: LikeOptions,
 ) {
-  if (!(this instanceof ILike)) return new ILike(left, right);
+  if (!(this instanceof ILike)) return new ILike(left, right, options);
   CompOperator.call(this, left, right);
+  if (options?.escape != null) {
+    if (typeof options.escape !== 'string' || [...options.escape].length !== 1)
+      throw new TypeError(
+        'LIKE escape must be a single character, got ' +
+          JSON.stringify(options.escape),
+      );
+    this._escape = options.escape;
+  }
   this._operatorType = OperatorType.iLike;
   this._symbol = 'ilike';
   if (typeof left === 'string') {
