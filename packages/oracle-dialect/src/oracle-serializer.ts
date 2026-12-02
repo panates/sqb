@@ -6,7 +6,6 @@ import {
   SerializeContext,
   type SerializerExtension,
 } from '@sqb/builder';
-import { toDateString } from 'valgen';
 
 /**
  * Oracle reserved words (Oracle Database SQL Language Reference, "Oracle
@@ -98,6 +97,28 @@ const reservedWords = new Set([
  * NULL`, and `LISTAGG`/sequence-getter syntax for @sqb/builder's portable
  * string-aggregation and sequence-value SQL elements.
  */
+/**
+ * The Oracle constructor and format mask a date literal's own shape calls for:
+ * a bare date, a date and time, one carrying milliseconds - which needs
+ * TO_TIMESTAMP, since Oracle's DATE holds no fraction of a second - or one
+ * carrying an offset, which needs TO_TIMESTAMP_TZ. Feeding a fraction or an
+ * offset to a mask that has neither raises ORA-01858. The same rule serves a
+ * literal and a bind placeholder, so the two cannot drift apart.
+ */
+function oracleDateForm(text: string): { fn: string; mask: string } {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(text))
+    return { fn: 'to_date', mask: 'yyyy-mm-dd' };
+  const ff = text.includes('.') ? '.ff3' : '';
+  if (/[+-]\d{2}:\d{2}$/.test(text))
+    return {
+      fn: 'to_timestamp_tz',
+      mask: `yyyy-mm-dd hh24:mi:ss${ff}tzh:tzm`,
+    };
+  return ff
+    ? { fn: 'to_timestamp', mask: `yyyy-mm-dd hh24:mi:ss${ff}` }
+    : { fn: 'to_date', mask: 'yyyy-mm-dd hh24:mi:ss' };
+}
+
 export class OracleSerializer implements SerializerExtension {
   dialect = 'oracle';
   reservedWords = reservedWords;
@@ -326,23 +347,15 @@ export class OracleSerializer implements SerializerExtension {
     o: any,
     defFn: DefaultSerializeFunction,
   ): string {
-    const s = defFn(ctx, o);
-    if (!s) return s;
-    /* The literal's own shape says which mask fits it: a bare date, a date and
-       time, or one carrying milliseconds - which needs TO_TIMESTAMP, since
-       Oracle's DATE holds no fraction of a second. */
-    if (s.length <= 12) return 'to_date(' + s + ", 'yyyy-mm-dd')";
-    const ff = s.includes('.') ? '.ff3' : '';
-    /* A literal that carries an offset states a moment, so it needs
-       TO_TIMESTAMP_TZ; Oracle's DATE holds neither an offset nor a fraction of
-       a second, and TO_DATE raises ORA-01858 on either. */
-    if (/[+-]\d{2}:\d{2}'$/.test(s))
-      return (
-        'to_timestamp_tz(' + s + ", 'yyyy-mm-dd hh24:mi:ss" + ff + "tzh:tzm')"
-      );
-    return ff
-      ? 'to_timestamp(' + s + ", 'yyyy-mm-dd hh24:mi:ss.ff3')"
-      : 'to_date(' + s + ", 'yyyy-mm-dd hh24:mi:ss')";
+    const tag = ctx.temporalTag(o);
+    const text = tag
+      ? ctx.temporalToText(o, tag)
+      : o instanceof Date
+        ? ctx.dateToText(o)
+        : undefined;
+    if (text === undefined) return defFn(ctx, o);
+    const { fn, mask } = oracleDateForm(text);
+    return `${fn}('${text}', '${mask}')`;
   }
 
   /** Oracle has no native boolean type: renders as the numeric literals `1`/`0` (or `null`). */
@@ -427,19 +440,32 @@ export class OracleSerializer implements SerializerExtension {
        before `defFn`, which is the only thing that records into
        `ctx.preparedParams`. */
     if (Array.isArray(v)) return ctx.anyToSQL(v);
+    /* A Temporal object cannot be bound at all - oracledb answers NJS-044 - so
+       it is bound as the text its own type stands for and the placeholder is
+       wrapped in the constructor that text needs. Not limited to a SELECT or a
+       DELETE, because there is no binding that would work otherwise. */
+    const tag = ctx.temporalTag(v);
+    if (tag) {
+      const text = ctx.temporalToText(v, tag);
+      const form = oracleDateForm(text);
+      ctx.preparedParams = ctx.preparedParams || {};
+      (ctx.preparedParams as Record<string, any>)[o.name] = text;
+      return `${form.fn}(:${o.name}, '${form.mask}')`;
+    }
     if (
       ctx.rootQuery._type === SerializationType.SELECT_QUERY ||
       ctx.rootQuery._type === SerializationType.DELETE_QUERY
     ) {
-      /* Queries involving date data types run very slowly when Oracle's TO_TIMESTAMP is used.
-         To overcome this issue, TO_DATE should be used instead. Milliseconds can be disregarded. */
       if (v instanceof Date) {
+        /* The same wall time and the same shape rule as a date literal, so a
+           Date compared as a parameter and one inlined mean the same thing. The
+           milliseconds used to be trimmed here, which left
+           `col >= <Date ...:00.500Z>` true for a row holding ...:00.400. */
+        const text = ctx.dateToText(v);
+        const form = oracleDateForm(text);
         ctx.preparedParams = ctx.preparedParams || {};
-        ctx.preparedParams[o.name] = toDateString(v, { trim: 'sec' }).replace(
-          'T',
-          ' ',
-        );
-        return `TO_DATE(:${o.name}, 'yyyy-mm-dd hh24:mi:ss')`;
+        (ctx.preparedParams as Record<string, any>)[o.name] = text;
+        return `${form.fn}(:${o.name}, '${form.mask}')`;
       }
     }
     return defFn(ctx, o);

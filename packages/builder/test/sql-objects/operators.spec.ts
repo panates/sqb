@@ -1078,6 +1078,21 @@ describe('builder:serialize "Operators"', () => {
       );
     });
 
+    it('should bind a Temporal parameter as text', () => {
+      // A driver cannot bind a Temporal object, so the core turns it into the
+      // text its type stands for even where the dialect adds nothing.
+      const t = {
+        [Symbol.toStringTag]: 'Temporal.PlainDateTime',
+        toString: () => '2026-03-11T10:33:45.25',
+      } as any;
+      const result = Select()
+        .from('table1')
+        .where(Eq('dt', Param('p')))
+        .generate(Object.assign({ params: { p: t } }, options));
+      expect(result.sql).toStrictEqual('select * from table1 where dt = :p');
+      expect(result.params.p).toStrictEqual('2026-03-11 10:33:45.250');
+    });
+
     it('should reject a PlainDate whose text is not a date', () => {
       // The tag is all that identifies a Temporal value and any object can
       // carry it, so the text is checked before it reaches the literal.

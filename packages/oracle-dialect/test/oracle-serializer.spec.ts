@@ -315,6 +315,69 @@ describe('oracle-dialect:OracleSerializer', () => {
       );
     });
 
+    it('should keep the milliseconds of a Date parameter', () => {
+      // They used to be trimmed, which left `col >= <Date ...:00.500>` true
+      // for a row holding ...:00.400.
+      const query = Select()
+        .from('table1')
+        .where(Eq('dt', Param('d')));
+      const result = query.generate({
+        dialect: 'oracle',
+        params: { d: new Date(2026, 2, 11, 10, 33, 45, 250) },
+      });
+      expect(result.sql).toStrictEqual(
+        "select * from table1 where dt = to_timestamp(:d, 'yyyy-mm-dd hh24:mi:ss.ff3')",
+      );
+      expect(result.params).toStrictEqual({ d: '2026-03-11 10:33:45.250' });
+    });
+
+    it('should keep TO_DATE for a Date parameter at whole seconds', () => {
+      // A DATE column holds no fraction, so this shape stays index-friendly.
+      const result = Select()
+        .from('table1')
+        .where(Eq('dt', Param('d')))
+        .generate({
+          dialect: 'oracle',
+          params: { d: new Date(2026, 2, 11, 10, 33, 45) },
+        });
+      expect(result.sql).toStrictEqual(
+        "select * from table1 where dt = to_date(:d, 'yyyy-mm-dd hh24:mi:ss')",
+      );
+      expect(result.params).toStrictEqual({ d: '2026-03-11 10:33:45' });
+    });
+
+    it('should bind a Temporal parameter as text with its own constructor', () => {
+      // A Temporal object cannot be bound at all - oracledb answers NJS-044.
+      const temporal = (tag: string, iso: string) =>
+        ({ [Symbol.toStringTag]: tag, toString: () => iso }) as any;
+      const gen = (v: any) => {
+        const r = Select()
+          .from('table1')
+          .where(Eq('dt', Param('p')))
+          .generate({ dialect: 'oracle', params: { p: v } });
+        return [
+          r.sql.replace('select * from table1 where dt = ', ''),
+          (r.params as any).p,
+        ];
+      };
+      expect(gen(temporal('Temporal.PlainDate', '2026-03-11'))).toStrictEqual([
+        "to_date(:p, 'yyyy-mm-dd')",
+        '2026-03-11',
+      ]);
+      expect(
+        gen(temporal('Temporal.PlainDateTime', '2026-03-11T10:33:45.25')),
+      ).toStrictEqual([
+        "to_timestamp(:p, 'yyyy-mm-dd hh24:mi:ss.ff3')",
+        '2026-03-11 10:33:45.250',
+      ]);
+      expect(
+        gen(temporal('Temporal.Instant', '2026-03-11T10:33:45.25Z')),
+      ).toStrictEqual([
+        "to_timestamp_tz(:p, 'yyyy-mm-dd hh24:mi:ss.ff3tzh:tzm')",
+        '2026-03-11 10:33:45.250+00:00',
+      ]);
+    });
+
     it('should serialize index hint', () => {
       const query = Select().from(
         TableName({
