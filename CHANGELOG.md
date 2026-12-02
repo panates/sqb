@@ -1,6 +1,28 @@
 # Changelog
 
-<!-- rman:documented-up-to 29b21afa770850c56e082f98c6e1fbbd21f2759c -->
+<!-- rman:documented-up-to 5f8df4eec7c4a9437741f8e5ecf1dcd32609e9b9 -->
+
+## v6.7.0 (2026-12-02)
+
+### ✨ Features
+
+- **builder:** add an escape character option to the LIKE operators (20b5bab)
+- **builder:** serialize Temporal values (4a34a25)
+
+### 🐛 Bug Fixes
+
+- read a Date as a wall time, not as a UTC instant (cad6f0a)
+
+### 🧹 Chores
+
+- sync lockfile (d9b940a)
+- Update dependencies (4cfc729)
+
+### 💬 General Changes
+
+- Merge pull request #136 from panates/feat/like-escape (c55fae2)
+
+---
 
 ## v6.6.0 (2026-11-30)
 
