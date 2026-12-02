@@ -1,13 +1,21 @@
 import { OperatorType } from '../../enums.js';
 import { SqlElement } from '../../serializable.js';
-import { Like } from './like.js';
+import { Like, type LikeOptions } from './like.js';
 
 /** A `NOT LIKE` comparison. Construct via the exported {@link NotLike} factory rather than this class directly. */
 class NotLikeClass extends Like {}
 
 interface NotLikeCtor {
-  new (left: string | SqlElement, right?: string | SqlElement): NotLike;
-  (left: string | SqlElement, right?: string | SqlElement): NotLike;
+  new (
+    left: string | SqlElement,
+    right?: string | SqlElement,
+    options?: LikeOptions,
+  ): NotLike;
+  (
+    left: string | SqlElement,
+    right?: string | SqlElement,
+    options?: LikeOptions,
+  ): NotLike;
   prototype: NotLike;
 }
 
@@ -17,15 +25,17 @@ interface NotLikeCtor {
  *
  * @param left - A `field[]` expression string (`[]` suffix marks it as an array field), or a {@link SqlElement}.
  * @param right - The pattern to match against, or a {@link SqlElement}.
- * @throws {TypeError} If `left` is a string that doesn't match the expected expression format.
+ * @param options - `escape` sets the pattern's escape character (see {@link LikeOptions}).
+ * @throws {TypeError} If `left` is a string that doesn't match the expected expression format, or `options.escape` is not a single character.
  */
 export const NotLike = function (
   this: NotLike,
   left: string | SqlElement,
   right?: string | SqlElement,
+  options?: LikeOptions,
 ) {
-  if (!(this instanceof NotLike)) return new NotLike(left, right);
-  Like.call(this, left, right);
+  if (!(this instanceof NotLike)) return new NotLike(left, right, options);
+  Like.call(this, left, right, options);
   this._operatorType = OperatorType.notLike;
   this._symbol = 'not like';
 } as NotLikeCtor;
