@@ -995,8 +995,8 @@ describe('builder:serialize "Operators"', () => {
       const query = Select()
         .from('table1')
         .where(
-          Eq('dt1', new Date(Date.UTC(2017, 0, 15, 10, 30, 0, 0))),
-          Eq('dt2', new Date(Date.UTC(2017, 10, 1, 8, 5, 50, 0))),
+          Eq('dt1', new Date(2017, 0, 15, 10, 30, 0, 0)),
+          Eq('dt2', new Date(2017, 10, 1, 8, 5, 50, 0)),
         );
       const result = query.generate(options);
       expect(result.sql).toStrictEqual(
