@@ -200,13 +200,13 @@ importers:
         specifier: ^12.0.0
         version: 12.0.0
       globals:
-        specifier: ^17.14.0
+        specifier: ^17.15.0
         version: 17.15.0
       mocha:
         specifier: ^12.0.3
         version: 12.0.3
       postgrejs:
-        specifier: ^3.16.1
+        specifier: ^3.17.0
         version: 3.17.0
       putil-varhelpers:
         specifier: ^1.7.0
@@ -289,7 +289,7 @@ importers:
         specifier: ^1.10.3
         version: 1.10.3
       lightning-pool:
-        specifier: ^4.15.0
+        specifier: ^4.15.1
         version: 4.15.1
       lodash:
         specifier: ^4.18.1
@@ -332,7 +332,7 @@ importers:
         specifier: ^30.5.2
         version: 30.5.2
       postgrejs:
-        specifier: ^3.16.1
+        specifier: ^3.17.0
         version: 3.17.0
 
   packages/mariadb:
@@ -431,16 +431,16 @@ importers:
         specifier: ^3.5.5
         version: 3.5.5
       mssql:
-        specifier: ^12.8.3
+        specifier: ^12.8.4
         version: 12.8.4(supports-color@8.1.1)
       mysql2:
-        specifier: ^3.25.0
+        specifier: ^3.26.0
         version: 3.26.0(@types/node@26.6.11)
       oracledb:
-        specifier: ^26.0.0
+        specifier: ^26.1.0
         version: 26.1.0
       postgrejs:
-        specifier: ^3.16.1
+        specifier: ^3.17.0
         version: 3.17.0
       sql.js:
         specifier: ^1.17.0
@@ -474,7 +474,7 @@ importers:
         specifier: ^30.5.2
         version: 30.5.2
       mssql:
-        specifier: ^12.8.3
+        specifier: ^12.8.4
         version: 12.8.4(supports-color@8.1.1)
 
   packages/mssql-dialect:
@@ -512,7 +512,7 @@ importers:
         specifier: ^30.5.2
         version: 30.5.2
       mysql2:
-        specifier: ^3.25.0
+        specifier: ^3.26.0
         version: 3.26.0(@types/node@26.6.11)
 
   packages/mysql-dialect:
@@ -568,7 +568,7 @@ importers:
         specifier: ^30.5.2
         version: 30.5.2
       postgrejs:
-        specifier: ^3.16.1
+        specifier: ^3.17.0
         version: 3.17.0
       rxjs:
         specifier: ^7.8.2
@@ -602,7 +602,7 @@ importers:
         specifier: ^30.5.2
         version: 30.5.2
       oracledb:
-        specifier: ^26.0.0
+        specifier: ^26.1.0
         version: 26.1.0
 
   packages/oracle-dialect:
@@ -614,7 +614,7 @@ importers:
         specifier: ^2.9.1
         version: 2.9.1
       valgen:
-        specifier: ^7.0.14
+        specifier: ^7.0.15
         version: 7.0.15
     devDependencies:
       expect:
@@ -649,7 +649,7 @@ importers:
         specifier: ^30.5.2
         version: 30.5.2
       postgrejs:
-        specifier: ^3.16.1
+        specifier: ^3.17.0
         version: 3.17.0
 
   packages/postgres-dialect:

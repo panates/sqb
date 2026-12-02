@@ -17,7 +17,7 @@
     "@sqb/adapter-tests": "workspace:^",
     "@types/mssql": "^12.3.2",
     "expect": "^30.5.2",
-    "mssql": "^12.8.3"
+    "mssql": "^12.8.4"
   },
   "peerDependencies": {
     "@sqb/builder": "workspace:^",

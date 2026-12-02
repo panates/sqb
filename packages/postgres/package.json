@@ -17,7 +17,7 @@
   "devDependencies": {
     "@sqb/adapter-tests": "workspace:^",
     "expect": "^30.5.2",
-    "postgrejs": "^3.16.1"
+    "postgrejs": "^3.17.0"
   },
   "peerDependencies": {
     "@sqb/builder": "workspace:^",
