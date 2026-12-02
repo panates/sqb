@@ -18,6 +18,30 @@ import type {
  * `ctx.serialize(...)`. One instance is created per `Query.generate()` call
  * and threaded through the whole `_serialize()` call tree.
  */
+/**
+ * Rewrites an ISO-8601 date-time into the literal shape {@link
+ * SerializeContext.dateToSQL} produces: a space in place of the `T`, and
+ * milliseconds padded to three digits, left out when they are zero. With
+ * `keepOffset` the trailing offset is kept and `Z` is written as `+00:00`, so
+ * the literal states the moment itself instead of leaving it to the database
+ * session's zone.
+ */
+function normalizeIsoLiteral(iso: string, keepOffset?: boolean): string {
+  const m = iso.match(
+    /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})(?:\.(\d+))?(Z|[+-]\d{2}:?\d{2})?$/,
+  );
+  if (!m) throw new TypeError(`"${iso}" is not an ISO-8601 date-time`);
+  const [, date, time, frac, zone] = m;
+  let out = date + ' ' + time;
+  const ms = frac ? (frac + '000').substring(0, 3) : '000';
+  if (ms !== '000') out += '.' + ms;
+  if (keepOffset) {
+    const z = !zone || zone === 'Z' ? '+00:00' : zone;
+    out += z.length === 5 ? z.substring(0, 3) + ':' + z.substring(3) : z;
+  }
+  return out;
+}
+
 export class SerializeContext implements GenerateOptions {
   /**
    * Built-in ANSI-ish reserved words that get double-quoted when they appear
@@ -227,6 +251,12 @@ export class SerializeContext implements GenerateOptions {
           this.dateToSQL(v),
         );
       }
+      const tag = (v as any)[Symbol.toStringTag];
+      if (typeof tag === 'string' && tag.startsWith('Temporal.')) {
+        return this.serialize(SerializationType.DATE_VALUE, v, () =>
+          this.temporalToSQL(v, tag),
+        );
+      }
       return protectLiteral(this.stringToSQL(JSON.stringify(v)));
     }
     if (typeof v === 'string') {
@@ -278,31 +308,68 @@ export class SerializeContext implements GenerateOptions {
   }
 
   /**
-   * Default date-literal serializer: formats `date` (read via its UTC
-   * getters) as a quoted `'YYYY-MM-DD'` literal, extended to
-   * `'YYYY-MM-DD HH:mm:ss'` when the date carries a non-midnight
-   * time-of-day. Overridable per dialect via `SerializationType.DATE_VALUE`
-   * (most dialects need a dialect-specific date/timestamp literal syntax).
+   * Default date-literal serializer: formats `date` as a quoted
+   * `'YYYY-MM-DD'` literal, extended to `'YYYY-MM-DD HH:mm:ss'`, plus
+   * `.SSS` when it carries milliseconds, once it has a time of day.
+   *
+   * The fields are read with the local getters, not the UTC ones, because a
+   * `Date` is taken to carry a wall time: this method and
+   * `new Date('2026-03-11T10:33:45')` are inverses, so a wall time read out
+   * of a zone-less column and written back comes out unchanged. Reading with
+   * the UTC getters shifted it by the process's offset on every round trip.
+   * Every driver this package targets reads such a column the same way -
+   * `@sqb/mssql` asks `tedious` for it with `useUTC: false`.
+   *
+   * Overridable per dialect via `SerializationType.DATE_VALUE` (most
+   * dialects need a dialect-specific date/timestamp literal syntax).
    */
   dateToSQL(date: Date): string {
-    const d = date.getUTCDate();
-    const m = date.getUTCMonth() + 1;
-    const y = date.getUTCFullYear();
-    const h = date.getUTCHours();
-    const n = date.getUTCMinutes();
-    const s = date.getUTCSeconds();
-    let str: string =
-      y + '-' + (m <= 9 ? '0' + m : m) + '-' + (d <= 9 ? '0' + d : d);
+    const pad2 = (v: number) => (v <= 9 ? '0' + v : '' + v);
+    const d = date.getDate();
+    const m = date.getMonth() + 1;
+    const y = date.getFullYear();
+    const h = date.getHours();
+    const n = date.getMinutes();
+    const s = date.getSeconds();
+    const ms = date.getMilliseconds();
+    let str: string = y + '-' + pad2(m) + '-' + pad2(d);
     /* istanbul ignore else */
-    if (h + n + s)
-      str +=
-        ' ' +
-        (h <= 9 ? '0' + h : h) +
-        ':' +
-        (n <= 9 ? '0' + n : n) +
-        ':' +
-        (s <= 9 ? '0' + s : s);
+    if (h + n + s + ms) {
+      str += ' ' + pad2(h) + ':' + pad2(n) + ':' + pad2(s);
+      if (ms) str += '.' + (ms <= 9 ? '00' + ms : ms <= 99 ? '0' + ms : ms);
+    }
     return "'" + str + "'";
+  }
+
+  /**
+   * Date-literal serializer for a Temporal value, recognised by its
+   * `Symbol.toStringTag` rather than by `instanceof`, so it works with the
+   * native `Temporal` and with a polyfill, and this package needs no
+   * dependency on either.
+   *
+   * Each kind renders the literal its own type means, which is the point of
+   * accepting them: a `PlainDateTime` is a wall time and is written field for
+   * field, with no zone to guess and nothing for a DST change to shift; a
+   * `PlainDate` is a bare date; an `Instant` and a `ZonedDateTime` are moments
+   * and keep an explicit offset, the `Instant`'s being `+00:00`. The shapes are
+   * the same ones {@link dateToSQL} produces, plus the offset, so a dialect
+   * that already overrides `SerializationType.DATE_VALUE` keeps working.
+   *
+   * @throws {TypeError} For a Temporal type with no SQL date meaning, such as `Temporal.PlainTime` or `Temporal.Duration`.
+   */
+  temporalToSQL(value: any, tag: string): string {
+    if (tag === 'Temporal.PlainDate') return "'" + value.toString() + "'";
+    if (tag === 'Temporal.PlainDateTime')
+      return "'" + normalizeIsoLiteral(value.toString()) + "'";
+    if (tag === 'Temporal.Instant' || tag === 'Temporal.ZonedDateTime')
+      return (
+        "'" +
+        normalizeIsoLiteral(value.toString().replace(/\[[^\]]*]$/, ''), true) +
+        "'"
+      );
+    throw new TypeError(
+      tag + ' has no SQL date or timestamp meaning, so it cannot be serialized',
+    );
   }
 
   /**

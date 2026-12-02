@@ -545,6 +545,52 @@ describe('builder:serialize "Operators"', () => {
       const result = query.generate(options);
       expect(result.sql).toStrictEqual("select * from table1 where a like '1'");
     });
+
+    it('should serialize the escape character', () => {
+      const query = Select()
+        .from('table1')
+        .where(Like('name', Param('name'), { escape: '\\' }));
+      const result = query.generate(
+        Object.assign({ params: { name: 'a\\%b' } }, options),
+      );
+      expect(result.sql).toStrictEqual(
+        "select * from table1 where name like :name escape '\\'",
+      );
+      expect(result.params.name).toStrictEqual('a\\%b');
+    });
+
+    it('should double a quote used as the escape character', () => {
+      const query = Select()
+        .from('table1')
+        .where(Like('name', "a'%b", { escape: "'" }));
+      const result = query.generate(options);
+      expect(result.sql).toStrictEqual(
+        "select * from table1 where name like 'a''%b' escape ''''",
+      );
+    });
+
+    it('should reject an escape that is not a single character', () => {
+      expect(() => Like('name', 'a', { escape: '\\\\' })).toThrow(
+        'single character',
+      );
+      expect(() => Like('name', 'a', { escape: '' })).toThrow(
+        'single character',
+      );
+    });
+
+    it('should carry the escape through notLike, iLike and notILike', () => {
+      const gen = (op: any) =>
+        Select().from('table1').where(op).generate(options).sql;
+      expect(gen(NotLike('name', 'a', { escape: '\\' }))).toStrictEqual(
+        "select * from table1 where name not like 'a' escape '\\'",
+      );
+      expect(gen(ILike('name', 'a', { escape: '\\' }))).toStrictEqual(
+        "select * from table1 where name ilike 'a' escape '\\'",
+      );
+      expect(gen(NotILike('name', 'a', { escape: '\\' }))).toStrictEqual(
+        "select * from table1 where name not ilike 'a' escape '\\'",
+      );
+    });
   });
 
   /*
@@ -995,13 +1041,51 @@ describe('builder:serialize "Operators"', () => {
       const query = Select()
         .from('table1')
         .where(
-          Eq('dt1', new Date(Date.UTC(2017, 0, 15, 10, 30, 0, 0))),
-          Eq('dt2', new Date(Date.UTC(2017, 10, 1, 8, 5, 50, 0))),
+          Eq('dt1', new Date(2017, 0, 15, 10, 30, 0, 0)),
+          Eq('dt2', new Date(2017, 10, 1, 8, 5, 50, 0)),
         );
       const result = query.generate(options);
       expect(result.sql).toStrictEqual(
         "select * from table1 where dt1 = '2017-01-15 10:30:00' and dt2 = '2017-11-01 08:05:50'",
       );
+    });
+
+    it('should use a Temporal value, recognised by its toStringTag', () => {
+      // A stub carrying the tag stands in for the real thing, so the suite does
+      // not need Node's --harmony-temporal and the serializer is shown not to
+      // depend on Temporal being present at all.
+      const temporal = (tag: string, iso: string) =>
+        ({ [Symbol.toStringTag]: tag, toString: () => iso }) as any;
+      const query = Select()
+        .from('table1')
+        .where(
+          Eq('d', temporal('Temporal.PlainDate', '2026-03-11')),
+          Eq('w', temporal('Temporal.PlainDateTime', '2026-03-11T10:33:45.25')),
+          Eq('i', temporal('Temporal.Instant', '2026-03-11T10:33:45.25Z')),
+          Eq(
+            'z',
+            temporal(
+              'Temporal.ZonedDateTime',
+              '2026-03-11T10:33:45.25+03:00[Europe/Istanbul]',
+            ),
+          ),
+        );
+      expect(query.generate(options).sql).toStrictEqual(
+        "select * from table1 where d = '2026-03-11'" +
+          " and w = '2026-03-11 10:33:45.250'" +
+          " and i = '2026-03-11 10:33:45.250+00:00'" +
+          " and z = '2026-03-11 10:33:45.250+03:00'",
+      );
+    });
+
+    it('should reject a Temporal type with no date meaning', () => {
+      const t = {
+        [Symbol.toStringTag]: 'Temporal.PlainTime',
+        toString: () => '10:33:45',
+      } as any;
+      expect(() =>
+        Select().from('table1').where(Eq('t', t)).generate(options),
+      ).toThrow('no SQL date or timestamp meaning');
     });
 
     it('should use null as params', () => {

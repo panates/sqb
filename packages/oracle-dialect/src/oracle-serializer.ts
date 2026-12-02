@@ -310,12 +310,22 @@ export class OracleSerializer implements SerializerExtension {
     defFn: DefaultSerializeFunction,
   ): string {
     const s = defFn(ctx, o);
-    return (
-      s &&
-      (s.length <= 12
-        ? 'to_date(' + s + ", 'yyyy-mm-dd')"
-        : 'to_date(' + s + ", 'yyyy-mm-dd hh24:mi:ss')")
-    );
+    if (!s) return s;
+    /* The literal's own shape says which mask fits it: a bare date, a date and
+       time, or one carrying milliseconds - which needs TO_TIMESTAMP, since
+       Oracle's DATE holds no fraction of a second. */
+    if (s.length <= 12) return 'to_date(' + s + ", 'yyyy-mm-dd')";
+    const ff = s.includes('.') ? '.ff3' : '';
+    /* A literal that carries an offset states a moment, so it needs
+       TO_TIMESTAMP_TZ; Oracle's DATE holds neither an offset nor a fraction of
+       a second, and TO_DATE raises ORA-01858 on either. */
+    if (/[+-]\d{2}:\d{2}'$/.test(s))
+      return (
+        'to_timestamp_tz(' + s + ", 'yyyy-mm-dd hh24:mi:ss" + ff + "tzh:tzm')"
+      );
+    return ff
+      ? 'to_timestamp(' + s + ", 'yyyy-mm-dd hh24:mi:ss.ff3')"
+      : 'to_date(' + s + ", 'yyyy-mm-dd hh24:mi:ss')";
   }
 
   /** Oracle has no native boolean type: renders as the numeric literals `1`/`0` (or `null`). */

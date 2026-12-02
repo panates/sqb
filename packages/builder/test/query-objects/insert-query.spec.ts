@@ -153,7 +153,7 @@ describe('builder:Serialize insert query', () => {
       id: 1,
       name: 'a\nb',
       tags: ['x', 'y'],
-      created: new Date(Date.UTC(2024, 0, 1)),
+      created: new Date(2024, 0, 1),
       data: { a: 1 },
       note: null,
       raw: Raw('now()'),
