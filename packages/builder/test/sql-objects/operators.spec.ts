@@ -1050,6 +1050,44 @@ describe('builder:serialize "Operators"', () => {
       );
     });
 
+    it('should use a Temporal value, recognised by its toStringTag', () => {
+      // A stub carrying the tag stands in for the real thing, so the suite does
+      // not need Node's --harmony-temporal and the serializer is shown not to
+      // depend on Temporal being present at all.
+      const temporal = (tag: string, iso: string) =>
+        ({ [Symbol.toStringTag]: tag, toString: () => iso }) as any;
+      const query = Select()
+        .from('table1')
+        .where(
+          Eq('d', temporal('Temporal.PlainDate', '2026-03-11')),
+          Eq('w', temporal('Temporal.PlainDateTime', '2026-03-11T10:33:45.25')),
+          Eq('i', temporal('Temporal.Instant', '2026-03-11T10:33:45.25Z')),
+          Eq(
+            'z',
+            temporal(
+              'Temporal.ZonedDateTime',
+              '2026-03-11T10:33:45.25+03:00[Europe/Istanbul]',
+            ),
+          ),
+        );
+      expect(query.generate(options).sql).toStrictEqual(
+        "select * from table1 where d = '2026-03-11'" +
+          " and w = '2026-03-11 10:33:45.250'" +
+          " and i = '2026-03-11 10:33:45.250+00:00'" +
+          " and z = '2026-03-11 10:33:45.250+03:00'",
+      );
+    });
+
+    it('should reject a Temporal type with no date meaning', () => {
+      const t = {
+        [Symbol.toStringTag]: 'Temporal.PlainTime',
+        toString: () => '10:33:45',
+      } as any;
+      expect(() =>
+        Select().from('table1').where(Eq('t', t)).generate(options),
+      ).toThrow('no SQL date or timestamp meaning');
+    });
+
     it('should use null as params', () => {
       const query = Select()
         .from('table1')

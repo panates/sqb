@@ -236,6 +236,41 @@ describe('oracle-dialect:OracleSerializer', () => {
       expect(params).toStrictEqual({ ID: [1, 2, 3] });
     });
 
+    it('should pick the mask a Temporal value needs', () => {
+      const temporal = (tag: string, iso: string) =>
+        ({ [Symbol.toStringTag]: tag, toString: () => iso }) as any;
+      const gen = (v: any) =>
+        Select()
+          .from('table1')
+          .where(Eq('dt', v))
+          .generate({ dialect: 'oracle' }).sql;
+      // DATE holds neither an offset nor a fraction of a second, so a value
+      // carrying either needs TO_TIMESTAMP or TO_TIMESTAMP_TZ.
+      expect(gen(temporal('Temporal.PlainDate', '2026-03-11'))).toStrictEqual(
+        "select * from table1 where dt = to_date('2026-03-11', 'yyyy-mm-dd')",
+      );
+      expect(
+        gen(temporal('Temporal.PlainDateTime', '2026-03-11T10:33:45.25')),
+      ).toStrictEqual(
+        "select * from table1 where dt = to_timestamp('2026-03-11 10:33:45.250', 'yyyy-mm-dd hh24:mi:ss.ff3')",
+      );
+      expect(
+        gen(temporal('Temporal.Instant', '2026-03-11T10:33:45.25Z')),
+      ).toStrictEqual(
+        "select * from table1 where dt = to_timestamp_tz('2026-03-11 10:33:45.250+00:00', 'yyyy-mm-dd hh24:mi:ss.ff3tzh:tzm')",
+      );
+      expect(
+        gen(
+          temporal(
+            'Temporal.ZonedDateTime',
+            '2026-03-11T10:33:45+03:00[Europe/Istanbul]',
+          ),
+        ),
+      ).toStrictEqual(
+        "select * from table1 where dt = to_timestamp_tz('2026-03-11 10:33:45+03:00', 'yyyy-mm-dd hh24:mi:sstzh:tzm')",
+      );
+    });
+
     it('should serialize index hint', () => {
       const query = Select().from(
         TableName({
