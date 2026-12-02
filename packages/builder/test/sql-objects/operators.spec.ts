@@ -1078,6 +1078,18 @@ describe('builder:serialize "Operators"', () => {
       );
     });
 
+    it('should reject a PlainDate whose text is not a date', () => {
+      // The tag is all that identifies a Temporal value and any object can
+      // carry it, so the text is checked before it reaches the literal.
+      const t = {
+        [Symbol.toStringTag]: 'Temporal.PlainDate',
+        toString: () => "2015-01-01' or '1'='1",
+      } as any;
+      expect(() =>
+        Select().from('table1').where(Eq('d', t)).generate(options),
+      ).toThrow('is not an ISO-8601 date');
+    });
+
     it('should reject a Temporal type with no date meaning', () => {
       const t = {
         [Symbol.toStringTag]: 'Temporal.PlainTime',

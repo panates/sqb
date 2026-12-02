@@ -104,13 +104,13 @@ describe('oracle-dialect:OracleSerializer', () => {
       );
     });
 
-    it('should serialize ISO date-time string value with "to_timestamp_tz()" function', () => {
+    it('should serialize a zone-less ISO date-time with "to_timestamp()"', () => {
       const query = Select()
         .from('table1')
         .where(Eq('dt', '2017-01-01T10:30:15'));
       const result = query.generate({ dialect: 'oracle' });
       expect(result.sql).toStrictEqual(
-        "select * from table1 where dt = to_timestamp_tz('2017-01-01T10:30:15','yyyy-mm-dd\"T\"hh24:mi:sstzh:tzm')",
+        "select * from table1 where dt = to_timestamp('2017-01-01T10:30:15','yyyy-mm-dd\"T\"hh24:mi:ss')",
       );
     });
 
@@ -268,6 +268,50 @@ describe('oracle-dialect:OracleSerializer', () => {
         ),
       ).toStrictEqual(
         "select * from table1 where dt = to_timestamp_tz('2026-03-11 10:33:45+03:00', 'yyyy-mm-dd hh24:mi:sstzh:tzm')",
+      );
+    });
+
+    it('should match the mask to what an ISO string carries', () => {
+      const gen = (v: string) =>
+        Select()
+          .from('table1')
+          .where(Eq('dt', v))
+          .generate({ dialect: 'oracle' })
+          .sql.replace('select * from table1 where dt = ', '');
+      // A fraction fed to a mask that has none raises ORA-01858, and a value
+      // with no offset must not be stamped with the session's zone, so it goes
+      // to TO_TIMESTAMP rather than TO_TIMESTAMP_TZ.
+      expect(gen('2015-03-22')).toStrictEqual(
+        "to_date('2015-03-22', 'yyyy-mm-dd')",
+      );
+      expect(gen('2015-03-22T10:33:15')).toStrictEqual(
+        `to_timestamp('2015-03-22T10:33:15','yyyy-mm-dd"T"hh24:mi:ss')`,
+      );
+      expect(gen('2015-03-22T10:33:15.250')).toStrictEqual(
+        `to_timestamp('2015-03-22T10:33:15.250','yyyy-mm-dd"T"hh24:mi:ss.ff')`,
+      );
+      expect(gen('2015-03-22T10:33:15.250Z')).toStrictEqual(
+        `to_timestamp_tz('2015-03-22T10:33:15.250Z','yyyy-mm-dd"T"hh24:mi:ss.fftzh:tzm')`,
+      );
+      expect(gen('2015-03-22T10:33:15.250+03:00')).toStrictEqual(
+        `to_timestamp_tz('2015-03-22T10:33:15.250+03:00','yyyy-mm-dd"T"hh24:mi:ss.fftzh:tzm')`,
+      );
+    });
+
+    it('should quote a string that only begins like a date', () => {
+      // The pattern used to anchor its start alone, so such a value closed the
+      // literal and carried its own SQL into the statement.
+      const gen = (v: string) =>
+        Select()
+          .from('table1')
+          .where(Eq('dt', v))
+          .generate({ dialect: 'oracle' })
+          .sql.replace('select * from table1 where dt = ', '');
+      expect(gen("2015-03-22T' || (select user from dual) || '")).toStrictEqual(
+        String.raw`'2015-03-22T'' || (select user from dual) || '''`,
+      );
+      expect(gen("2015-03-22T10:33:15Z' or '1'='1")).toStrictEqual(
+        String.raw`'2015-03-22T10:33:15Z'' or ''1''=''1'`,
       );
     });
 

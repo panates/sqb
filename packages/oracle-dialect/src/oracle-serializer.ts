@@ -295,10 +295,27 @@ export class OracleSerializer implements SerializerExtension {
     defFn: DefaultSerializeFunction,
   ): string {
     if (typeof o === 'string') {
-      if (o.match(/^\d{4}-\d{2}-\d{2}$/))
-        return `to_date('${o}', 'yyyy-mm-dd')`;
-      if (o.match(/^\d{4}-\d{2}-\d{2}T/))
-        return `to_timestamp_tz('${o}','yyyy-mm-dd"T"hh24:mi:sstzh:tzm')`;
+      if (/^\d{4}-\d{2}-\d{2}$/.test(o)) return `to_date('${o}', 'yyyy-mm-dd')`;
+      /* Anchored at both ends, so only digits and `-:.+TZ` can reach the
+         literal; anything else falls through to `defFn`, which quotes and
+         escapes it. The previous pattern anchored only the start, which let a
+         string beginning with a date close the literal and carry its own SQL.
+         The mask then has to match exactly what the value carries: `.ff` for a
+         fraction of any precision, `tzh:tzm` only with an offset, and
+         TO_TIMESTAMP rather than TO_TIMESTAMP_TZ without one. A fraction fed
+         to a mask that has none raises ORA-01858. */
+      const m = o.match(
+        /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})?$/,
+      );
+      if (m) {
+        const mask =
+          'yyyy-mm-dd"T"hh24:mi:ss' +
+          (m[1] ? '.ff' : '') +
+          (m[2] ? 'tzh:tzm' : '');
+        return m[2]
+          ? `to_timestamp_tz('${o}','${mask}')`
+          : `to_timestamp('${o}','${mask}')`;
+      }
     }
     return defFn(ctx, o);
   }

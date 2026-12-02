@@ -358,7 +358,14 @@ export class SerializeContext implements GenerateOptions {
    * @throws {TypeError} For a Temporal type with no SQL date meaning, such as `Temporal.PlainTime` or `Temporal.Duration`.
    */
   temporalToSQL(value: any, tag: string): string {
-    if (tag === 'Temporal.PlainDate') return "'" + value.toString() + "'";
+    if (tag === 'Temporal.PlainDate') {
+      const d = value.toString();
+      /* The tag is all that identifies the value, and any object can carry it,
+         so the text is checked before it reaches the literal. */
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d))
+        throw new TypeError(`"${d}" is not an ISO-8601 date`);
+      return "'" + d + "'";
+    }
     if (tag === 'Temporal.PlainDateTime')
       return "'" + normalizeIsoLiteral(value.toString()) + "'";
     if (tag === 'Temporal.Instant' || tag === 'Temporal.ZonedDateTime')
