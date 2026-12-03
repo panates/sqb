@@ -1,6 +1,18 @@
 # Changelog
 
-<!-- rman:documented-up-to bf254c74bb1f89be1b8f4c60d5a8996f8dfe4643 -->
+<!-- rman:documented-up-to f300e6db5509982096afb73d78f16c3fea385190 -->
+
+## v6.7.2 (2026-12-03)
+
+### 🐛 Bug Fixes
+
+- answer the emulated RETURNING in the row shape the request asked for (aaeb346)
+
+### 🧹 Chores
+
+- upgrade dependencies, holding eslint-config at 2.4.x (efe0886)
+
+---
 
 ## v6.7.1 (2026-12-03)
 
