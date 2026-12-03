@@ -1,6 +1,16 @@
 # Changelog
 
-<!-- rman:documented-up-to 5f8df4eec7c4a9437741f8e5ecf1dcd32609e9b9 -->
+<!-- rman:documented-up-to bf254c74bb1f89be1b8f4c60d5a8996f8dfe4643 -->
+
+## v6.7.1 (2026-12-03)
+
+### 🐛 Bug Fixes
+
+- stop a date-like string from carrying its own SQL (ef40e08)
+- bind a date or Temporal parameter the way the literal is written (38ce935)
+- **builder:** remove the backtracking from the zone-bracket strip (91c49f3)
+
+---
 
 ## v6.7.0 (2026-12-02)
 
