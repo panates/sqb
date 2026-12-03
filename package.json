@@ -27,10 +27,10 @@
     "graph": "graphify update ."
   },
   "devDependencies": {
-    "@panates/eslint-config": "^2.4.0",
-    "@panates/eslint-config-ts": "^2.4.0",
-    "@panates/rman-preset": "^2.2.2",
-    "@panates/tsconfig": "^2.1.8",
+    "@panates/eslint-config": "~2.4.0",
+    "@panates/eslint-config-ts": "~2.4.0",
+    "@panates/rman-preset": "^2.2.3",
+    "@panates/tsconfig": "^2.1.9",
     "@swc-node/register": "^1.12.1",
     "@swc/core": "^1.16.22",
     "@swc/helpers": "^0.5.24",
@@ -40,7 +40,7 @@
     "c8": "^12.0.0",
     "globals": "^17.15.0",
     "mocha": "^12.0.3",
-    "postgrejs": "^3.17.0",
+    "postgrejs": "^3.17.1",
     "putil-varhelpers": "^1.7.0",
     "tslib": "^2.9.1",
     "typescript": "^6.0.3"

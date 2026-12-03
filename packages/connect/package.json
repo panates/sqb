@@ -29,7 +29,7 @@
     "@types/debug": "^4.1.13",
     "@types/lodash": "^4.17.28",
     "expect": "^30.5.2",
-    "postgrejs": "^3.17.0"
+    "postgrejs": "^3.17.1"
   },
   "peerDependencies": {
     "@sqb/builder": "workspace:^",
