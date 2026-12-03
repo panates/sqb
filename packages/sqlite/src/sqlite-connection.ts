@@ -229,7 +229,7 @@ function pickParams(
 }
 
 /**
- * Maps a SQLite declared column type to a {dataType, jsType} pair using
+ * Maps a SQLite declared column type to a `{ dataType, jsType }` pair using
  * SQLite's type affinity rules (https://www.sqlite.org/datatype3.html).
  */
 function mapDeclaredType(declaredType: string | null): {

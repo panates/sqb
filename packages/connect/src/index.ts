@@ -1,5 +1,5 @@
 /**
- * @sqb/connect - a connection-pooling database client and lightweight ORM
+ * `@sqb/connect` - a connection-pooling database client and lightweight ORM
  * built on top of `@sqb/builder`.
  *
  * Re-exports the client layer (`SqbClient`, `SqbConnection`, `Cursor`,

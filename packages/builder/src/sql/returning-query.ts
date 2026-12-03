@@ -61,7 +61,7 @@ interface ReturningQueryCtor {
  * Not meant to be constructed directly - use {@link Insert} or
  * {@link Update}.
  *
- * @throws {TypeError} If instantiated directly rather than through a subclass.
+ * @throws {@link TypeError} If instantiated directly rather than through a subclass.
  */
 export const ReturningQuery = function (this: ReturningQuery) {
   if (!(this instanceof ReturningQuery)) return new ReturningQuery();

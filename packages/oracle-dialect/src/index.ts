@@ -1,5 +1,5 @@
 /**
- * @sqb/oracle-dialect - `@sqb/builder` SQL serializer extension for
+ * `@sqb/oracle-dialect` - `@sqb/builder` SQL serializer extension for
  * Oracle Database.
  *
  * Importing this package (even without using any of its exports) registers

@@ -71,7 +71,7 @@ export class PgConnection implements Adapter.Connection {
   /**
    * Begins a transaction.
    *
-   * @throws {Error} if the connection is already closed
+   * @throws {@link Error} if the connection is already closed
    */
   async startTransaction(): Promise<void> {
     if (!this.intlcon)
@@ -82,7 +82,7 @@ export class PgConnection implements Adapter.Connection {
   /**
    * Commits the current transaction.
    *
-   * @throws {Error} if the connection is already closed
+   * @throws {@link Error} if the connection is already closed
    */
   async commit(): Promise<void> {
     if (!this.intlcon)
@@ -99,7 +99,7 @@ export class PgConnection implements Adapter.Connection {
   /**
    * Creates a named savepoint within the current transaction.
    *
-   * @throws {Error} if the connection is already closed
+   * @throws {@link Error} if the connection is already closed
    */
   async setSavepoint(savepoint: string): Promise<void> {
     if (!this.intlcon)
@@ -110,7 +110,7 @@ export class PgConnection implements Adapter.Connection {
   /**
    * Releases a previously-created savepoint, without rolling back to it.
    *
-   * @throws {Error} if the connection is already closed
+   * @throws {@link Error} if the connection is already closed
    */
   async releaseSavepoint(savepoint: string): Promise<void> {
     if (!this.intlcon)
@@ -121,7 +121,7 @@ export class PgConnection implements Adapter.Connection {
   /**
    * Rolls the current transaction back to a previously-created savepoint.
    *
-   * @throws {Error} if the connection is already closed
+   * @throws {@link Error} if the connection is already closed
    */
   async rollbackSavepoint(savepoint: string): Promise<void> {
     if (!this.intlcon)
@@ -138,7 +138,7 @@ export class PgConnection implements Adapter.Connection {
   /**
    * Validates the connection with a trivial `SELECT 1`.
    *
-   * @throws {Error} if the connection is already closed
+   * @throws {@link Error} if the connection is already closed
    */
   async test(): Promise<void> {
     if (!this.intlcon) throw new Error('DB session is closed');
@@ -148,7 +148,7 @@ export class PgConnection implements Adapter.Connection {
   /**
    * Reads the session's current schema search path via `SHOW search_path`.
    *
-   * @throws {Error} if the connection is already closed
+   * @throws {@link Error} if the connection is already closed
    */
   async getSchema(): Promise<string> {
     if (!this.intlcon) throw new Error('DB session is closed');
@@ -160,7 +160,7 @@ export class PgConnection implements Adapter.Connection {
   /**
    * Switches the session's schema search path via `SET search_path TO`.
    *
-   * @throws {Error} if the connection is already closed
+   * @throws {@link Error} if the connection is already closed
    */
   async setSchema(schema: string): Promise<void> {
     if (!this.intlcon)
@@ -261,7 +261,7 @@ export class PgConnection implements Adapter.Connection {
    * parameter reuse one position; `request.params` is rebuilt as a
    * positional array in that same order.
    *
-   * @throws {Error} if `request.params` isn't a plain key/value object (required once any named parameter is found)
+   * @throws {@link Error} if `request.params` isn't a plain key/value object (required once any named parameter is found)
    */
   _normalizeNamedParams(request: QueryRequest) {
     const tokenizer = tokenize(request.sql, {

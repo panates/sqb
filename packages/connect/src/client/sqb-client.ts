@@ -68,8 +68,8 @@ export class SqbClient extends TypedEventEmitterClass<SqbClientEvents>(
 
   /**
    * @param config - Identifies the target database/driver and configures pooling and default query behavior.
-   * @throws {TypeError} If `config` isn't an object.
-   * @throws {Error} If neither `config.driver` nor `config.dialect` resolves to a registered {@link Adapter} (the corresponding driver package must be imported first, so it registers itself), or if neither property is given at all.
+   * @throws {@link TypeError} If `config` isn't an object.
+   * @throws {@link Error} If neither `config.driver` nor `config.dialect` resolves to a registered {@link Adapter} (the corresponding driver package must be imported first, so it registers itself), or if neither property is given at all.
    */
   constructor(config: ClientConfiguration) {
     super();
@@ -261,7 +261,7 @@ export class SqbClient extends TypedEventEmitterClass<SqbClientEvents>(
    *
    * @param entity - An `@Entity`-decorated class, or the name of one previously registered via {@link SqbClient.getEntity}'s backing map.
    * @param opts - `schema` overrides the schema this repository's queries run against.
-   * @throws {Error} If `entity` is a name that isn't registered, or resolves to a class without `@Entity` metadata.
+   * @throws {@link Error} If `entity` is a name that isn't registered, or resolves to a class without `@Entity` metadata.
    */
   getRepository<T>(
     entity: Type<T> | string,

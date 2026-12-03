@@ -112,7 +112,7 @@ export namespace EntityMetadata {
   /**
    * Looks up a field by name, requiring it to be a column.
    *
-   * @throws {Error} If the field exists but isn't a column.
+   * @throws {@link Error} If the field exists but isn't a column.
    */
   export function getColumnField(
     entity: EntityMetadata,
@@ -129,7 +129,7 @@ export namespace EntityMetadata {
   /**
    * Looks up a field by name, requiring it to be an embedded field.
    *
-   * @throws {Error} If the field exists but isn't an embedded field.
+   * @throws {@link Error} If the field exists but isn't an embedded field.
    */
   export function getEmbeddedField(
     entity: EntityMetadata,
@@ -146,7 +146,7 @@ export namespace EntityMetadata {
   /**
    * Looks up a field by name, requiring it to be an association.
    *
-   * @throws {Error} If the field exists but isn't an association.
+   * @throws {@link Error} If the field exists but isn't an association.
    */
   export function getAssociationField(
     entity: EntityMetadata,
@@ -253,7 +253,7 @@ export namespace EntityMetadata {
    * Returns the column-field metadata for each column in the entity's
    * primary-key index, in index order.
    *
-   * @throws {Error} If a primary-key column name doesn't correspond to a real column field.
+   * @throws {@link Error} If a primary-key column name doesn't correspond to a real column field.
    */
   export function getPrimaryIndexColumns(
     entity: EntityMetadata,
@@ -320,7 +320,7 @@ export namespace EntityMetadata {
    * Registers a lifecycle callback (e.g. `'before-insert'`), as declared
    * via `@BeforeInsert`/`@AfterInsert`/etc.
    *
-   * @throws {Error} If `fn` isn't a function.
+   * @throws {@link Error} If `fn` isn't a function.
    */
   export function addEventListener(
     entity: EntityMetadata,

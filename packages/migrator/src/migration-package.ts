@@ -123,8 +123,8 @@ export namespace MigrationPackage {
    * `baseDir` defaults to the directory of the file that called this
    * function (via {@link getCallingFilename}) when not given explicitly.
    *
-   * @throws {TypeError} if `asyncConfig.migrations` isn't an array
-   * @throws {Error} if two migrations declare the same `version`, or a task file fails to load/parse
+   * @throws {@link TypeError} if `asyncConfig.migrations` isn't an array
+   * @throws {@link Error} if two migrations declare the same `version`, or a task file fails to load/parse
    */
   export async function load(
     asyncConfig: MigrationPackageConfig,
@@ -257,7 +257,7 @@ export namespace MigrationPackage {
  * task glob declared on it resolves relative to where the migration file
  * itself lives rather than the package root.
  *
- * @throws {Error} if a matched `.json` file fails to parse
+ * @throws {@link Error} if a matched `.json` file fails to parse
  */
 async function loadMigrations(
   baseDir: string,

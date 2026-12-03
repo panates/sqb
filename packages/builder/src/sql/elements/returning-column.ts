@@ -54,7 +54,7 @@ interface ReturningColumnCtor {
  * Creates a `RETURNING` column reference. Callable with or without `new`.
  *
  * @param field - A `field [as alias]` string.
- * @throws {TypeError} If `field` doesn't match the expected column format.
+ * @throws {@link TypeError} If `field` doesn't match the expected column format.
  */
 export const ReturningColumn = function (this: ReturningColumn, field: string) {
   if (!(this instanceof ReturningColumn)) return new ReturningColumn(field);

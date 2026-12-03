@@ -9,7 +9,7 @@ import { EntityMetadata } from '../model/entity-metadata.js';
  * they're recorded but not currently triggered by insert/update/destroy
  * operations.
  *
- * @throws {Error} If applied to a symbol-keyed property.
+ * @throws {@link Error} If applied to a symbol-keyed property.
  */
 export function BeforeInsert(): PropertyDecorator {
   return (target: Object, propertyKey: string | symbol): void => {
@@ -30,7 +30,7 @@ export function BeforeInsert(): PropertyDecorator {
  * they're recorded but not currently triggered by insert/update/destroy
  * operations.
  *
- * @throws {Error} If applied to a symbol-keyed property.
+ * @throws {@link Error} If applied to a symbol-keyed property.
  */
 export function BeforeUpdate(): PropertyDecorator {
   return (target: Object, propertyKey: string | symbol): void => {
@@ -51,7 +51,7 @@ export function BeforeUpdate(): PropertyDecorator {
  * they're recorded but not currently triggered by insert/update/destroy
  * operations.
  *
- * @throws {Error} If applied to a symbol-keyed property.
+ * @throws {@link Error} If applied to a symbol-keyed property.
  */
 export function BeforeDestroy(): PropertyDecorator {
   return (target: Object, propertyKey: string | symbol): void => {
@@ -72,7 +72,7 @@ export function BeforeDestroy(): PropertyDecorator {
  * they're recorded but not currently triggered by insert/update/destroy
  * operations.
  *
- * @throws {Error} If applied to a symbol-keyed property.
+ * @throws {@link Error} If applied to a symbol-keyed property.
  */
 export function AfterInsert(): PropertyDecorator {
   return (target: Object, propertyKey: string | symbol): void => {
@@ -93,7 +93,7 @@ export function AfterInsert(): PropertyDecorator {
  * they're recorded but not currently triggered by insert/update/destroy
  * operations.
  *
- * @throws {Error} If applied to a symbol-keyed property.
+ * @throws {@link Error} If applied to a symbol-keyed property.
  */
 export function AfterUpdate(): PropertyDecorator {
   return (target: Object, propertyKey: string | symbol): void => {
@@ -114,7 +114,7 @@ export function AfterUpdate(): PropertyDecorator {
  * they're recorded but not currently triggered by insert/update/destroy
  * operations.
  *
- * @throws {Error} If applied to a symbol-keyed property.
+ * @throws {@link Error} If applied to a symbol-keyed property.
  */
 export function AfterDestroy(): PropertyDecorator {
   return (target: Object, propertyKey: string | symbol): void => {

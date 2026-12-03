@@ -165,7 +165,7 @@ export async function joinAssociation(
  * @param filter - The filter to translate.
  * @param trgOp - The operator (matching `filter`'s own logical operator type, if any) that translated conditions are added to.
  * @param tableAlias - The SQL alias of `entityDef`'s own table in the query being built.
- * @throws {Error} If a filter key doesn't name a real field, or names one of the wrong kind for its position in the path.
+ * @throws {@link Error} If a filter key doesn't name a real field, or names one of the wrong kind for its position in the path.
  */
 export async function prepareFilter(
   entityDef: EntityMetadata,
@@ -368,8 +368,8 @@ export async function prepareFilter(
  * @param filter - A plain-object condition, a `@sqb/builder` operator, or an array of either.
  * @param tableAlias - The alias of the entity's table in the caller's query. Defaults to `T`.
  * @returns An `And` operator holding the translated conditions.
- * @throws {TypeError} If `entity` is a class with no `@Entity` metadata.
- * @throws {Error} If a filter key doesn't name a real field, or names one of the wrong kind for its position in the path.
+ * @throws {@link TypeError} If `entity` is a class with no `@Entity` metadata.
+ * @throws {@link Error} If a filter key doesn't name a real field, or names one of the wrong kind for its position in the path.
  */
 export async function prepareEntityFilter(
   entity: EntityMetadata | Type,

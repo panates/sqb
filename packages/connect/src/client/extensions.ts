@@ -18,7 +18,7 @@ export class AdapterRegistry {
   /**
    * Registers one or more adapters.
    *
-   * @throws {TypeError} If an adapter is missing its required `driver` property.
+   * @throws {@link TypeError} If an adapter is missing its required `driver` property.
    */
   static register(...adapters: Adapter[]): void {
     for (const adapter of adapters) {

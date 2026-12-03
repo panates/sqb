@@ -1,5 +1,5 @@
 /**
- * @sqb/builder - a dialect-agnostic, fluent SQL query builder.
+ * `@sqb/builder` - a dialect-agnostic, fluent SQL query builder.
  *
  * Re-exports the enums, type guards, and every `sql.*` element (`Select`,
  * `Insert`, `Update`, `Delete`, operators, and column/expression helpers)

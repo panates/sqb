@@ -31,7 +31,7 @@ interface ILikeCtor {
  * @param left - A `field[]` expression string (`[]` suffix marks it as an array field), or a {@link SqlElement}.
  * @param right - The pattern to match against, or a {@link SqlElement}.
  * @param options - `escape` sets the pattern's escape character (see {@link LikeOptions}).
- * @throws {TypeError} If `left` is a string that doesn't match the expected expression format, or `options.escape` is not a single character.
+ * @throws {@link TypeError} If `left` is a string that doesn't match the expected expression format, or `options.escape` is not a single character.
  */
 export const ILike = function (
   this: ILike,

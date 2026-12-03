@@ -39,7 +39,7 @@ interface ExistsCtor {
  * Creates an `EXISTS (subquery)` comparison. Callable with or without `new`.
  *
  * @param query - The sub-query (or {@link Raw} expression) to check for row existence.
- * @throws {TypeError} If `query` isn't a `Select` or `Raw`.
+ * @throws {@link TypeError} If `query` isn't a `Select` or `Raw`.
  */
 export const Exists = function (this: Exists, query: Select | Raw) {
   if (!(this instanceof Exists)) return new Exists(query);

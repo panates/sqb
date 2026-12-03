@@ -10,7 +10,7 @@ import type { TypeThunk } from '../orm.type.js';
  *
  * @param type - The referenced entity type (or a thunk resolving to one).
  * @param targetKey - The referenced entity's key column; defaults to its primary key if omitted.
- * @throws {Error} If applied to a symbol-keyed property.
+ * @throws {@link Error} If applied to a symbol-keyed property.
  */
 export function ForeignKey(
   type: TypeThunk,

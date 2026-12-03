@@ -11,7 +11,7 @@ import {
  * MariaDB reserved words that must be quoted when used as a bare identifier.
  * MariaDB shares almost its entire reserved-word list with MySQL
  * (https://dev.mysql.com/doc/refman/8.0/en/keywords.html), so this list
- * mirrors @sqb/mysql-dialect's, plus a supplemental set of words MariaDB
+ * mirrors `@sqb/mysql-dialect`'s, plus a supplemental set of words MariaDB
  * reserves on top of that
  * (https://mariadb.com/kb/en/reserved-words/#mariadb-keywords-not-reserved-by-mysql).
  */

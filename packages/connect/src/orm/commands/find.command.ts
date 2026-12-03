@@ -79,7 +79,7 @@ export class FindCommand {
    * the latter case, the chain's own filter/join is applied immediately and
    * `resultAlias` is set to the chain's last hop.
    *
-   * @throws {Error} If the listing entity isn't `@Entity`-decorated.
+   * @throws {@link Error} If the listing entity isn't `@Entity`-decorated.
    */
   static async create(
     source: EntityMetadata | AssociationNode,
@@ -319,7 +319,7 @@ export class FindCommand {
    * association is silently dropped (sorting by a multi-row relation isn't
    * meaningful for the parent row).
    *
-   * @throws {Error} If a sort path doesn't resolve to a real, sortable (column) field.
+   * @throws {@link Error} If a sort path doesn't resolve to a real, sortable (column) field.
    */
   async sort(sortFields: readonly string[]): Promise<void> {
     const out: string[] = [];
@@ -458,7 +458,7 @@ export class FindCommand {
    * Resolves a SQL table alias (`mainAlias`, `resultAlias`, or a joined
    * association's alias) back to the entity it refers to.
    *
-   * @throws {Error} If `tableAlias` doesn't match any known table alias.
+   * @throws {@link Error} If `tableAlias` doesn't match any known table alias.
    */
   private _getEntityFromAlias(tableAlias: string): EntityMetadata {
     if (tableAlias === this.mainAlias) return this.mainEntity;

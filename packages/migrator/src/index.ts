@@ -1,5 +1,5 @@
 /**
- * @sqb/migrator - a versioned, dialect-agnostic SQL migration runner for
+ * `@sqb/migrator` - a versioned, dialect-agnostic SQL migration runner for
  * `@sqb/connect`-supported databases.
  *
  * A {@link MigrationPackage} (a set of numbered {@link Migration}s, each

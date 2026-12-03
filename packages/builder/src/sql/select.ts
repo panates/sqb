@@ -98,7 +98,7 @@ class SelectClass extends Query {
    * Adds one or more `JOIN` clauses (e.g. {@link InnerJoin},
    * {@link LeftJoin}) to the query, in the order given.
    *
-   * @throws {TypeError} If an argument isn't a `Join` instance.
+   * @throws {@link TypeError} If an argument isn't a `Join` instance.
    */
   join(...join: Join[]): this {
     this._joins = this._joins || [];

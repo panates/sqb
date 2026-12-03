@@ -49,7 +49,7 @@ interface TableNameCtor {
  * Creates a table reference. Callable with or without `new`.
  *
  * @param tableName - Either a `[schema.]table [as alias]` string, or a {@link TableName.Args} object.
- * @throws {TypeError} If the string form doesn't match the expected table name format.
+ * @throws {@link TypeError} If the string form doesn't match the expected table name format.
  */
 export const TableName = function (
   this: TableName,

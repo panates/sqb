@@ -17,7 +17,7 @@ interface NotExistsCtor {
  * `new`.
  *
  * @param query - The sub-query (or {@link Raw} expression) to check for row absence.
- * @throws {TypeError} If `query` isn't a `Select` or `Raw`.
+ * @throws {@link TypeError} If `query` isn't a `Select` or `Raw`.
  */
 export const NotExists = function (this: NotExists, query: Select | Raw) {
   if (!(this instanceof NotExists)) return new NotExists(query);

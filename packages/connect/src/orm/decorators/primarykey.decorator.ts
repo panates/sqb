@@ -9,7 +9,7 @@ import { Column } from './column.decorator.js';
  *
  * @param fields - Column name(s) making up the primary key (class-decorator form only).
  * @param options - Index options (`name`); `columns`/`unique`/`primary` are supplied automatically.
- * @throws {Error} If used as a class decorator without column name(s), or as a property decorator on a symbol-keyed or non-property target.
+ * @throws {@link Error} If used as a class decorator without column name(s), or as a property decorator on a symbol-keyed or non-property target.
  */
 export function PrimaryKey(
   fields: string | string[],

@@ -40,7 +40,7 @@ export class SqliteAdapter implements Adapter {
    * `config.database` - a `:memory:`/`:memory:name` in-memory database, or
    * a file path resolved relative to the current working directory.
    *
-   * @throws {Error} if `config.database` isn't given
+   * @throws {@link Error} if `config.database` isn't given
    */
   async connect(config: ClientConfiguration): Promise<Adapter.Connection> {
     if (!config.database)

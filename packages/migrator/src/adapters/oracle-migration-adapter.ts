@@ -20,9 +20,9 @@ const oraAdapter = new OraAdapter();
 
 /**
  * Wraps `sql` in a PL/SQL block that swallows `ORA-00955` ("name is
- * already used by an existing object") - the Oracle equivalent of `IF NOT
- * EXISTS`, which Oracle has no direct clause for on `CREATE TABLE`/
- * `SEQUENCE`/`INDEX`.
+ * already used by an existing object") - the Oracle equivalent of
+ * `IF NOT EXISTS`, which Oracle has no direct clause for on
+ * `CREATE TABLE`/`SEQUENCE`/`INDEX`.
  */
 function ifNotExistsGuard(sql: string): string {
   return `BEGIN
@@ -97,7 +97,7 @@ export class OracleMigrationAdapter extends MigrationAdapter {
    * the package's summary row if missing, and returns a ready-to-use
    * adapter with `version`/`status` refreshed from it.
    *
-   * @throws {Error} whatever the driver throws for a failed connection or setup statement - the connection is closed first if already open
+   * @throws {@link Error} whatever the driver throws for a failed connection or setup statement - the connection is closed first if already open
    */
   static async create(
     options: StrictOmit<DbMigratorOptions, 'migrationPackage'> & {
@@ -196,7 +196,7 @@ END;`);
     await this._connection.close();
   }
 
-  /** @throws {Error} if the package's summary row is somehow missing (should not happen once `create()` has run) */
+  /** @throws {@link Error} if the package's summary row is somehow missing (should not happen once `create()` has run) */
   async refresh(): Promise<void> {
     const r = await this._connection.execute<any>(
       `SELECT current_version, status FROM ${this.summaryTableFull} WHERE package_name = :1`,

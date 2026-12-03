@@ -115,7 +115,7 @@ interface JoinCtor {
  *
  * @param joinType - The kind of join to serialize.
  * @param table - The joined table name, {@link TableName}, sub-`Select` (requires an alias via `.as(...)`), or {@link Raw}.
- * @throws {TypeError} If `table` isn't a string, `TableName`, `Select`, or `Raw`.
+ * @throws {@link TypeError} If `table` isn't a string, `TableName`, `Select`, or `Raw`.
  */
 export const Join = function (
   this: Join,

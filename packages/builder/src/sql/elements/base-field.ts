@@ -34,7 +34,7 @@ interface BaseFieldCtor {
  * constructed directly - use {@link Field}, {@link GroupColumn},
  * {@link OrderColumn}, or {@link ReturningColumn}.
  *
- * @throws {TypeError} If instantiated directly rather than through a subclass.
+ * @throws {@link TypeError} If instantiated directly rather than through a subclass.
  */
 export const BaseField = function (this: BaseField) {
   if (!(this instanceof BaseField)) return new BaseField();

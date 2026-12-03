@@ -41,7 +41,7 @@ export class Association {
   /**
    * Resolves the source entity's metadata (following `source` if it's a lazy thunk).
    *
-   * @throws {Error} If `source` doesn't resolve to an `@Entity`-decorated class.
+   * @throws {@link Error} If `source` doesn't resolve to an `@Entity`-decorated class.
    */
   async resolveSource(): Promise<EntityMetadata> {
     this._source = await resolveEntityMeta(this.source);
@@ -55,7 +55,7 @@ export class Association {
   /**
    * Resolves the target entity's metadata (following `target` if it's a lazy thunk).
    *
-   * @throws {Error} If `target` doesn't resolve to an `@Entity`-decorated class.
+   * @throws {@link Error} If `target` doesn't resolve to an `@Entity`-decorated class.
    */
   async resolveTarget(): Promise<EntityMetadata> {
     this._target = await resolveEntityMeta(this.target);
@@ -108,7 +108,7 @@ export class Association {
    * camelCase if the plain snake_case form isn't a real column). A no-op if
    * already resolved.
    *
-   * @throws {Error} If the resolved key doesn't name a real column on the corresponding entity.
+   * @throws {@link Error} If the resolved key doesn't name a real column on the corresponding entity.
    */
   protected async _resolveKeys(): Promise<void> {
     const { EntityMetadata } = await import('../model/entity-metadata.js');

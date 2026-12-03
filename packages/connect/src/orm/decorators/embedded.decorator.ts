@@ -8,7 +8,7 @@ import type { TypeThunk } from '../orm.type.js';
  * {@link EmbeddedFieldOptions.fieldNamePrefix}/`fieldNameSuffix`).
  *
  * @param type - The embedded entity type (or a thunk resolving to one); inferred from the property's TS type via `reflect-metadata` if omitted.
- * @throws {Error} If applied to a symbol-keyed property, or if `type` can't be determined.
+ * @throws {@link Error} If applied to a symbol-keyed property, or if `type` can't be determined.
  */
 export function Embedded(
   type?: TypeThunk,

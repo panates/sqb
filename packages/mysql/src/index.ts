@@ -1,5 +1,5 @@
 /**
- * @sqb/mysql - `@sqb/connect` database driver for MySQL, backed by the
+ * `@sqb/mysql` - `@sqb/connect` database driver for MySQL, backed by the
  * `mysql2` npm package.
  *
  * Importing this package (even without using any of its exports) registers

@@ -46,8 +46,8 @@ export interface DbMigratorOptions {
    * inside transactions (PostgreSQL, SQLite); MySQL, MariaDB and Oracle
    * commit implicitly on DDL, so their adapters refuse `'run'` and
    * `'migration'`. In a transactional run, a script with a statement the
-   * dialect cannot run inside a transaction block (PostgreSQL: `CREATE
-   * INDEX CONCURRENTLY`, `VACUUM`, `CREATE DATABASE`, ...) fails the run
+   * dialect cannot run inside a transaction block (PostgreSQL:
+   * `CREATE INDEX CONCURRENTLY`, `VACUUM`, `CREATE DATABASE`, ...) fails the run
    * before anything is applied.
    */
   transaction?: MigrationTransactionMode;
@@ -95,8 +95,8 @@ export class DbMigrator extends AsyncEventEmitter {
    * is invoked before the error propagates. The schema lock and connection
    * are always released, whether the run succeeds or fails.
    *
-   * @throws {TypeError} if `options.connection.dialect` is missing, or is a dialect with no registered adapter; if `options.transaction` is a mode the adapter does not support, or `options.dryRun` is combined with a `transaction` mode other than `'run'`
-   * @throws {Error} if `options.targetVersion` is lower than the package's minimum migration version, or if the adapter's currently tracked version is more than one below that minimum (meaning some earlier migration was never applied); in a transactional run, if a pending script has a statement that cannot run inside a transaction block
+   * @throws {@link TypeError} if `options.connection.dialect` is missing, or is a dialect with no registered adapter; if `options.transaction` is a mode the adapter does not support, or `options.dryRun` is combined with a `transaction` mode other than `'run'`
+   * @throws {@link Error} if `options.targetVersion` is lower than the package's minimum migration version, or if the adapter's currently tracked version is more than one below that minimum (meaning some earlier migration was never applied); in a transactional run, if a pending script has a statement that cannot run inside a transaction block
    * @returns `true` once every applicable migration has been applied (or, in a dry run, rolled back)
    */
   async execute(options: DbMigratorOptions): Promise<boolean> {

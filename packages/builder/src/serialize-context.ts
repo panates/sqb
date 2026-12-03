@@ -218,15 +218,16 @@ export class SerializeContext implements GenerateOptions {
 
   /**
    * Converts an arbitrary JS value into its SQL literal/expression form:
-   * `null` -> `null`; an array -> a parenthesized, comma-joined list of the
-   * converted elements (going through `SerializationType.ARRAY`, so a
-   * dialect can override array literal syntax); a {@link SqlElement} ->
-   * its own `_serialize()` result (parenthesized when it's a sub-query or
-   * logical operator, so operator precedence is preserved); a `Date`,
-   * string, boolean, or number -> the corresponding `*ToSQL()` conversion
-   * below, each routed through `serialize()` so a dialect can override the
-   * literal format (e.g. a different date literal syntax). Anything else is
-   * JSON-stringified and quoted as a string literal.
+   * `null` becomes `null`; an array becomes a parenthesized, comma-joined
+   * list of the converted elements (going through
+   * `SerializationType.ARRAY`, so a dialect can override array literal
+   * syntax); a {@link SqlElement} becomes its own `_serialize()` result
+   * (parenthesized when it's a sub-query or logical operator, so operator
+   * precedence is preserved); a `Date`, string, boolean, or number becomes
+   * the corresponding `*ToSQL()` conversion below, each routed through
+   * `serialize()` so a dialect can override the literal format (e.g. a
+   * different date literal syntax). Anything else is JSON-stringified and
+   * quoted as a string literal.
    */
   anyToSQL(v): string {
     if (v == null) return 'null';
@@ -371,7 +372,7 @@ export class SerializeContext implements GenerateOptions {
    * the same ones {@link dateToSQL} produces, plus the offset, so a dialect
    * that already overrides `SerializationType.DATE_VALUE` keeps working.
    *
-   * @throws {TypeError} For a Temporal type with no SQL date meaning, such as `Temporal.PlainTime` or `Temporal.Duration`.
+   * @throws {@link TypeError} For a Temporal type with no SQL date meaning, such as `Temporal.PlainTime` or `Temporal.Duration`.
    */
   temporalToSQL(value: any, tag: string): string {
     return "'" + this.temporalToText(value, tag) + "'";

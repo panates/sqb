@@ -1,5 +1,5 @@
 /**
- * @sqb/mysql-dialect - `@sqb/builder` SQL serializer extension for MySQL.
+ * `@sqb/mysql-dialect` - `@sqb/builder` SQL serializer extension for MySQL.
  *
  * Importing this package (even without using any of its exports) registers
  * {@link MysqlSerializer} with `@sqb/builder`'s `SerializerRegistry` as a

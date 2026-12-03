@@ -1,5 +1,5 @@
 /**
- * @sqb/mssql - `@sqb/connect` database driver for Microsoft SQL Server,
+ * `@sqb/mssql` - `@sqb/connect` database driver for Microsoft SQL Server,
  * backed by the `mssql` (tedious) npm package.
  *
  * Importing this package (even without using any of its exports) registers
