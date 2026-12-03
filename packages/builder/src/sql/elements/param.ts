@@ -43,6 +43,11 @@ class ParamClass extends SqlElement {
     },
   ): string {
     let prmValue = (ctx.params && ctx.params[o.name]) ?? null;
+    /* A Temporal object means nothing to a driver, so it is bound as the text
+       its type stands for. A dialect that needs an explicit constructor around
+       the placeholder overrides EXTERNAL_PARAMETER and does this itself. */
+    const temporalTag = ctx.temporalTag(prmValue);
+    if (temporalTag) prmValue = ctx.temporalToText(prmValue, temporalTag);
     if (prmValue != null && o.isArray && !Array.isArray(prmValue))
       prmValue = [prmValue];
     ctx.preparedParams = ctx.preparedParams || {};

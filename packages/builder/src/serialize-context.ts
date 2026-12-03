@@ -251,8 +251,8 @@ export class SerializeContext implements GenerateOptions {
           this.dateToSQL(v),
         );
       }
-      const tag = (v as any)[Symbol.toStringTag];
-      if (typeof tag === 'string' && tag.startsWith('Temporal.')) {
+      const tag = this.temporalTag(v);
+      if (tag) {
         return this.serialize(SerializationType.DATE_VALUE, v, () =>
           this.temporalToSQL(v, tag),
         );
@@ -324,6 +324,11 @@ export class SerializeContext implements GenerateOptions {
    * dialects need a dialect-specific date/timestamp literal syntax).
    */
   dateToSQL(date: Date): string {
+    return "'" + this.dateToText(date) + "'";
+  }
+
+  /** {@link dateToSQL} without the quotes, for a bind value rather than a literal. */
+  dateToText(date: Date): string {
     const pad2 = (v: number) => (v <= 9 ? '0' + v : '' + v);
     const d = date.getDate();
     const m = date.getMonth() + 1;
@@ -338,7 +343,18 @@ export class SerializeContext implements GenerateOptions {
       str += ' ' + pad2(h) + ':' + pad2(n) + ':' + pad2(s);
       if (ms) str += '.' + (ms <= 9 ? '00' + ms : ms <= 99 ? '0' + ms : ms);
     }
-    return "'" + str + "'";
+    return str;
+  }
+
+  /**
+   * The `Temporal.*` kind of `value`, read from its `Symbol.toStringTag`, or
+   * `undefined` when it is not a Temporal value.
+   */
+  temporalTag(value: any): string | undefined {
+    const tag = value == null ? undefined : value[Symbol.toStringTag];
+    return typeof tag === 'string' && tag.startsWith('Temporal.')
+      ? tag
+      : undefined;
   }
 
   /**
@@ -358,14 +374,35 @@ export class SerializeContext implements GenerateOptions {
    * @throws {TypeError} For a Temporal type with no SQL date meaning, such as `Temporal.PlainTime` or `Temporal.Duration`.
    */
   temporalToSQL(value: any, tag: string): string {
-    if (tag === 'Temporal.PlainDate') return "'" + value.toString() + "'";
+    return "'" + this.temporalToText(value, tag) + "'";
+  }
+
+  /**
+   * {@link temporalToSQL} without the quotes. A bind value needs the same text,
+   * because a Temporal object means nothing to a driver - `oracledb` rejects
+   * one with NJS-044 - so a parameter carrying one is bound as this string and
+   * the dialect wraps the placeholder in the matching constructor.
+   */
+  temporalToText(value: any, tag: string): string {
+    if (tag === 'Temporal.PlainDate') {
+      const d = value.toString();
+      /* The tag is all that identifies the value, and any object can carry it,
+         so the text is checked before it reaches the literal. */
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d))
+        throw new TypeError(`"${d}" is not an ISO-8601 date`);
+      return d;
+    }
     if (tag === 'Temporal.PlainDateTime')
-      return "'" + normalizeIsoLiteral(value.toString()) + "'";
+      return normalizeIsoLiteral(value.toString());
     if (tag === 'Temporal.Instant' || tag === 'Temporal.ZonedDateTime')
-      return (
-        "'" +
-        normalizeIsoLiteral(value.toString().replace(/\[[^\]]*]$/, ''), true) +
-        "'"
+      /* `[` is excluded from the class as well as `]`, so the bracket part can
+         be matched only one way. With `[^\]]*` alone it could also match a `[`,
+         which let the engine retry from every `[` in the string - a polynomial
+         ReDoS on a value whose `toString()` an attacker influences, which a
+         duck-typed Temporal value is. */
+      return normalizeIsoLiteral(
+        value.toString().replace(/\[[^[\]]*]$/, ''),
+        true,
       );
     throw new TypeError(
       tag + ' has no SQL date or timestamp meaning, so it cannot be serialized',

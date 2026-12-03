@@ -104,13 +104,13 @@ describe('oracle-dialect:OracleSerializer', () => {
       );
     });
 
-    it('should serialize ISO date-time string value with "to_timestamp_tz()" function', () => {
+    it('should serialize a zone-less ISO date-time with "to_timestamp()"', () => {
       const query = Select()
         .from('table1')
         .where(Eq('dt', '2017-01-01T10:30:15'));
       const result = query.generate({ dialect: 'oracle' });
       expect(result.sql).toStrictEqual(
-        "select * from table1 where dt = to_timestamp_tz('2017-01-01T10:30:15','yyyy-mm-dd\"T\"hh24:mi:sstzh:tzm')",
+        "select * from table1 where dt = to_timestamp('2017-01-01T10:30:15','yyyy-mm-dd\"T\"hh24:mi:ss')",
       );
     });
 
@@ -269,6 +269,113 @@ describe('oracle-dialect:OracleSerializer', () => {
       ).toStrictEqual(
         "select * from table1 where dt = to_timestamp_tz('2026-03-11 10:33:45+03:00', 'yyyy-mm-dd hh24:mi:sstzh:tzm')",
       );
+    });
+
+    it('should match the mask to what an ISO string carries', () => {
+      const gen = (v: string) =>
+        Select()
+          .from('table1')
+          .where(Eq('dt', v))
+          .generate({ dialect: 'oracle' })
+          .sql.replace('select * from table1 where dt = ', '');
+      // A fraction fed to a mask that has none raises ORA-01858, and a value
+      // with no offset must not be stamped with the session's zone, so it goes
+      // to TO_TIMESTAMP rather than TO_TIMESTAMP_TZ.
+      expect(gen('2015-03-22')).toStrictEqual(
+        "to_date('2015-03-22', 'yyyy-mm-dd')",
+      );
+      expect(gen('2015-03-22T10:33:15')).toStrictEqual(
+        `to_timestamp('2015-03-22T10:33:15','yyyy-mm-dd"T"hh24:mi:ss')`,
+      );
+      expect(gen('2015-03-22T10:33:15.250')).toStrictEqual(
+        `to_timestamp('2015-03-22T10:33:15.250','yyyy-mm-dd"T"hh24:mi:ss.ff')`,
+      );
+      expect(gen('2015-03-22T10:33:15.250Z')).toStrictEqual(
+        `to_timestamp_tz('2015-03-22T10:33:15.250Z','yyyy-mm-dd"T"hh24:mi:ss.fftzh:tzm')`,
+      );
+      expect(gen('2015-03-22T10:33:15.250+03:00')).toStrictEqual(
+        `to_timestamp_tz('2015-03-22T10:33:15.250+03:00','yyyy-mm-dd"T"hh24:mi:ss.fftzh:tzm')`,
+      );
+    });
+
+    it('should quote a string that only begins like a date', () => {
+      // The pattern used to anchor its start alone, so such a value closed the
+      // literal and carried its own SQL into the statement.
+      const gen = (v: string) =>
+        Select()
+          .from('table1')
+          .where(Eq('dt', v))
+          .generate({ dialect: 'oracle' })
+          .sql.replace('select * from table1 where dt = ', '');
+      expect(gen("2015-03-22T' || (select user from dual) || '")).toStrictEqual(
+        String.raw`'2015-03-22T'' || (select user from dual) || '''`,
+      );
+      expect(gen("2015-03-22T10:33:15Z' or '1'='1")).toStrictEqual(
+        String.raw`'2015-03-22T10:33:15Z'' or ''1''=''1'`,
+      );
+    });
+
+    it('should keep the milliseconds of a Date parameter', () => {
+      // They used to be trimmed, which left `col >= <Date ...:00.500>` true
+      // for a row holding ...:00.400.
+      const query = Select()
+        .from('table1')
+        .where(Eq('dt', Param('d')));
+      const result = query.generate({
+        dialect: 'oracle',
+        params: { d: new Date(2026, 2, 11, 10, 33, 45, 250) },
+      });
+      expect(result.sql).toStrictEqual(
+        "select * from table1 where dt = to_timestamp(:d, 'yyyy-mm-dd hh24:mi:ss.ff3')",
+      );
+      expect(result.params).toStrictEqual({ d: '2026-03-11 10:33:45.250' });
+    });
+
+    it('should keep TO_DATE for a Date parameter at whole seconds', () => {
+      // A DATE column holds no fraction, so this shape stays index-friendly.
+      const result = Select()
+        .from('table1')
+        .where(Eq('dt', Param('d')))
+        .generate({
+          dialect: 'oracle',
+          params: { d: new Date(2026, 2, 11, 10, 33, 45) },
+        });
+      expect(result.sql).toStrictEqual(
+        "select * from table1 where dt = to_date(:d, 'yyyy-mm-dd hh24:mi:ss')",
+      );
+      expect(result.params).toStrictEqual({ d: '2026-03-11 10:33:45' });
+    });
+
+    it('should bind a Temporal parameter as text with its own constructor', () => {
+      // A Temporal object cannot be bound at all - oracledb answers NJS-044.
+      const temporal = (tag: string, iso: string) =>
+        ({ [Symbol.toStringTag]: tag, toString: () => iso }) as any;
+      const gen = (v: any) => {
+        const r = Select()
+          .from('table1')
+          .where(Eq('dt', Param('p')))
+          .generate({ dialect: 'oracle', params: { p: v } });
+        return [
+          r.sql.replace('select * from table1 where dt = ', ''),
+          (r.params as any).p,
+        ];
+      };
+      expect(gen(temporal('Temporal.PlainDate', '2026-03-11'))).toStrictEqual([
+        "to_date(:p, 'yyyy-mm-dd')",
+        '2026-03-11',
+      ]);
+      expect(
+        gen(temporal('Temporal.PlainDateTime', '2026-03-11T10:33:45.25')),
+      ).toStrictEqual([
+        "to_timestamp(:p, 'yyyy-mm-dd hh24:mi:ss.ff3')",
+        '2026-03-11 10:33:45.250',
+      ]);
+      expect(
+        gen(temporal('Temporal.Instant', '2026-03-11T10:33:45.25Z')),
+      ).toStrictEqual([
+        "to_timestamp_tz(:p, 'yyyy-mm-dd hh24:mi:ss.ff3tzh:tzm')",
+        '2026-03-11 10:33:45.250+00:00',
+      ]);
     });
 
     it('should serialize index hint', () => {
