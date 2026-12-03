@@ -395,8 +395,13 @@ export class SerializeContext implements GenerateOptions {
     if (tag === 'Temporal.PlainDateTime')
       return normalizeIsoLiteral(value.toString());
     if (tag === 'Temporal.Instant' || tag === 'Temporal.ZonedDateTime')
+      /* `[` is excluded from the class as well as `]`, so the bracket part can
+         be matched only one way. With `[^\]]*` alone it could also match a `[`,
+         which let the engine retry from every `[` in the string - a polynomial
+         ReDoS on a value whose `toString()` an attacker influences, which a
+         duck-typed Temporal value is. */
       return normalizeIsoLiteral(
-        value.toString().replace(/\[[^\]]*]$/, ''),
+        value.toString().replace(/\[[^[\]]*]$/, ''),
         true,
       );
     throw new TypeError(
