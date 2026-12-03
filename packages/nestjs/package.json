@@ -21,7 +21,7 @@
     "@nestjs/platform-express": "^12.6.3",
     "@nestjs/testing": "^12.6.3",
     "expect": "^30.5.2",
-    "postgrejs": "^3.17.0",
+    "postgrejs": "^3.17.1",
     "rxjs": "^7.8.2",
     "supertest": "^7.3.2"
   },

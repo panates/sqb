@@ -260,6 +260,26 @@ export function initAdapterTests(
     lastInsertId = result.objRows[0].id;
   });
 
+  it('should insert record with returning and object rows', async () => {
+    connection = await adapter.connect(clientConfig);
+    const givenName = 'X' + Math.floor(Math.random() * 1000000);
+    const familyName = 'X' + Math.floor(Math.random() * 1000000);
+    const query = Insert('customers', {
+      given_name: givenName,
+      family_name: familyName,
+    }).returning('id');
+    const result = await adapterExecute(query, {
+      autoCommit: true,
+      objectRows: true,
+    });
+    expect(result.rowsAffected).toStrictEqual(1);
+    // The emulated RETURNING must answer in the shape the request asked
+    // for, not in the driver's default one.
+    expect(result.rowType).toStrictEqual('object');
+    expect(Array.isArray(result.rows![0])).toStrictEqual(false);
+    expect(result.objRows[0].id).toBeGreaterThan(0);
+  });
+
   it('should execute script with parameters', async () => {
     connection = await adapter.connect(clientConfig);
     const givenName = 'X' + Math.floor(Math.random() * 1000000);

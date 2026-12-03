@@ -180,7 +180,10 @@ export class OraConnection implements Adapter.Connection {
         let sql = `select ${selectFields.join(',')} from ${m[2]}\n`;
         if (m[1].toLowerCase() === 'insert into') {
           sql += "where rowid='" + response.lastRowid + "'";
-          response = await this.intlcon.execute(sql);
+          // The same options as the statement itself, so the emulated
+          // RETURNING answers in the row shape the request asked for. The
+          // SQL has no placeholders, hence the empty bind array.
+          response = await this.intlcon.execute(sql, [], oraOptions);
         }
         // Emulate update ... returning
         else if (m[1].toLowerCase() === 'update') {
