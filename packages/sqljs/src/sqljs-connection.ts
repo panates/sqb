@@ -120,9 +120,22 @@ export class SqljsConnection implements Adapter.Connection {
           sql += 'where rowid=last_insert_rowid();';
           const r: any[] = this.intlcon.exec(sql);
           if (r.length) {
-            out.fields = this._convertFields(r[0].columns);
-            out.rows = r[0].values;
-            out.rowType = 'array';
+            const columns: string[] = r[0].columns;
+            out.fields = this._convertFields(columns);
+            // Answer in the row shape the request asked for, the same as
+            // any other statement. `exec()` only ever gives arrays.
+            if (query.objectRows) {
+              out.rowType = 'object';
+              out.rows = r[0].values.map((row: any[]) =>
+                columns.reduce((obj: any, name, i) => {
+                  obj[name] = row[i];
+                  return obj;
+                }, {}),
+              );
+            } else {
+              out.rowType = 'array';
+              out.rows = r[0].values;
+            }
           }
           return out;
         }
