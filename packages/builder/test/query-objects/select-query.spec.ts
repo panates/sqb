@@ -181,8 +181,8 @@ describe('builder:serialize "Select"', () => {
   it('should force using params if strictParams=true', () => {
     const query = Select().from('table1').where({ id: 1 });
     const result = query.generate({ ...options, strictParams: true });
-    expect(result.sql).toStrictEqual('select * from table1 where id = __P$_1');
-    expect(result.params.P$_1).toStrictEqual(1);
+    expect(result.sql).toStrictEqual('select * from table1 where id = __P_1');
+    expect(result.params.P_1).toStrictEqual(1);
   });
 
   it('should serialize distinct query', () => {
