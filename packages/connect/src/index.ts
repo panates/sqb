@@ -14,6 +14,7 @@ import 'reflect-metadata';
 export * from './client/adapter.js';
 export * from './client/cursor.js';
 export * from './client/extensions.js';
+export * from './client/parse-date.js';
 export * from './client/sqb-client.js';
 export * from './client/sqb-connection.js';
 export * from './client/sqb-error.js';

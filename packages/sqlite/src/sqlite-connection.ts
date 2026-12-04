@@ -1,4 +1,10 @@
 import type { Adapter, QueryRequest } from '@sqb/connect';
+import {
+  dateColumnNames,
+  mapDeclaredType,
+  readDateColumns,
+  writeDateParam,
+} from './column-types.js';
 import type {
   NativeColumnInfo,
   NativeDatabase,
@@ -159,7 +165,11 @@ export class SqliteConnection implements Adapter.Connection {
     const columns = stmt.columns();
     out.fields = this._convertFields(columns);
     out.rowType = rowType;
-    const cursor = new SqliteCursor(iterator, { rowType, columns });
+    const cursor = new SqliteCursor(iterator, {
+      rowType,
+      columns,
+      dateColumns: dateColumnNames(columns),
+    });
     if (query.cursor) {
       out.cursor = cursor;
     } else {
@@ -178,6 +188,8 @@ export class SqliteConnection implements Adapter.Connection {
     const columns = stmt.columns();
     out.fields = this._convertFields(columns);
     out.rowType = query.objectRows ? 'object' : 'array';
+    const dateColumns = dateColumnNames(columns);
+    for (const row of rows) readDateColumns(row, dateColumns);
     out.rows =
       out.rowType === 'array'
         ? rows.map(r => columns.map(c => r[c.name]))
@@ -208,7 +220,7 @@ function assertDefined(d: unknown): asserts d {
 /** Rewrites SQB's plain-named params (`{ name: value }`) into the `:name`-prefixed keys both `node:sqlite` and `bun:sqlite` require for named binding. */
 function mapParams(params: Record<string, any>): Record<string, any> {
   const out: Record<string, any> = {};
-  for (const k of Object.keys(params)) out[':' + k] = params[k];
+  for (const k of Object.keys(params)) out[':' + k] = writeDateParam(params[k]);
   return out;
 }
 
@@ -226,23 +238,4 @@ function pickParams(
   const out: Record<string, any> = {};
   for (const k of Object.keys(params)) if (used.has(k)) out[k] = params[k];
   return out;
-}
-
-/**
- * Maps a SQLite declared column type to a `{ dataType, jsType }` pair using
- * SQLite's type affinity rules (https://www.sqlite.org/datatype3.html).
- */
-function mapDeclaredType(declaredType: string | null): {
-  dataType: string;
-  jsType: string;
-} {
-  if (!declaredType) return { dataType: 'UNKNOWN', jsType: 'any' };
-  const t = declaredType.toUpperCase();
-  if (t.includes('INT')) return { dataType: t, jsType: 'number' };
-  if (t.includes('CHAR') || t.includes('CLOB') || t.includes('TEXT'))
-    return { dataType: t, jsType: 'string' };
-  if (t.includes('BLOB')) return { dataType: t, jsType: 'Buffer' };
-  if (t.includes('REAL') || t.includes('FLOA') || t.includes('DOUB'))
-    return { dataType: t, jsType: 'number' };
-  return { dataType: t, jsType: 'number' };
 }

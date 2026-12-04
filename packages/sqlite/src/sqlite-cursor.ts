@@ -1,4 +1,5 @@
 import type { Adapter, RowType } from '@sqb/connect';
+import { readDateColumns } from './column-types.js';
 import type { NativeColumnInfo } from './drivers/types.js';
 
 /**
@@ -11,17 +12,20 @@ export class SqliteCursor implements Adapter.Cursor {
   private _iterator?: IterableIterator<Record<string, any>>;
   private readonly _rowType: RowType;
   private readonly _columns: NativeColumnInfo[];
+  private readonly _dateColumns: string[];
 
   constructor(
     iterator: IterableIterator<Record<string, any>>,
     opts: {
       rowType: RowType;
       columns: NativeColumnInfo[];
+      dateColumns?: string[];
     },
   ) {
     this._iterator = iterator;
     this._rowType = opts.rowType;
     this._columns = opts.columns;
+    this._dateColumns = opts.dateColumns || [];
   }
 
   get isClosed() {
@@ -47,6 +51,8 @@ export class SqliteCursor implements Adapter.Cursor {
         this._iterator = undefined;
         break;
       }
+      /* Read date columns before shaping, so both row types get them. */
+      readDateColumns(r.value, this._dateColumns);
       rows.push(
         this._rowType === 'array'
           ? this._columns.map(c => r.value[c.name])
