@@ -1,6 +1,25 @@
 # Changelog
 
-<!-- rman:documented-up-to 4dda0ce7dcb00654270319808883e9c01e4e1f5d -->
+<!-- rman:documented-up-to bd5e70bf6b7d4e487ca1d873c9b7a685872d667a -->
+
+## v6.8.0 (2026-12-04)
+
+### 🐛 Bug Fixes
+
+- **postgres-dialect:** write a Date literal with the process's UTC offset (e829d4f)
+- **connect:** read a whole-hour offset written without minutes (57db613)
+- **builder:** drop the `$` from a generated strict parameter name (8f0c254)
+- **mysql,mariadb:** align the session's time zone with the process (abba5f6)
+
+### 🤖 Continuous Integration
+
+- mark a deprecated package's new version deprecated after the release (0b5dee5)
+
+### 🧹 Chores
+
+- refresh the lockfile after a clean reinstall (4a21a0e)
+
+---
 
 ## v6.7.3 (2026-12-04)
 
