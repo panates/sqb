@@ -45,7 +45,7 @@ class CompOperatorClass extends Operator {
    * plus metadata (`expression`, and for the right-hand operand,
    * `dataType`/`isArray`/`value`). When `ctx.strictParams` is set, a
    * non-`SqlElement` right-hand operand is rewritten into a generated
-   * {@link Param} (named `P$_1`, `P$_2`, ...) instead of being inlined.
+   * {@link Param} (named `P_1`, `P_2`, ...) instead of being inlined.
    *
    * @param x - The operand to serialize.
    * @param left - The already-serialized left operand, when serializing the right one (its presence is what marks `x` as the right-hand side).

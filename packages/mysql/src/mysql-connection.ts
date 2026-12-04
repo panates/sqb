@@ -1,3 +1,4 @@
+import { utcOffsetText } from '@sqb/builder';
 import type { Adapter, QueryRequest } from '@sqb/connect';
 import type { Connection as MysqlDriverConnection } from 'mysql2/promise';
 import { MysqlCursor } from './mysql-cursor.js';
@@ -49,9 +50,81 @@ const autoIncrementColumnCache = new Map<string, string>();
 export class MysqlConnection implements Adapter.Connection {
   private intlcon?: MysqlDriverConnection;
   private _inTransaction = false;
+  private readonly _sessionTimeZone: string | false | undefined;
+  private _appliedTimeZone?: string;
+  private _noNamedZones = false;
 
-  constructor(conn: MysqlDriverConnection) {
+  constructor(
+    conn: MysqlDriverConnection,
+    sessionTimeZone?: string | false | undefined,
+  ) {
     this.intlcon = conn;
+    this._sessionTimeZone = sessionTimeZone;
+  }
+
+  /**
+   * Points the session's `time_zone` at the process's own zone, so that a
+   * `TIMESTAMP` column stores the moment a `Date` actually names.
+   *
+   * A `Date` in SQB is a wall time, and that is what both paths write: the
+   * dialect's literal and the driver's own formatting of a bound parameter
+   * both produce a bare `'YYYY-MM-DD HH:mm:ss'` with no offset. MySQL reads
+   * such a value in the session's `time_zone` when it converts it for a
+   * `TIMESTAMP` column, so with the session anywhere other than the process's
+   * zone the stored instant moved by the difference - measured on MySQL 8.4
+   * with `time_zone='+00:00'` and a `+02:00` process, a `Date` of
+   * `2026-07-15T09:05:22Z` was stored as epoch 1784113522 instead of
+   * 1784106322, two hours out. Both paths were wrong in the same direction, so
+   * reading the column back through the driver returned the original `Date`
+   * and nothing inside the application noticed; what saw the wrong moment was
+   * everything that compares by instant - `NOW()` in SQL, another service, a
+   * report, a replica.
+   *
+   * Aligning the session is the whole fix, and it is the only one available:
+   * putting the offset in the literal (what `@sqb/postgres-dialect` does)
+   * cannot work here, because an offset-carrying literal is *converted* into
+   * the session zone rather than having its offset dropped, so a `DATETIME`
+   * column - which must keep the wall time - would start moving instead.
+   * `DATETIME`, `DATE` and `TIME` are unaffected either way: no zone
+   * conversion is applied to them.
+   *
+   * The zone is sent by **name** (`Europe/Berlin`), not as a fixed offset,
+   * because a zone's offset depends on the date: a session pinned to `+02:00`
+   * would store a January value an hour out. A server with no time-zone tables
+   * loaded rejects a name, and only then does this fall back to the offset in
+   * force now - which carries exactly that one-hour error for values on the
+   * other side of a daylight-saving boundary. Load the tables
+   * (`mysql_tzinfo_to_sql`) to avoid it, or pin `sessionTimeZone` yourself.
+   *
+   * @param sessionTimeZone - What to set, from `driverOptions`: `false` leaves
+   *   the server's session untouched (the behaviour before this existed, for
+   *   data written under it), a string is used as given and its failure is not
+   *   swallowed, and `undefined` means the process's own zone as described.
+   */
+  async applySessionTimeZone(): Promise<void> {
+    if (this._sessionTimeZone === false) return;
+    const named =
+      this._sessionTimeZone ??
+      (this._noNamedZones
+        ? undefined
+        : Intl.DateTimeFormat().resolvedOptions().timeZone);
+    const tz = named ?? utcOffsetText(new Date());
+    if (tz === this._appliedTimeZone) return;
+    assertDefined(this.intlcon);
+    try {
+      await this.intlcon.query('set time_zone = :tz', { tz });
+      this._appliedTimeZone = tz;
+      return;
+    } catch (e: any) {
+      /* A name the caller chose is their decision, so the error is theirs to
+         see. Our own guess failing means the server has no time-zone tables,
+         and the offset is the best left. */
+      if (this._sessionTimeZone !== undefined || named === undefined) throw e;
+      this._noNamedZones = true;
+    }
+    const offset = utcOffsetText(new Date());
+    await this.intlcon.query('set time_zone = :tz', { tz: offset });
+    this._appliedTimeZone = offset;
   }
 
   get sessionId(): any {
@@ -69,9 +142,16 @@ export class MysqlConnection implements Adapter.Connection {
     conn.destroy();
   }
 
-  /** Rolls back any open transaction, readying the connection to be pooled/reused. */
+  /**
+   * Rolls back any open transaction, readying the connection to be
+   * pooled/reused, and re-applies the session's time zone if the process's
+   * offset has changed since it was set - a pooled connection can outlive a
+   * daylight-saving transition. The common case costs a string comparison, so
+   * the extra statement is issued twice a year at most.
+   */
   async reset() {
-    return this.rollback();
+    await this.rollback();
+    await this.applySessionTimeZone();
   }
 
   /** Begins a transaction (`BEGIN`). */

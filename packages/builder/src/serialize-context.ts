@@ -143,7 +143,7 @@ export class SerializeContext implements GenerateOptions {
   preparedParams?: Record<string, any> | any[];
   /** Accumulated `RETURNING`/`OUTPUT` column info, built up as {@link ReturningColumn} elements serialize - this becomes `GenerateResult.returningFields`. */
   returningFields?: { field: string; alias?: string }[];
-  /** Counter used to generate unique names (`P$_1`, `P$_2`, ...) for parameters synthesized under `strictParams`. */
+  /** Counter used to generate unique names (`P_1`, `P_2`, ...) for parameters synthesized under `strictParams`. */
   strictParamGenId?: number;
 
   /**
@@ -193,20 +193,34 @@ export class SerializeContext implements GenerateOptions {
   }
 
   /**
-   * Turns a plain value into a generated bind parameter (`P$_1`, `P$_2`,
-   * ...), registering the value in `params`/`orgParams`. This is how
+   * Turns a plain value into a generated bind parameter (`P_1`, `P_2`, ...),
+   * registering the value in `params`/`orgParams`. This is how
    * `strictParams` keeps literal values out of the SQL text - see
    * {@link isStrictParamValue} for which values qualify in a value
    * position, and `CompOperator` for comparison operands.
+   *
+   * The name holds nothing but letters, digits and `_`, because that is all a
+   * driver's own named-placeholder support can be relied on to read. It used
+   * to be `P$_1`, and the `$` made every query carrying a plain value fail to
+   * execute on `@sqb/mysql` and `@sqb/mariadb`: both hand `:name` references
+   * to the driver, and both drivers end a name at the first character outside
+   * that set, so `:P$_1` was read as a parameter called `P` with no value.
+   *
+   * The `$` was there to keep a generated name clear of one a caller chose, so
+   * the counter now skips a name that is already taken instead - which also
+   * covers a caller whose own `Param` happens to be called `P_1`.
    */
   toStrictParam(
     value: any,
     opts?: { dataType?: DataType; isArray?: boolean },
   ): Param {
     this.strictParamGenId = this.strictParamGenId || 0;
-    const name = 'P$_' + ++this.strictParamGenId;
     this.params = this.params || {};
     this.orgParams = this.orgParams || {};
+    let name: string;
+    do {
+      name = 'P_' + ++this.strictParamGenId;
+    } while (name in this.params);
     this.params[name] = value;
     this.orgParams[name] = value;
     return Param({
@@ -452,6 +466,25 @@ export function dateToText(date: Date): string {
     if (ms) str += '.' + (ms <= 9 ? '00' + ms : ms <= 99 ? '0' + ms : ms);
   }
   return str;
+}
+
+/**
+ * `date`'s UTC offset written as `±HH:MM` - the shape SQL uses at the end of a
+ * timestamp literal, and the one MySQL's `SET time_zone` accepts.
+ *
+ * Read from the `Date` rather than from the zone's name, because the offset of
+ * a zone depends on the date: half the year Europe/Berlin is `+01:00` and half
+ * `+02:00`.
+ */
+export function utcOffsetText(date: Date): string {
+  const pad2 = (v: number) => (v <= 9 ? '0' + v : '' + v);
+  /* `getTimezoneOffset()` counts minutes *west* of UTC, the opposite way round
+     from how an offset is written. */
+  const total = -date.getTimezoneOffset();
+  const abs = Math.abs(total);
+  return (
+    (total < 0 ? '-' : '+') + pad2(Math.floor(abs / 60)) + ':' + pad2(abs % 60)
+  );
 }
 
 /**

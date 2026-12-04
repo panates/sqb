@@ -294,6 +294,75 @@ describe('postgres-dialect:PostgresSerializer', () => {
     expect(result.params).toStrictEqual([1]);
   });
 
+  /*
+   * Written against the local zone rather than a fixed `TZ`, because that is
+   * the contract: the literal carries the process's own offset. The three
+   * assertions together pin it without the test having to know which zone the
+   * suite runs in - the shape, the clock fields the `Date` reads locally, and
+   * the instant the whole literal names.
+   */
+  describe('date literals', () => {
+    const literalOf = (value: any) =>
+      /'([^']+)'/.exec(
+        sql.Insert('table1', { t: value }).generate({ dialect: 'postgres' })
+          .sql,
+      )?.[1] as string;
+
+    it("should write a Date with the process's UTC offset", () => {
+      const d = new Date('2026-12-04T11:05:22Z');
+      const text = literalOf(d);
+      expect(text).toMatch(
+        /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/,
+      );
+      const pad = (v: number) => String(v).padStart(2, '0');
+      expect(text.slice(0, 19)).toStrictEqual(
+        `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ` +
+          `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`,
+      );
+      /* The point of the offset: the literal names the instant, so a
+         timestamptz column stores this moment whatever the session's zone. */
+      expect(new Date(text.replace(' ', 'T')).getTime()).toStrictEqual(
+        d.getTime(),
+      );
+    });
+
+    it('should keep the milliseconds before the offset', () => {
+      const d = new Date('2026-12-04T11:05:22.123Z');
+      const text = literalOf(d);
+      expect(text).toMatch(
+        /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.123[+-]\d{2}:\d{2}$/,
+      );
+      expect(new Date(text.replace(' ', 'T')).getTime()).toStrictEqual(
+        d.getTime(),
+      );
+    });
+
+    it('should spell out midnight, which an offset cannot follow on its own', () => {
+      /* Local midnight is the one case `dateToText` writes as a bare date. */
+      const d = new Date(2026, 11, 4);
+      const text = literalOf(d);
+      expect(text).toMatch(/^2026-12-04 00:00:00[+-]\d{2}:\d{2}$/);
+      expect(new Date(text.replace(' ', 'T')).getTime()).toStrictEqual(
+        d.getTime(),
+      );
+    });
+
+    it('should leave a Temporal value to the base serializer', () => {
+      /* It carries the offset its own type means, and is recognised by its
+         tag, so a duck-typed value exercises the same path. */
+      const instant = {
+        [Symbol.toStringTag]: 'Temporal.Instant',
+        toString: () => '2026-12-04T11:05:22Z',
+      };
+      expect(literalOf(instant)).toStrictEqual('2026-12-04 11:05:22+00:00');
+      const plain = {
+        [Symbol.toStringTag]: 'Temporal.PlainDateTime',
+        toString: () => '2026-12-04T11:05:22',
+      };
+      expect(literalOf(plain)).toStrictEqual('2026-12-04 11:05:22');
+    });
+  });
+
   it('Should serialize update returning query', () => {
     const query = sql.Update('table1', { id: 1 }).returning('id');
     const result = query.generate({ dialect: 'postgres' });

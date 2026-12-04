@@ -159,9 +159,9 @@ describe('oracle-dialect:OracleSerializer', () => {
         params: { ID: [1, 2, 3] },
       });
       expect(result.sql).toStrictEqual(
-        'update table1 set x = :P$_1 where ID in (1,2,3)',
+        'update table1 set x = :P_1 where ID in (1,2,3)',
       );
-      expect(result.params).toStrictEqual({ P$_1: 1 });
+      expect(result.params).toStrictEqual({ P_1: 1 });
     });
 
     it('should rewrite an array-valued "=" to "in" in an UPDATE query', () => {
@@ -172,7 +172,7 @@ describe('oracle-dialect:OracleSerializer', () => {
         params: { ID: [1, 2, 3] },
       });
       expect(result.sql).toStrictEqual(
-        'update table1 set x = :P$_1 where ID in (1,2,3)',
+        'update table1 set x = :P_1 where ID in (1,2,3)',
       );
     });
 
@@ -184,7 +184,7 @@ describe('oracle-dialect:OracleSerializer', () => {
         params: { ID: [1, 2, 3] },
       });
       expect(result.sql).toStrictEqual(
-        'update table1 set x = :P$_1 where ID not in (1,2,3)',
+        'update table1 set x = :P_1 where ID not in (1,2,3)',
       );
     });
 
@@ -196,7 +196,7 @@ describe('oracle-dialect:OracleSerializer', () => {
         params: { ID: [1, 2, 3] },
       });
       expect(result.sql).toStrictEqual(
-        'update table1 set x = :P$_1 where ID not in (1,2,3)',
+        'update table1 set x = :P_1 where ID not in (1,2,3)',
       );
     });
 
@@ -215,7 +215,7 @@ describe('oracle-dialect:OracleSerializer', () => {
         .where(Eq('ID', [1, 2, 3]))
         .generate({ dialect: 'oracle', strictParams: true });
       expect(update.sql).toStrictEqual(
-        'update table1 set x = :P$_1 where ID in (1,2,3)',
+        'update table1 set x = :P_1 where ID in (1,2,3)',
       );
     });
 

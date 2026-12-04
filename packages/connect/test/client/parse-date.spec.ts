@@ -66,6 +66,24 @@ describe('connect:parseDateText', () => {
     );
   });
 
+  it("should read PostgreSQL's whole-hour offset, written with no minutes", () => {
+    const utc = Date.UTC(2026, 2, 11, 7, 33, 45);
+    /* What PostgreSQL itself prints for a `timestamptz`, and what every form
+       below used to be: undefined, which left the raw string in the row. */
+    expect(parseDateText('2026-03-11 07:33:45+00')?.getTime()).toStrictEqual(
+      utc,
+    );
+    expect(parseDateText('2026-03-11 10:33:45+03')?.getTime()).toStrictEqual(
+      utc,
+    );
+    expect(parseDateText('2026-03-11 02:33:45-05')?.getTime()).toStrictEqual(
+      utc,
+    );
+    expect(
+      parseDateText('2026-03-11 07:33:45.400+00')?.getTime(),
+    ).toStrictEqual(utc + 400);
+  });
+
   it('should be the inverse of a local wall time, whatever the zone', () => {
     const d = local(2026, 3, 11, 10, 33, 45, 400);
     expect(parseDateText('2026-03-11 10:33:45.400')).toStrictEqual(d);

@@ -149,8 +149,8 @@ describe('builder:Serialize update query', () => {
     );
     const result = query.generate({ ...options, strictParams: true });
     expect(result.sql).toStrictEqual(
-      'update table1 set name = :P$_1, active = :P$_2 where id = :P$_3',
+      'update table1 set name = :P_1, active = :P_2 where id = :P_3',
     );
-    expect(result.params).toStrictEqual({ P$_1: 'a\nb', P$_2: true, P$_3: 1 });
+    expect(result.params).toStrictEqual({ P_1: 'a\nb', P_2: true, P_3: 1 });
   });
 });

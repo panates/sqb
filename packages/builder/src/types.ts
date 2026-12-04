@@ -72,7 +72,7 @@ export interface GenerateOptions {
   dialectVersion?: string;
   /**
    * When true, plain values are rewritten into generated bind parameters
-   * (`P$_1`, `P$_2`, ...) instead of being inlined as SQL literals: every
+   * (`P_1`, `P_2`, ...) instead of being inlined as SQL literals: every
    * value on the right-hand side of a comparison operator (see
    * `CompOperator`), and the string, number, boolean, bigint and array
    * values of an `Insert`'s `VALUES` and an `Update`'s `SET` (see

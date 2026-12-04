@@ -161,12 +161,12 @@ describe('builder:Serialize insert query', () => {
     const result = query.generate({ ...options, strictParams: true });
     expect(result.sql).toStrictEqual(
       'insert into table1 (id, name, tags, created, data, note, raw) values ' +
-        "(:P$_1, :P$_2, :P$_3, '2024-01-01', '{\"a\":1}', null, now())",
+        "(:P_1, :P_2, :P_3, '2024-01-01', '{\"a\":1}', null, now())",
     );
     expect(result.params).toStrictEqual({
-      P$_1: 1,
-      P$_2: 'a\nb',
-      P$_3: ['x', 'y'],
+      P_1: 1,
+      P_2: 'a\nb',
+      P_3: ['x', 'y'],
     });
   });
 });
