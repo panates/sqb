@@ -1,6 +1,23 @@
 # Changelog
 
-<!-- rman:documented-up-to f300e6db5509982096afb73d78f16c3fea385190 -->
+<!-- rman:documented-up-to 4dda0ce7dcb00654270319808883e9c01e4e1f5d -->
+
+## v6.7.3 (2026-12-04)
+
+### 🐛 Bug Fixes
+
+- **sqlite:** read and bind a date column the way every other adapter does (63e90bf)
+
+### 📚 Documentation
+
+- make every doc comment valid TSDoc, and take eslint-config 2.5.0 (f4884d1)
+- **sqljs:** deprecate the package, removed in 7.0.0 (735fb0e)
+
+### 🧹 Chores
+
+- sync lockfile (1c3302a)
+
+---
 
 ## v6.7.2 (2026-12-03)
 
