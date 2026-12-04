@@ -1,7 +1,7 @@
 {
   "name": "sqb",
   "private": true,
-  "version": "6.7.3",
+  "version": "6.8.0",
   "license": "BSD-3-Clause",
   "contributors": [
     "Eray Hanoglu <e.hanoglu@panates.com>",
