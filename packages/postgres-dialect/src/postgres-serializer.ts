@@ -101,6 +101,8 @@ export class PostgresSerializer implements SerializerExtension {
         return this._serializeSelect(ctx, o, defFn);
       case SerializationType.COMPARISON_EXPRESSION:
         return this._serializeComparison(ctx, o, defFn);
+      case SerializationType.DATE_VALUE:
+        return this._serializeDateValue(ctx, o, defFn);
       case SerializationType.EXTERNAL_PARAMETER:
         return this._serializeParameter(ctx, o, defFn);
       default:
@@ -249,6 +251,44 @@ export class PostgresSerializer implements SerializerExtension {
     return defFn(ctx, o);
   }
 
+  /**
+   * Writes a `Date` as a timestamp literal carrying the process's UTC offset,
+   * e.g. `'2026-12-04 14:05:22+03:00'`.
+   *
+   * The base serializer's wall-time literal has no offset, and PostgreSQL
+   * resolves one of those against the **session**'s `TimeZone` - so a
+   * `timestamptz` column stored the wrong instant whenever the session's zone
+   * was not the process's, which is the usual setup (`TimeZone` left at UTC,
+   * the application running somewhere else). The same `Date` bound as a
+   * parameter was already stored correctly, because `@sqb/postgres` hands it
+   * to the driver untouched and `postgrejs` writes the offset: the two paths
+   * disagreed, and this is what makes them agree.
+   *
+   * Naming the instant does not cost the wall-time rule anything, because
+   * PostgreSQL keeps the offset only where the type has one to keep - a
+   * `timestamp` takes the clock fields and drops it, a `date` takes the date,
+   * a `time` takes the time of day. Measured on PostgreSQL 18.6 with
+   * `TimeZone='UTC'` and `'2026-12-04 14:05:22+03:00'`: `timestamptz`
+   * `2026-12-04 11:05:22+00`, `timestamp` `2026-12-04 14:05:22`, `date`
+   * `2026-12-04`, `time` `14:05:22`.
+   *
+   * Only a `Date` is rewritten. A Temporal value reaches this serialization
+   * type too, and already carries the offset its own type means, so it falls
+   * through to the base serializer.
+   */
+  private _serializeDateValue(
+    ctx: SerializeContext,
+    o: any,
+    defFn: DefaultSerializeFunction,
+  ): string {
+    if (!(o instanceof Date)) return defFn(ctx, o);
+    const text = ctx.dateToText(o);
+    /* `dateToText` leaves the time of day out at local midnight, and an offset
+       can only follow a time. */
+    const clock = /^\d{4}-\d{2}-\d{2}$/.test(text) ? text + ' 00:00:00' : text;
+    return "'" + clock + offsetToText(o) + "'";
+  }
+
   /** Renders a parameter as PostgreSQL's positional `$n` placeholder, `n` being the parameter's 1-based position in `ctx.preparedParams` after `defFn` appends it. */
   private _serializeParameter(
     ctx: SerializeContext,
@@ -259,4 +299,19 @@ export class PostgresSerializer implements SerializerExtension {
     defFn(ctx, o);
     return '$' + ctx.preparedParams.length;
   }
+}
+
+/**
+ * The UTC offset of `date`, written as `±HH:MM` - the shape PostgreSQL accepts
+ * at the end of a timestamp literal.
+ */
+function offsetToText(date: Date): string {
+  const pad2 = (v: number) => (v <= 9 ? '0' + v : '' + v);
+  /* `getTimezoneOffset()` counts minutes *west* of UTC, the opposite way round
+     from how an offset is written. */
+  const total = -date.getTimezoneOffset();
+  const abs = Math.abs(total);
+  return (
+    (total < 0 ? '-' : '+') + pad2(Math.floor(abs / 60)) + ':' + pad2(abs % 60)
+  );
 }
