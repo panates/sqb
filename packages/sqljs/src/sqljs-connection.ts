@@ -9,6 +9,9 @@ import { SqljsCursor } from './sqljs-cursor.js';
  * iteration and `RETURNING`-on-`INSERT`/`UPDATE` emulation, since this
  * layer's SQL generation doesn't rely on SQLite's own `RETURNING` support)
  * and normalizes results/column metadata back into SQB's portable shape.
+ *
+ * @deprecated Part of `@sqb/sqljs`, which is removed in SQB 7.0.0 - see
+ *   {@link SqljsAdapter}.
  */
 export class SqljsConnection implements Adapter.Connection {
   private intlcon?: Database;

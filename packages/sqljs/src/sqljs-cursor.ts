@@ -4,6 +4,9 @@ import type { Adapter, RowType } from '@sqb/connect';
  * `@sqb/connect` {@link Adapter.Cursor} wrapping a `sql.js` prepared
  * `Statement`: `fetch(n)` steps the statement up to `n` times, reading
  * each row as an object or array depending on `rowType`.
+ *
+ * @deprecated Part of `@sqb/sqljs`, which is removed in SQB 7.0.0 - see
+ *   `SqljsAdapter`.
  */
 export class SqljsCursor implements Adapter.Cursor {
   private _stmt?: any;

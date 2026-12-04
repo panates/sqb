@@ -29,6 +29,13 @@ const dbCache = new Map<string, CachedDatabase>();
  * `@sqb/connect` {@link Adapter} for SQLite, wrapping the pure-WASM
  * `sql.js` npm package. Registered automatically as a side effect of
  * importing this package - see `index.ts`.
+ *
+ * @deprecated Use `@sqb/sqlite`, which will be the only SQLite adapter from
+ *   SQB 7.0.0. `sql.js` reports no declared type for a result column, so this
+ *   adapter hands a date back as the text SQLite stored where every other
+ *   adapter returns a `Date`, and Node.js 22.5 and Bun now ship SQLite
+ *   themselves, so there is no native build step to avoid any more. See
+ *   `docs/MIGRATION-sqljs-to-sqlite.md`.
  */
 export class SqljsAdapter implements Adapter {
   driver = 'sqljs';

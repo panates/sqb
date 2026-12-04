@@ -5,12 +5,33 @@
 
 # @sqb/sqljs
 
-SQB adapter for the sql.js driver.
+SQB adapter for the sql.js driver. **Deprecated — use
+[`@sqb/sqlite`](https://github.com/panates/sqb/tree/main/packages/sqlite).**
 
 [![NPM Version][npm-image]][npm-url]
 [![NPM Downloads][downloads-image]][downloads-url]
 [![CI Tests][ci-test-image]][ci-test-url]
 [![Test Coverage][coveralls-image]][coveralls-url]
+
+> [!WARNING]
+> **This package is deprecated and will be removed in SQB 7.0.0.** It is still
+> published and still fixed for anything that breaks, but it gets no new work.
+> Move to [`@sqb/sqlite`](https://github.com/panates/sqb/tree/main/packages/sqlite),
+> which speaks the same SQL through the same
+> [`@sqb/sqlite-dialect`](https://github.com/panates/sqb/tree/main/packages/sqlite-dialect) —
+> see
+> [MIGRATION-sqljs-to-sqlite.md](https://github.com/panates/sqb/blob/main/docs/MIGRATION-sqljs-to-sqlite.md).
+>
+> Why: `sql.js` reports no declared type for a result column, so this adapter
+> cannot tell a date column from a text one and hands a date back as the text
+> SQLite stored, where every other adapter returns a `Date`. `@sqb/sqlite`
+> runs on the SQLite that Node.js 22.5 and Bun ship themselves, so the
+> no-native-build reason this package existed for is gone on both.
+>
+> It is **not** a drop-in replacement in a browser: `node:sqlite` and
+> `bun:sqlite` do not exist there. If you run SQB on WebAssembly outside
+> Node.js or Bun, say so on
+> [the issue tracker](https://github.com/panates/sqb/issues) before 7.0.0.
 
 ## About SQB
 

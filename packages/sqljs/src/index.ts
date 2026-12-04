@@ -7,6 +7,9 @@
  * effect (and, via `@sqb/sqlite-dialect`, `@sqb/builder`'s
  * `SerializerRegistry`), making
  * `new SqbClient({ dialect: 'sqlite', driver: 'sqljs', ... })` work.
+ *
+ * @deprecated This package is removed in SQB 7.0.0. Use `@sqb/sqlite` - see
+ *   `docs/MIGRATION-sqljs-to-sqlite.md`.
  */
 import { AdapterRegistry } from '@sqb/connect';
 import { SqljsAdapter } from './sqljs-adapter.js';

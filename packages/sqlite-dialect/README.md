@@ -20,7 +20,8 @@ SQB is an extensible, multi-dialect SQL query builder and Database connection wr
 
 This package registers the `sqlite` SQL serialization dialect (a `SerializerExtension` for
 [`@sqb/builder`](../builder)) shared by both [`@sqb/sqlite`](../sqlite) (native `node:sqlite` /
-`bun:sqlite` bindings) and [`@sqb/sqljs`](../sqljs) (the `sql.js` WASM build). It is loaded
+`bun:sqlite` bindings) and [`@sqb/sqljs`](../sqljs) (the `sql.js` WASM build, deprecated and
+removed in SQB 7.0.0). It is loaded
 automatically when either adapter is imported, so you normally don't need to depend on it directly.
 
 It applies SQLite's `LIMIT`/`OFFSET` syntax and reserved-word list. `RETURNING` is stripped from

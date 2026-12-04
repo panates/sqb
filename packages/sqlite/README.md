@@ -24,11 +24,14 @@ bindings instead of a WASM build:
 - [`node:sqlite`](https://nodejs.org/api/sqlite.html) when running under Node.js (>= 22.5)
 - [`bun:sqlite`](https://bun.sh/docs/api/sqlite) when running under Bun
 
-The correct driver is picked automatically at runtime — no configuration needed. If you
-need SQLite support on a runtime without a native driver (e.g. older Node versions, or
-in the browser), use [`@sqb/sqljs`](../sqljs) instead — both adapters share the same
+The correct driver is picked automatically at runtime — no configuration needed. Neither
+needs a native build step, since the runtime ships SQLite itself.
+
+[`@sqb/sqljs`](../sqljs), the `sql.js` WASM adapter, is deprecated and will be removed in
+SQB 7.0.0; this package replaces it. The two share the same
 [`@sqb/sqlite-dialect`](../sqlite-dialect) SQL serialization rules, so queries behave
-identically either way.
+identically, but only `sql.js` runs in a browser — see
+[MIGRATION-sqljs-to-sqlite.md](https://github.com/panates/sqb/blob/main/docs/MIGRATION-sqljs-to-sqlite.md).
 
 ## Installation
 

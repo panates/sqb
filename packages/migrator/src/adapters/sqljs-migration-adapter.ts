@@ -48,6 +48,10 @@ function withColonKeys(params: Record<string, any>): Record<string, any> {
  * in-memory database and writes it back to disk - without that, every
  * migration applied in the run would be silently lost the moment the
  * process exits.
+ *
+ * @deprecated Use `SqliteMigrationAdapter`. It goes with `@sqb/sqljs`, which
+ *   is removed in SQB 7.0.0 - see
+ *   `docs/MIGRATION-sqljs-to-sqlite.md`.
  */
 export class SqljsMigrationAdapter extends MigrationAdapter {
   declare protected _connection: Database;
