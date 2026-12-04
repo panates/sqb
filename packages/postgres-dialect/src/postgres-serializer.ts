@@ -4,6 +4,7 @@ import {
   SerializationType,
   SerializeContext,
   type SerializerExtension,
+  utcOffsetText,
 } from '@sqb/builder';
 
 /**
@@ -286,7 +287,7 @@ export class PostgresSerializer implements SerializerExtension {
     /* `dateToText` leaves the time of day out at local midnight, and an offset
        can only follow a time. */
     const clock = /^\d{4}-\d{2}-\d{2}$/.test(text) ? text + ' 00:00:00' : text;
-    return "'" + clock + offsetToText(o) + "'";
+    return "'" + clock + utcOffsetText(o) + "'";
   }
 
   /** Renders a parameter as PostgreSQL's positional `$n` placeholder, `n` being the parameter's 1-based position in `ctx.preparedParams` after `defFn` appends it. */
@@ -299,19 +300,4 @@ export class PostgresSerializer implements SerializerExtension {
     defFn(ctx, o);
     return '$' + ctx.preparedParams.length;
   }
-}
-
-/**
- * The UTC offset of `date`, written as `±HH:MM` - the shape PostgreSQL accepts
- * at the end of a timestamp literal.
- */
-function offsetToText(date: Date): string {
-  const pad2 = (v: number) => (v <= 9 ? '0' + v : '' + v);
-  /* `getTimezoneOffset()` counts minutes *west* of UTC, the opposite way round
-     from how an offset is written. */
-  const total = -date.getTimezoneOffset();
-  const abs = Math.abs(total);
-  return (
-    (total < 0 ? '-' : '+') + pad2(Math.floor(abs / 60)) + ':' + pad2(abs % 60)
-  );
 }

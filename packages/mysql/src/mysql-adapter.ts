@@ -20,9 +20,18 @@ export class MysqlAdapter implements Adapter {
    * Opens a new `mysql2` driver connection, configured for named
    * placeholders and JS-`number` decimal results (rather than the
    * driver's default of strings).
+   *
+   * The session's `time_zone` is set to the process's own UTC offset, unless
+   * `driverOptions.sessionTimeZone` says otherwise - see
+   * {@link MysqlConnection.applySessionTimeZone} for what that fixes. Pass
+   * `false` to leave the server's session alone, or a string (`'+00:00'`,
+   * `'SYSTEM'`, or a named zone if the server has its time-zone tables
+   * loaded) to pin it.
    */
   async connect(config: ClientConfiguration): Promise<Adapter.Connection> {
-    const cfg: mysql.ConnectionOptions = { ...config.driverOptions };
+    const { sessionTimeZone, ...driverOptions } = (config.driverOptions ||
+      {}) as Record<string, any>;
+    const cfg: mysql.ConnectionOptions = { ...driverOptions };
     if (config.host) cfg.host = config.host;
     if (config.port) cfg.port = config.port;
     if (config.user) cfg.user = config.user;
@@ -32,6 +41,8 @@ export class MysqlAdapter implements Adapter {
     cfg.decimalNumbers = true;
 
     const connection = await mysql.createConnection(cfg);
-    return new MysqlConnection(connection);
+    const out = new MysqlConnection(connection, sessionTimeZone);
+    await out.applySessionTimeZone();
+    return out;
   }
 }

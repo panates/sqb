@@ -21,9 +21,18 @@ export class MariadbAdapter implements Adapter {
    * placeholders and JS-`number` results for decimal/bigint/insert-id
    * values (rather than the driver's default of strings/`BigInt`, for
    * result-shape parity with `@sqb/mysql`).
+   *
+   * The session's `time_zone` is set to the process's own UTC offset, unless
+   * `driverOptions.sessionTimeZone` says otherwise - see
+   * {@link MariadbConnection.applySessionTimeZone} for what that fixes. Pass
+   * `false` to leave the server's session alone, or a string (`'+00:00'`,
+   * `'SYSTEM'`, or a named zone if the server has its time-zone tables
+   * loaded) to pin it.
    */
   async connect(config: ClientConfiguration): Promise<Adapter.Connection> {
-    const cfg: ConnectionConfig = { ...config.driverOptions };
+    const { sessionTimeZone, ...driverOptions } = (config.driverOptions ||
+      {}) as Record<string, any>;
+    const cfg: ConnectionConfig = { ...driverOptions };
     if (config.host) cfg.host = config.host;
     if (config.port) cfg.port = config.port;
     if (config.user) cfg.user = config.user;
@@ -38,6 +47,8 @@ export class MariadbAdapter implements Adapter {
     cfg.insertIdAsNumber = true;
 
     const connection = await createConnection(cfg);
-    return new MariadbConnection(connection);
+    const out = new MariadbConnection(connection, sessionTimeZone);
+    await out.applySessionTimeZone();
+    return out;
   }
 }

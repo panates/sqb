@@ -469,6 +469,25 @@ export function dateToText(date: Date): string {
 }
 
 /**
+ * `date`'s UTC offset written as `±HH:MM` - the shape SQL uses at the end of a
+ * timestamp literal, and the one MySQL's `SET time_zone` accepts.
+ *
+ * Read from the `Date` rather than from the zone's name, because the offset of
+ * a zone depends on the date: half the year Europe/Berlin is `+01:00` and half
+ * `+02:00`.
+ */
+export function utcOffsetText(date: Date): string {
+  const pad2 = (v: number) => (v <= 9 ? '0' + v : '' + v);
+  /* `getTimezoneOffset()` counts minutes *west* of UTC, the opposite way round
+     from how an offset is written. */
+  const total = -date.getTimezoneOffset();
+  const abs = Math.abs(total);
+  return (
+    (total < 0 ? '-' : '+') + pad2(Math.floor(abs / 60)) + ':' + pad2(abs % 60)
+  );
+}
+
+/**
  * Whether a value in a value position (an `Insert`'s `VALUES`, an
  * `Update`'s `SET`) is bound as a parameter under `strictParams`: a
  * string, number, boolean or bigint, or an array of values. `null`, a
