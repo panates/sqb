@@ -10,7 +10,7 @@ import { isColumnField } from './orm.helper.js';
  * @param entityDef - The entity whose primary key is being extracted.
  * @param valueOrInstance - The raw key value (single-column key), or an object/entity instance carrying the key column(s).
  * @param keepOther - When true, also copies through any other own-properties of `valueOrInstance` alongside the key columns.
- * @throws {Error} If the entity has no primary key, a primary-key column isn't a real data column, or (for a multi-column key) `valueOrInstance` is missing a required key column's value.
+ * @throws {@link Error} If the entity has no primary key, a primary-key column isn't a real data column, or (for a multi-column key) `valueOrInstance` is missing a required key column's value.
  */
 export function extractKeyValues<T>(
   entityDef: EntityMetadata,

@@ -64,7 +64,7 @@ interface FieldCtor {
  * @param arg0 - Either an `expression` string in `[schema.][table.]field [as alias]` form (`*` allowed for the field), or an `{ expression, dataType?, isArray? }` object.
  * @param arg1 - The column's portable data type (only used with the string-expression overload).
  * @param arg2 - Whether the column value is an array (only used with the string-expression overload).
- * @throws {TypeError} If the expression doesn't match the expected column format.
+ * @throws {@link TypeError} If the expression doesn't match the expected column format.
  */
 export const Field = function (this: Field, arg0: any, arg1?: any, arg2?: any) {
   if (!(this instanceof Field)) return new Field(arg0, arg1, arg2);

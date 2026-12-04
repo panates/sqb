@@ -116,7 +116,7 @@ interface CompOperatorCtor {
  *
  * @param left - The left-hand operand: a `field[]` expression string (`[]` suffix marks it as an array field), or a {@link SqlElement}.
  * @param right - The right-hand operand (a literal value or a {@link SqlElement}); meaning depends on the concrete operator.
- * @throws {TypeError} If `left` is a string that doesn't match the expected expression format.
+ * @throws {@link TypeError} If `left` is a string that doesn't match the expected expression format.
  */
 export const CompOperator = function (
   this: CompOperator,

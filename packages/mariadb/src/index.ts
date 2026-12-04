@@ -1,5 +1,5 @@
 /**
- * @sqb/mariadb - `@sqb/connect` database driver for MariaDB, backed by the
+ * `@sqb/mariadb` - `@sqb/connect` database driver for MariaDB, backed by the
  * `mariadb` npm package.
  *
  * Importing this package (even without using any of its exports) registers

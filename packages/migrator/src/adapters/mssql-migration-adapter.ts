@@ -38,9 +38,10 @@ function bindParams(request: Request, params: Record<string, any>) {
 /**
  * {@link MigrationAdapter} for Microsoft SQL Server, structurally
  * mirroring `PgMigrationAdapter` with T-SQL-specific differences:
- * `infoSchema` maps to a real schema (created via `EXEC('CREATE SCHEMA
- * ...')` wrapped in dynamic SQL, since `CREATE SCHEMA` must be the first
- * statement in its own batch); the event table's `id` uses a native
+ * `infoSchema` maps to a real schema (created via
+ * `EXEC('CREATE SCHEMA ...')` wrapped in dynamic SQL, since `CREATE SCHEMA`
+ * must be the first statement in its own batch); the event table's `id` uses a
+ * native
  * `IDENTITY` column rather than a sequence+trigger; a script task is split
  * into `GO`-separated batches via {@link splitMssqlScript} before running
  * (T-SQL requires `CREATE TRIGGER`/`PROCEDURE`/`FUNCTION`/`VIEW` to be the
@@ -94,7 +95,7 @@ export class MssqlMigrationAdapter extends MigrationAdapter {
    * returns a ready-to-use adapter with `version`/`status` refreshed from
    * it.
    *
-   * @throws {Error} whatever the driver throws for a failed connection or setup query - the connection is closed first if already open
+   * @throws {@link Error} whatever the driver throws for a failed connection or setup query - the connection is closed first if already open
    */
   static async create(
     options: StrictOmit<DbMigratorOptions, 'migrationPackage'> & {
@@ -199,7 +200,7 @@ END`);
     await this._connection.close();
   }
 
-  /** @throws {Error} if the package's summary row is somehow missing (should not happen once `create()` has run) */
+  /** @throws {@link Error} if the package's summary row is somehow missing (should not happen once `create()` has run) */
   async refresh(): Promise<void> {
     const req = this._connection.request();
     bindParams(req, { packageName: this.packageName });
@@ -263,9 +264,9 @@ END`);
    * batches via {@link splitMssqlScript} and each run with
    * `Request#batch()`; a custom task's function runs directly against the
    * raw `mssql` connection pool; an insert-data task's rows are each
-   * turned into an `INSERT` via `@sqb/builder`'s `Insert(...).generate({
-   * dialect: 'mssql' })` and executed. A script-task error is annotated
-   * with the task's file location before being rethrown.
+   * turned into an `INSERT` via `@sqb/builder`'s
+   * `Insert(...).generate({ dialect: 'mssql' })` and executed. A script-task
+   * error is annotated with the task's file location before being rethrown.
    */
   async executeTask(
     migrationPackage: MigrationPackage,
@@ -327,7 +328,7 @@ END`);
   /**
    * Advisory lock via sp_getapplock, keyed by infoSchema + package name.
    * Unlike MySQL/Oracle, SQL Server DDL does not implicitly commit, so a
-   * transaction-scoped app lock (@LockOwner='Transaction') works and needs
+   * transaction-scoped app lock (`@LockOwner='Transaction'`) works and needs
    * no special grant: the lock is held for as long as the dedicated
    * transaction opened here stays open, and is released automatically when
    * it's committed in unlockSchema() (or rolled back in close(), if the

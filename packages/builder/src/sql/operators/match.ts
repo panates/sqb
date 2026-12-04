@@ -49,7 +49,7 @@ interface MatchCtor {
  * @param left - A `field[]` expression string (`[]` suffix marks it as an array field), or a {@link SqlElement}.
  * @param right - The value/pattern to match against, or a {@link SqlElement}.
  * @param customArgs - Extra dialect-specific configuration, read by the dialect's serializer override.
- * @throws {TypeError} If `left` is a string that doesn't match the expected expression format.
+ * @throws {@link TypeError} If `left` is a string that doesn't match the expected expression format.
  */
 export const Match = function (
   this: Match,

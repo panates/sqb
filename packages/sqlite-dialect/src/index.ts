@@ -1,5 +1,5 @@
 /**
- * @sqb/sqlite-dialect - `@sqb/builder` SQL serializer extension for
+ * `@sqb/sqlite-dialect` - `@sqb/builder` SQL serializer extension for
  * SQLite.
  *
  * Importing this package (even without using any of its exports) registers

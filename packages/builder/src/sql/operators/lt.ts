@@ -16,7 +16,7 @@ interface LtCtor {
  *
  * @param left - A `field[]` expression string (`[]` suffix marks it as an array field), or a {@link SqlElement}.
  * @param right - The value (or {@link SqlElement}) to compare against.
- * @throws {TypeError} If `left` is a string that doesn't match the expected expression format.
+ * @throws {@link TypeError} If `left` is a string that doesn't match the expected expression format.
  */
 export const Lt = function (this: Lt, left: string | SqlElement, right?: any) {
   if (!(this instanceof Lt)) return new Lt(left, right);

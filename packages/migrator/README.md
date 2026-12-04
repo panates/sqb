@@ -48,8 +48,9 @@ await migrator.execute({
 PostgreSQL, Oracle, MySQL, MariaDB, SQL Server, and SQLite (both the native `sqlite` driver and
 the WASM-based `sqljs` driver) are supported today, via the bundled `PgMigrationAdapter`,
 `OracleMigrationAdapter`, `MysqlMigrationAdapter`, `MariadbMigrationAdapter`,
-`MssqlMigrationAdapter`, `SqliteMigrationAdapter`, and `SqljsMigrationAdapter`. Each adapter has a
-few dialect-driven differences worth knowing:
+`MssqlMigrationAdapter`, `SqliteMigrationAdapter`, and `SqljsMigrationAdapter`. `SqljsMigrationAdapter`
+is deprecated along with [`@sqb/sqljs`](../sqljs) and will be removed in SQB 7.0.0; use
+`SqliteMigrationAdapter`. Each adapter has a few dialect-driven differences worth knowing:
 
 - **Schema auto-creation.** Postgres, MySQL, MariaDB, and SQL Server all auto-create `infoSchema`
   (`CREATE SCHEMA IF NOT EXISTS`, which for MySQL/MariaDB is just `CREATE DATABASE`). Oracle is the

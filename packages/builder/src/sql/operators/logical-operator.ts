@@ -34,7 +34,7 @@ export interface LogicalOperator extends Operator {
    * Adds one or more conditions.
    *
    * @param expressions - {@link Operator}/{@link Raw} instances, nested `LogicalOperator`s, or plain object conditions.
-   * @throws {TypeError} If an argument isn't an `Operator`, `Raw`, `LogicalOperator`, or plain object; or if an object condition's key isn't a recognized operator/expression format.
+   * @throws {@link TypeError} If an argument isn't an `Operator`, `Raw`, `LogicalOperator`, or plain object; or if an object condition's key isn't a recognized operator/expression format.
    */
   add(...expressions: (LogicalOperator | any)[]): this;
   _serialize(ctx: SerializeContext): string;
@@ -51,8 +51,8 @@ interface LogicalOperatorCtor {
  * operator instance per own-property, resolving each key against the
  * operator table attached to `LogicalOperator` (see `op.ns.ts`).
  *
- * @throws {Error} If a key resolves to an unknown operator.
- * @throws {TypeError} If a key isn't a recognized operator/expression format.
+ * @throws {@link Error} If a key resolves to an unknown operator.
+ * @throws {@link TypeError} If a key isn't a recognized operator/expression format.
  */
 function wrapObject(obj: any): SqlElement[] {
   const registeredOperators = (LogicalOperator as any).Operators;
@@ -91,7 +91,7 @@ function wrapObject(obj: any): SqlElement[] {
  * constructed directly - use {@link And} or {@link Or}.
  *
  * @param expressions - Initial conditions, same accepted forms as {@link LogicalOperator.add}.
- * @throws {TypeError} If instantiated directly rather than through a subclass, or given an invalid condition.
+ * @throws {@link TypeError} If instantiated directly rather than through a subclass, or given an invalid condition.
  */
 export const LogicalOperator = function (
   this: LogicalOperator,

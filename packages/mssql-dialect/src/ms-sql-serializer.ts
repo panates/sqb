@@ -144,9 +144,9 @@ const reservedWords = new Set([
  * `@sqb/builder` {@link SerializerExtension} for Microsoft SQL Server,
  * handling the T-SQL-specific quirks the base serializer can't cover:
  * `OFFSET`/`FETCH` pagination, boolean-as-bit literals, array-valued
- * equality/inequality parameters rewritten as `IN`/`NOT IN`, `= NULL`/`<>
- * NULL` rewritten as `IS`/`IS NOT NULL`, and ISO-8601 string literals
- * normalized before T-SQL's implicit datetime conversion sees them.
+ * equality/inequality parameters rewritten as `IN`/`NOT IN`,
+ * `= NULL`/`<> NULL` rewritten as `IS`/`IS NOT NULL`, and ISO-8601 string
+ * literals normalized before T-SQL's implicit datetime conversion sees them.
  * Registered automatically as a side effect of importing this package -
  * see `index.ts`.
  */
@@ -187,8 +187,9 @@ export class MSSqlSerializer implements SerializerExtension {
   /**
    * Appends T-SQL's `OFFSET ... ROWS FETCH NEXT ... ROWS ONLY` pagination
    * clause when the query has a `limit`/`offset`. `OFFSET`/`FETCH` is only
-   * valid when preceded by an `ORDER BY`, so a no-op `ORDER BY (SELECT
-   * NULL)` is injected when the query doesn't already have one.
+   * valid when preceded by an `ORDER BY`, so a no-op
+   * `ORDER BY (SELECT NULL)` is injected when the query doesn't already have
+   * one.
    */
   private _serializeSelect(
     ctx: SerializeContext,

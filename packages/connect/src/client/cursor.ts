@@ -135,7 +135,7 @@ export class Cursor extends TypedEventEmitterClass<CursorEvents>(
    * without it, the cursor can only move forward. Must be called before any
    * rows have been fetched.
    *
-   * @throws {Error} If rows have already been fetched.
+   * @throws {@link Error} If rows have already been fetched.
    */
   cached(): void {
     if (this.fetchedRows)
@@ -166,7 +166,7 @@ export class Cursor extends TypedEventEmitterClass<CursorEvents>(
    * you can close Cursor safely and can continue to use it in memory.
    * Returns number of fetched rows
    *
-   * @throws {Error} If the cache wasn't enabled via {@link Cursor.cached}.
+   * @throws {@link Error} If the cache wasn't enabled via {@link Cursor.cached}.
    */
   async fetchAll(): Promise<number> {
     if (!this._cache)
@@ -182,7 +182,7 @@ export class Cursor extends TypedEventEmitterClass<CursorEvents>(
    * cursor can move both forward and backward if cache enabled.
    * Otherwise it throws error.
    *
-   * @throws {Error} If moving backward is required but the cache wasn't enabled via {@link Cursor.cached}.
+   * @throws {@link Error} If moving backward is required but the cache wasn't enabled via {@link Cursor.cached}.
    */
   async moveTo(rowNum: number): Promise<ObjectRow> {
     await this._seek(rowNum - this.rowNum);
@@ -203,7 +203,7 @@ export class Cursor extends TypedEventEmitterClass<CursorEvents>(
    *  Moves cursor back by one row and returns that row.
    *  And also it allows iterating over rows easily.
    *
-   * @throws {Error} If the cache wasn't enabled via {@link Cursor.cached}.
+   * @throws {@link Error} If the cache wasn't enabled via {@link Cursor.cached}.
    */
   async prev(): Promise<ObjectRow> {
     await this._seek(-1);
@@ -213,7 +213,7 @@ export class Cursor extends TypedEventEmitterClass<CursorEvents>(
   /**
    * Moves cursor before first row. (Required cache enabled)
    *
-   * @throws {Error} If the cache wasn't enabled via {@link Cursor.cached}.
+   * @throws {@link Error} If the cache wasn't enabled via {@link Cursor.cached}.
    */
   reset() {
     if (!this._cache)
@@ -228,7 +228,7 @@ export class Cursor extends TypedEventEmitterClass<CursorEvents>(
    * cursor can move both forward and backward. Otherwise it throws error.
    *
    * @param step - Number of rows to move; positive moves forward, negative moves backward (requires the cache to be enabled).
-   * @throws {Error} If moving backward is required but the cache wasn't enabled via {@link Cursor.cached}.
+   * @throws {@link Error} If moving backward is required but the cache wasn't enabled via {@link Cursor.cached}.
    */
   async seek(step: number): Promise<ObjectRow> {
     await this._seek(step);
@@ -320,7 +320,7 @@ export class Cursor extends TypedEventEmitterClass<CursorEvents>(
    * row - or marks the cursor exhausted and closes it once the driver
    * returns no more rows. Not intended to be called directly.
    *
-   * @throws {Error} If the cursor is already closed.
+   * @throws {@link Error} If the cursor is already closed.
    */
   async _fetchRows(): Promise<void> {
     if (!this._intlcur) throw new Error('Cursor is closed');

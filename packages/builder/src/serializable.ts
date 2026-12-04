@@ -31,7 +31,7 @@ interface SqlElementCtor {
  * `SqlElement` itself is abstract: constructing it directly (rather than
  * through a concrete subclass) throws.
  *
- * @throws {TypeError} If instantiated directly rather than through a subclass.
+ * @throws {@link TypeError} If instantiated directly rather than through a subclass.
  */
 export const SqlElement = function (this: SqlElement) {
   if (!this) return new SqlElement();

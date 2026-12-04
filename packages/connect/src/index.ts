@@ -1,5 +1,5 @@
 /**
- * @sqb/connect - a connection-pooling database client and lightweight ORM
+ * `@sqb/connect` - a connection-pooling database client and lightweight ORM
  * built on top of `@sqb/builder`.
  *
  * Re-exports the client layer (`SqbClient`, `SqbConnection`, `Cursor`,
@@ -14,6 +14,7 @@ import 'reflect-metadata';
 export * from './client/adapter.js';
 export * from './client/cursor.js';
 export * from './client/extensions.js';
+export * from './client/parse-date.js';
 export * from './client/sqb-client.js';
 export * from './client/sqb-connection.js';
 export * from './client/sqb-error.js';

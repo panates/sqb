@@ -502,9 +502,9 @@ export function initAdapterTests(
  * given dialect. The dialect's serializer extension must be registered (an
  * SQB adapter registers its own when imported).
  *
- * @param opts.dialect - The `@sqb/builder` dialect to generate SQL for.
- * @param opts.schema - A schema to qualify table names with.
- * @param opts.tables - The tables to include, defaults to all of them.
+ * @param opts - `dialect` is the `@sqb/builder` dialect to generate SQL for,
+ *   `schema` an optional schema to qualify table names with, and `tables` the
+ *   tables to include, all of them by default.
  */
 export function getInsertSQLsForTestData(opts: {
   dialect: string;

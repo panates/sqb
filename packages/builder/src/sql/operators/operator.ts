@@ -22,7 +22,7 @@ interface OperatorCtor {
  * directly - use a concrete operator such as {@link Eq}, {@link And}, or
  * {@link Not}.
  *
- * @throws {TypeError} If instantiated directly rather than through a subclass.
+ * @throws {@link TypeError} If instantiated directly rather than through a subclass.
  */
 export const Operator = function (this: Operator) {
   if (!(this instanceof Operator)) return new Operator();

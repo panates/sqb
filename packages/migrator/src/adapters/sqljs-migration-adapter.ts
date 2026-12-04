@@ -48,6 +48,10 @@ function withColonKeys(params: Record<string, any>): Record<string, any> {
  * in-memory database and writes it back to disk - without that, every
  * migration applied in the run would be silently lost the moment the
  * process exits.
+ *
+ * @deprecated Use `SqliteMigrationAdapter`. It goes with `@sqb/sqljs`, which
+ *   is removed in SQB 7.0.0 - see
+ *   `docs/MIGRATION-sqljs-to-sqlite.md`.
  */
 export class SqljsMigrationAdapter extends MigrationAdapter {
   declare protected _connection: Database;
@@ -136,7 +140,7 @@ export class SqljsMigrationAdapter extends MigrationAdapter {
    * summary row if missing, and returns a ready-to-use adapter with
    * `version`/`status` refreshed from it.
    *
-   * @throws {Error} whatever the driver throws for a failed connection or setup statement - the connection is closed first if already open
+   * @throws {@link Error} whatever the driver throws for a failed connection or setup statement - the connection is closed first if already open
    */
   static async create(
     options: StrictOmit<DbMigratorOptions, 'migrationPackage'> & {
@@ -213,7 +217,7 @@ CREATE TABLE IF NOT EXISTS ${quoteIdent(adapter.eventTable)}
     await this._adapterConnection.close();
   }
 
-  /** @throws {Error} if the package's summary row is somehow missing (should not happen once `create()` has run) */
+  /** @throws {@link Error} if the package's summary row is somehow missing (should not happen once `create()` has run) */
   async refresh(): Promise<void> {
     const result = this._connection.exec(
       `SELECT current_version, status FROM ${quoteIdent(this.summaryTable)} WHERE package_name = :packageName`,
@@ -275,9 +279,9 @@ CREATE TABLE IF NOT EXISTS ${quoteIdent(adapter.eventTable)}
    * `sql.js` has no restriction on statement order or count per call; a
    * custom task's function runs directly against the raw `sql.js`
    * `Database`; an insert-data task's rows are each turned into an
-   * `INSERT` via `@sqb/builder`'s `Insert(...).generate({ dialect:
-   * 'sqlite' })` and run. A script-task error is annotated with the
-   * task's file location before being rethrown.
+   * `INSERT` via `@sqb/builder`'s
+   * `Insert(...).generate({ dialect: 'sqlite' })` and run. A script-task
+   * error is annotated with the task's file location before being rethrown.
    */
   async executeTask(
     migrationPackage: MigrationPackage,

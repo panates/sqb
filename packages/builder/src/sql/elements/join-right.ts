@@ -17,7 +17,7 @@ interface RightJoinCtor {
  * Creates a `RIGHT JOIN` clause. Callable with or without `new`.
  *
  * @param table - The joined table name, {@link TableName}, sub-`Select` (requires an alias via `.as(...)`), or {@link Raw}.
- * @throws {TypeError} If `table` isn't a string, `TableName`, `Select`, or `Raw`.
+ * @throws {@link TypeError} If `table` isn't a string, `TableName`, `Select`, or `Raw`.
  */
 export const RightJoin = function (
   this: RightJoin,

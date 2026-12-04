@@ -28,16 +28,16 @@ type LinkPropertyDecorator = PropertyDecorator & {
  * class, resolved via a `JOIN` (to-one) or a correlated
  * sub-query/eager-fetch (to-many) when the field is included in a query's
  * projection. The relation target and shape is set via a chained
- * `.toOne(Type)`/`.toMany(Type)` call (defaulting to `.toOne(<property's
- * own TS type>)` when neither is called and the property isn't an array),
- * and can be extended into a multi-hop relation by chaining further
- * `.toOne(...)`/`.toMany(...)` calls.
+ * `.toOne(Type)`/`.toMany(Type)` call (defaulting to
+ * `.toOne(<property's own TS type>)` when neither is called and the property
+ * isn't an array), and can be extended into a multi-hop relation by chaining
+ * further `.toOne(...)`/`.toMany(...)` calls.
  *
  * The property's array-ness is checked against the relation's to-one/to-many
  * shape only when TypeScript emits decorator metadata (`emitDecoratorMetadata`);
  * without it an explicit `.toOne(...)`/`.toMany(...)` call is required.
  *
- * @throws {TypeError} If applied to a symbol-keyed property, if the target type can't be determined without an explicit `.toOne(...)`/`.toMany(...)` call, or if the reflected property type's array-ness doesn't match the relation's to-one/to-many-ness.
+ * @throws {@link TypeError} If applied to a symbol-keyed property, if the target type can't be determined without an explicit `.toOne(...)`/`.toMany(...)` call, or if the reflected property type's array-ness doesn't match the relation's to-one/to-many-ness.
  */
 export function Link(options?: AssociationFieldOptions): LinkPropertyDecorator {
   let root: LinkChain<any>;

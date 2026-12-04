@@ -1,5 +1,5 @@
 /**
- * @sqb/nestjs - NestJS integration module for `@sqb/connect`, exposing a
+ * `@sqb/nestjs` - NestJS integration module for `@sqb/connect`, exposing a
  * `SqbClient` (or a custom injection token) as an injectable NestJS
  * provider via {@link SqbModule}.
  */

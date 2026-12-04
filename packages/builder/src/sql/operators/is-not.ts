@@ -18,7 +18,7 @@ interface IsNotCtor {
  *
  * @param left - A `field[]` expression string (`[]` suffix marks it as an array field), or a {@link SqlElement}.
  * @param right - The value (or {@link SqlElement}) to compare against - typically `null`, `true`, or `false`.
- * @throws {TypeError} If `left` is a string that doesn't match the expected expression format.
+ * @throws {@link TypeError} If `left` is a string that doesn't match the expected expression format.
  */
 export const IsNot = function (
   this: IsNot,

@@ -93,8 +93,9 @@ const reservedWords = new Set([
  * rendered through `TO_DATE`/`TO_TIMESTAMP_TZ` (with a `TO_DATE`-over-
  * `TO_TIMESTAMP` bind-parameter rewrite for query performance), boolean-
  * as-number literals, array-valued equality/inequality parameters
- * rewritten as `IN`/`NOT IN`, `= NULL`/`<> NULL` rewritten as `IS`/`IS NOT
- * NULL`, and `LISTAGG`/sequence-getter syntax for @sqb/builder's portable
+ * rewritten as `IN`/`NOT IN`, `= NULL`/`<> NULL` rewritten as
+ * `IS`/`IS NOT NULL`, and `LISTAGG`/sequence-getter syntax for
+ * `@sqb/builder`'s portable
  * string-aggregation and sequence-value SQL elements.
  */
 /**
@@ -164,8 +165,9 @@ export class OracleSerializer implements SerializerExtension {
   /**
    * Injects any `/*+ ... *\/` optimizer hints declared on the query's
    * table references, then appends pagination for a `limit`/`offset`:
-   * on Oracle 12c and later, native `OFFSET ... ROWS FETCH NEXT ... ROWS
-   * ONLY` / `FETCH FIRST ... ROWS ONLY`; on older versions (or when
+   * on Oracle 12c and later, native
+   * `OFFSET ... ROWS FETCH NEXT ... ROWS ONLY` / `FETCH FIRST ... ROWS ONLY`;
+   * on older versions (or when
    * `ctx.dialectVersion` isn't known), a `ROWNUM`-based subquery rewrite
    * instead, since those don't support the standard `OFFSET`/`FETCH`
    * syntax.

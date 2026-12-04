@@ -16,7 +16,7 @@ interface GtCtor {
  *
  * @param left - A `field[]` expression string (`[]` suffix marks it as an array field), or a {@link SqlElement}.
  * @param right - The value (or {@link SqlElement}) to compare against.
- * @throws {TypeError} If `left` is a string that doesn't match the expected expression format.
+ * @throws {@link TypeError} If `left` is a string that doesn't match the expected expression format.
  */
 export const Gt = function (this: Gt, left: string | SqlElement, right?: any) {
   if (!(this instanceof Gt)) return new Gt(left, right);

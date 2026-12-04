@@ -1,5 +1,5 @@
 /**
- * @sqb/mssql-dialect - `@sqb/builder` SQL serializer extension for
+ * `@sqb/mssql-dialect` - `@sqb/builder` SQL serializer extension for
  * Microsoft SQL Server (T-SQL).
  *
  * Importing this package (even without using any of its exports) registers

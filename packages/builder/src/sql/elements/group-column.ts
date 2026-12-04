@@ -43,7 +43,7 @@ interface GroupColumnCtor {
  * Creates a `GROUP BY` column reference. Callable with or without `new`.
  *
  * @param value - A `[schema.][table.]field` string.
- * @throws {TypeError} If `value` doesn't match the expected column format.
+ * @throws {@link TypeError} If `value` doesn't match the expected column format.
  */
 export const GroupColumn = function (this: GroupColumn, value: string) {
   if (!(this instanceof GroupColumn)) return new GroupColumn(value);

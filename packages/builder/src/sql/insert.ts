@@ -106,7 +106,7 @@ interface InsertCtor {
  *
  * @param tableName - The target table name, or a {@link Raw} expression.
  * @param input - Either a plain object of column-name/value pairs to insert as a single row, or a {@link Select}/{@link Raw} to insert from (`INSERT ... SELECT`).
- * @throws {TypeError} If `tableName` isn't a string or `Raw`, or `input` isn't a plain object, `Select`, or `Raw`.
+ * @throws {@link TypeError} If `tableName` isn't a string or `Raw`, or `input` isn't a plain object, `Select`, or `Raw`.
  *
  * @example
  * ```ts

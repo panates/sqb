@@ -49,7 +49,7 @@ interface OrderColumnCtor {
  * Creates an `ORDER BY` column reference. Callable with or without `new`.
  *
  * @param value - A `[-|+][schema.][table.]field [asc|desc|dsc|ascending|descending]` string. A leading `-` (or a `desc`/`dsc`/`descending` suffix) sorts descending.
- * @throws {TypeError} If `value` doesn't match the expected column format.
+ * @throws {@link TypeError} If `value` doesn't match the expected column format.
  */
 export const OrderColumn = function (this: OrderColumn, value: string) {
   if (!(this instanceof OrderColumn)) return new OrderColumn(value);

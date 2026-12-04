@@ -35,7 +35,7 @@ export class OraAdapter implements Adapter {
    * session id (`v$mystat.sid`) for {@link OraConnection.sessionId}, and
    * switches to `config.schema` if one was given.
    *
-   * @throws {Error} whatever the driver throws for a failed connection or schema switch - the connection is closed first if already open
+   * @throws {@link Error} whatever the driver throws for a failed connection or schema switch - the connection is closed first if already open
    */
   async connect(config: OraClientConfiguration): Promise<Adapter.Connection> {
     const cfg = clientConfigurationToDriver(config);

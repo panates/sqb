@@ -1,5 +1,5 @@
 /**
- * @sqb/postgres-dialect - `@sqb/builder` SQL serializer extension for
+ * `@sqb/postgres-dialect` - `@sqb/builder` SQL serializer extension for
  * PostgreSQL.
  *
  * Importing this package (even without using any of its exports) registers

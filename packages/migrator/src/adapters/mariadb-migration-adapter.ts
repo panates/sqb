@@ -81,7 +81,7 @@ export class MariadbMigrationAdapter extends MigrationAdapter {
    * package's summary row if missing, and returns a ready-to-use adapter
    * with `version`/`status` refreshed from it.
    *
-   * @throws {Error} whatever the driver throws for a failed connection or setup query - the connection is closed first if already open
+   * @throws {@link Error} whatever the driver throws for a failed connection or setup query - the connection is closed first if already open
    */
   static async create(
     options: StrictOmit<DbMigratorOptions, 'migrationPackage'> & {
@@ -175,7 +175,7 @@ CREATE TABLE IF NOT EXISTS ${adapter.eventTableFull}
     await this._connection.end();
   }
 
-  /** @throws {Error} if the package's summary row is somehow missing (should not happen once `create()` has run) */
+  /** @throws {@link Error} if the package's summary row is somehow missing (should not happen once `create()` has run) */
   async refresh(): Promise<void> {
     const rows = await this._connection.query<any>(
       `SELECT current_version, status FROM ${this.summaryTableFull} WHERE package_name = :packageName`,

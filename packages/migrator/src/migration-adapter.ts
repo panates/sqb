@@ -70,7 +70,7 @@ export abstract class MigrationAdapter {
    * Begins a transaction on the adapter's connection. Only called when
    * {@link supportsTransactions} is `true`.
    *
-   * @throws {Error} by default, for an adapter without transaction support.
+   * @throws {@link Error} by default, for an adapter without transaction support.
    */
   startTransaction(): Promise<void> {
     return Promise.reject(this._noTransactionSupport());
@@ -105,7 +105,7 @@ export abstract class MigrationAdapter {
    * transaction block (see {@link findNonTransactionalStatement}), naming
    * the task and its file.
    *
-   * @throws {Error} naming the task, its file and the offending statement
+   * @throws {@link Error} naming the task, its file and the offending statement
    */
   assertTransactionalScript(
     script: string,
@@ -133,7 +133,7 @@ export abstract class MigrationAdapter {
    * (`DbMigratorOptions.transaction`) is the way to make a failed run
    * leave no trace.
    *
-   * @throws {Error} always, unless overridden by an adapter that can back up its database.
+   * @throws {@link Error} always, unless overridden by an adapter that can back up its database.
    */
   backupDatabase(): Promise<void> {
     return Promise.reject(

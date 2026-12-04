@@ -47,7 +47,7 @@ export class OraConnection implements Adapter.Connection {
    * statement - every DML implicitly starts a transaction - so this only
    * flips {@link getInTransaction}'s internal flag rather than issuing SQL.
    *
-   * @throws {Error} if the connection is already closed
+   * @throws {@link Error} if the connection is already closed
    */
   async startTransaction(): Promise<void> {
     assert.ok(
@@ -60,7 +60,7 @@ export class OraConnection implements Adapter.Connection {
   /**
    * Commits the current transaction.
    *
-   * @throws {Error} if the connection is already closed
+   * @throws {@link Error} if the connection is already closed
    */
   async commit(): Promise<void> {
     assert.ok(
@@ -81,7 +81,7 @@ export class OraConnection implements Adapter.Connection {
   /**
    * Validates the connection with a trivial `SELECT 1 FROM dual`.
    *
-   * @throws {Error} if the connection is already closed
+   * @throws {@link Error} if the connection is already closed
    */
   async test(): Promise<void> {
     assert.ok(this.intlcon, 'DB session is closed');
@@ -92,7 +92,7 @@ export class OraConnection implements Adapter.Connection {
    * Reads the session's current schema via
    * `SYS_CONTEXT('userenv', 'current_schema')`.
    *
-   * @throws {Error} if the connection is already closed
+   * @throws {@link Error} if the connection is already closed
    */
   async getSchema(): Promise<string> {
     assert.ok(this.intlcon, 'DB session is closed');
@@ -108,10 +108,10 @@ export class OraConnection implements Adapter.Connection {
   }
 
   /**
-   * Switches the session's current schema via `ALTER SESSION SET
-   * CURRENT_SCHEMA`.
+   * Switches the session's current schema via
+   * `ALTER SESSION SET CURRENT_SCHEMA`.
    *
-   * @throws {Error} if the connection is already closed
+   * @throws {@link Error} if the connection is already closed
    */
   async setSchema(schema: string): Promise<void> {
     assert.ok(this.intlcon, 'Can not set schema of a closed db session');
@@ -144,7 +144,7 @@ export class OraConnection implements Adapter.Connection {
    * native `OFFSET`/`FETCH`) is stripped from both the field list and
    * every row before the response is returned.
    *
-   * @throws {Error} if the connection is already closed
+   * @throws {@link Error} if the connection is already closed
    */
   async execute(request: QueryRequest): Promise<Adapter.Response> {
     assert.ok(this.intlcon, 'Can not execute query with a closed db session');

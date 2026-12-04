@@ -1,5 +1,5 @@
 /**
- * @sqb/oracle - `@sqb/connect` database driver for Oracle Database, backed
+ * `@sqb/oracle` - `@sqb/connect` database driver for Oracle Database, backed
  * by the `oracledb` npm package.
  *
  * Importing this package (even without using any of its exports) registers

@@ -105,7 +105,7 @@ export class PgMigrationAdapter extends MigrationAdapter {
    * returns a ready-to-use adapter with `version`/`status` refreshed from
    * it.
    *
-   * @throws {Error} whatever the driver throws for a failed connection or setup query - the connection is closed first if already open
+   * @throws {@link Error} whatever the driver throws for a failed connection or setup query - the connection is closed first if already open
    */
   static async create(
     options: StrictOmit<DbMigratorOptions, 'migrationPackage'> & {
@@ -209,8 +209,8 @@ CREATE TABLE IF NOT EXISTS ${adapter.eventTableFull}
    * Flags what PostgreSQL refuses inside a transaction block - `CREATE`/
    * `DROP INDEX CONCURRENTLY`, `REINDEX ... CONCURRENTLY`, `VACUUM`,
    * `CREATE`/`DROP DATABASE`, `CREATE`/`DROP TABLESPACE`, `ALTER SYSTEM`,
-   * `DISCARD ALL` - and a transaction-control statement (`BEGIN`, `START
-   * TRANSACTION`, `COMMIT`, `ROLLBACK`, `ABORT`) that would end the run's
+   * `DISCARD ALL` - and a transaction-control statement (`BEGIN`,
+   * `START TRANSACTION`, `COMMIT`, `ROLLBACK`, `ABORT`) that would end the run's
    * own transaction early. Comments, string literals, dollar-quoted bodies
    * and quoted identifiers are ignored, so a function body or a comment
    * that mentions one of these does not count.
@@ -227,7 +227,7 @@ CREATE TABLE IF NOT EXISTS ${adapter.eventTableFull}
   }
 
   /**
-   * @throws {Error} if the package's summary row is somehow missing (should not happen once `create()` has run)
+   * @throws {@link Error} if the package's summary row is somehow missing (should not happen once `create()` has run)
    */
   async refresh(): Promise<void> {
     const r = await this._connection.query(

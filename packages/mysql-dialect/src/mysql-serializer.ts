@@ -221,9 +221,9 @@ const reservedWords = new Set([
  * MySQL-specific quirks the base serializer can't cover: `LIMIT`/`OFFSET`
  * pagination (including MySQL's "max unsigned bigint" `LIMIT` trick for an
  * offset-only query), boolean-as-integer literals, array-valued
- * equality/inequality parameters rewritten as `IN`/`NOT IN`, `= NULL`/`<>
- * NULL` rewritten as `IS`/`IS NOT NULL`, and ISO-8601 datetime string
- * literals normalized before being sent as-is.
+ * equality/inequality parameters rewritten as `IN`/`NOT IN`,
+ * `= NULL`/`<> NULL` rewritten as `IS`/`IS NOT NULL`, and ISO-8601 datetime
+ * string literals normalized before being sent as-is.
  */
 export class MysqlSerializer implements SerializerExtension {
   dialect = 'mysql';

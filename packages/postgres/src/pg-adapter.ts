@@ -21,7 +21,7 @@ export class PgAdapter implements Adapter {
   /**
    * Opens a new `postgrejs` connection.
    *
-   * @throws {Error} whatever the driver throws for a failed connection - the connection is closed first if already open
+   * @throws {@link Error} whatever the driver throws for a failed connection - the connection is closed first if already open
    */
   async connect(config: ClientConfiguration): Promise<Adapter.Connection> {
     const cfg: ConnectionConfiguration = { ...config.driverOptions };

@@ -19,7 +19,7 @@ export class SerializerRegistry {
   /**
    * Registers one or more dialect extensions.
    *
-   * @throws {TypeError} If an extension is missing its required `dialect` property.
+   * @throws {@link TypeError} If an extension is missing its required `dialect` property.
    */
   static register(...extension: SerializerExtension[]): void {
     for (const ext of extension) {

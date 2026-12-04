@@ -32,7 +32,7 @@ const typeCodeMap: Record<number, { dataType: string; jsType: string }> = {
 };
 
 /**
- * Table name -> `AUTO_INCREMENT` column name cache, used to emulate
+ * Cache of table name to `AUTO_INCREMENT` column name, used to emulate
  * `INSERT ... RETURNING` (MySQL has no `ROWID`/rowid equivalent, so the PK
  * column name must be known to re-select the row that was just inserted).
  * Populated by {@link MysqlConnection._getAutoIncrementColumn}.

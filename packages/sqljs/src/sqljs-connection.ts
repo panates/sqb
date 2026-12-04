@@ -1,3 +1,4 @@
+import { dateToText } from '@sqb/builder';
 import type { Adapter, QueryRequest } from '@sqb/connect';
 import type { Database, Statement } from 'sql.js';
 import { SqljsCursor } from './sqljs-cursor.js';
@@ -8,6 +9,9 @@ import { SqljsCursor } from './sqljs-cursor.js';
  * iteration and `RETURNING`-on-`INSERT`/`UPDATE` emulation, since this
  * layer's SQL generation doesn't rely on SQLite's own `RETURNING` support)
  * and normalizes results/column metadata back into SQB's portable shape.
+ *
+ * @deprecated Part of `@sqb/sqljs`, which is removed in SQB 7.0.0 - see
+ *   {@link SqljsAdapter}.
  */
 export class SqljsConnection implements Adapter.Connection {
   private intlcon?: Database;
@@ -96,7 +100,15 @@ export class SqljsConnection implements Adapter.Connection {
     if (query.params) {
       const prms = query.params;
       params = Object.keys(prms).reduce((obj, k) => {
-        obj[':' + k] = prms[k];
+        /*
+         * `sql.js` cannot bind a `Date`, so write it as the text the literal
+         * would have carried. `@sqb/builder`'s `dateToText` is the rule, the
+         * same one `@sqb/sqlite` binds by. Unlike that driver, `sql.js`
+         * reports no declared column type (see `_convertFields`), so a date
+         * column still reads back as text here - there is nothing to tell a
+         * date column from a text one.
+         */
+        obj[':' + k] = prms[k] instanceof Date ? dateToText(prms[k]) : prms[k];
         return obj;
       }, {});
     }

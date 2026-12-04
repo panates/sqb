@@ -27,7 +27,7 @@ export namespace EmbeddedFieldMetadata {
   /**
    * Resolves `meta.type` to its {@link EntityMetadata}.
    *
-   * @throws {Error} If `meta.type` doesn't resolve to an `@Entity`-decorated class.
+   * @throws {@link Error} If `meta.type` doesn't resolve to an `@Entity`-decorated class.
    */
   export async function resolveType(
     meta: EmbeddedFieldMetadata,

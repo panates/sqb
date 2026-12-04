@@ -108,7 +108,7 @@ interface UpdateCtor {
  *
  * @param tableName - The target table name, {@link TableName}, or a {@link Raw} expression.
  * @param input - A plain object of column-name/value pairs to set.
- * @throws {TypeError} If `tableName` isn't a string, `TableName`, or `Raw`, or `input` isn't a plain object, `Select`, or `Raw`.
+ * @throws {@link TypeError} If `tableName` isn't a string, `TableName`, or `Raw`, or `input` isn't a plain object, `Select`, or `Raw`.
  *
  * @example
  * ```ts

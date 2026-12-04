@@ -65,7 +65,7 @@ Most projects need `@sqb/builder`, `@sqb/connect` and one database adapter.
 | Microsoft SQL Server         | [`@sqb/mssql`](packages/mssql)       | [`mssql`](https://github.com/tediousjs/node-mssql)           |
 | Oracle Database              | [`@sqb/oracle`](packages/oracle)     | [`oracledb`](https://github.com/oracle/node-oracledb)        |
 | SQLite                       | [`@sqb/sqlite`](packages/sqlite)     | `node:sqlite` / `bun:sqlite`                                 |
-| SQLite (WebAssembly)         | [`@sqb/sqljs`](packages/sqljs)       | [`sql.js`](https://github.com/sql-js/sql.js)                 |
+| SQLite (WebAssembly)         | [`@sqb/sqljs`](packages/sqljs) — deprecated, removed in 7.0.0 | [`sql.js`](https://github.com/sql-js/sql.js)                 |
 
 Each adapter loads its `-dialect` package, which holds that database's SQL syntax. Depend on a
 `-dialect` package directly only to generate SQL without connecting.

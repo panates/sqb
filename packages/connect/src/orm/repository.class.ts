@@ -147,7 +147,7 @@ interface RepositoryEvents {
  * executed through `FindCommand`/`CreateCommand`/`UpdateCommand`/`DeleteCommand`/
  * `CountCommand`.
  *
- * @template T - The entity class type this repository operates on.
+ * @typeParam T - The entity class type this repository operates on.
  */
 export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
   AsyncEventEmitter,
@@ -185,10 +185,10 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
   /**
    * Creates a new resource
    *
-   * @param {PartialDTO<T>} input - The input data
-   * @param {Repository.CreateOptions} [options] - The options object
-   * @returns {Promise<PartialDTO<T>>} A promise that resolves to the created resource
-   * @throws {Error} if an unknown error occurs while creating the resource
+   * @param input - The input data
+   * @param options - The options object
+   * @returns A promise that resolves to the created resource
+   * @throws {@link Error} if an unknown error occurs while creating the resource
    */
   create<O extends Repository.CreateOptions<T>>(
     input: PartialDTO<T>,
@@ -214,10 +214,10 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
   /**
    * Creates a new resource but returns nothing
    *
-   * @param {PartialDTO<T>} input - The input data
-   * @param {Repository.CreateOptions} [options] - The options object
-   * @returns {Promise<any>} A promise that resolves key value(s) of the created record
-   * @throws {Error} if an unknown error occurs while creating the resource
+   * @param input - The input data
+   * @param options - The options object
+   * @returns A promise that resolves key value(s) of the created record
+   * @throws {@link Error} if an unknown error occurs while creating the resource
    */
   createOnly(
     input: PartialDTO<T>,
@@ -238,8 +238,8 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
   /**
    * Returns the count of records based on the provided options
    *
-   * @param {Repository.CountOptions} options - The options for the count operation.
-   * @return {Promise<number>} - A promise that resolves to the count of records
+   * @param options - The options for the count operation.
+   * @returns A promise that resolves to the count of records
    */
   count<O extends Repository.CountOptions<T>>(
     options?: O & CheckedOptions<T, O>,
@@ -254,9 +254,9 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
   /**
    * Deletes a record from the collection.
    *
-   * @param {any} keyValue - The ID of the resource to delete.
-   * @param {Repository.DeleteOptions} [options] - Optional delete options.
-   * @return {Promise<boolean>} - A Promise that resolves true or false. True when resource deleted.
+   * @param keyValue - The ID of the resource to delete.
+   * @param options - Optional delete options.
+   * @returns A Promise that resolves true or false. True when resource deleted.
    */
   delete<O extends Repository.DeleteOptions<T>>(
     keyValue: any | Record<string, any>,
@@ -275,8 +275,8 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
   /**
    * Deletes multiple documents from the collection that meet the specified filter criteria.
    *
-   * @param {Repository.DeleteManyOptions} options - The options for the delete operation.
-   * @return {Promise<number>} - A promise that resolves to the number of resources deleted.
+   * @param options - The options for the delete operation.
+   * @returns A promise that resolves to the number of resources deleted.
    */
   deleteMany<O extends Repository.DeleteManyOptions<T>>(
     options?: O & CheckedOptions<T, O>,
@@ -291,9 +291,9 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
   /**
    * Checks if a record with the given id exists.
    *
-   * @param {any} keyValue - The id of the object to check.
-   * @param {Repository.ExistsOptions} [options] - The options for the query (optional).
-   * @return {Promise<boolean>} - A Promise that resolves to a boolean indicating whether the record exists or not.
+   * @param keyValue - The id of the object to check.
+   * @param options - The options for the query (optional).
+   * @returns A Promise that resolves to a boolean indicating whether the record exists or not.
    */
   exists<O extends Repository.ExistsOptions<T>>(
     keyValue: any | Record<string, any>,
@@ -312,8 +312,8 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
   /**
    * Checks if a record with the given arguments exists.
    *
-   * @param {Repository.ExistsOptions} [options] - The options for the query (optional).
-   * @return {Promise<boolean>} - A Promise that resolves to a boolean indicating whether the record exists or not.
+   * @param options - The options for the query (optional).
+   * @returns A Promise that resolves to a boolean indicating whether the record exists or not.
    */
   existsOne<O extends Repository.ExistsOptions<T>>(
     options?: O & CheckedOptions<T, O>,
@@ -328,9 +328,9 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
   /**
    * Finds a record by ID.
    *
-   * @param {any} keyValue - The ID of the record.
-   * @param {Repository.FindOneOptions} [options] - The options for the find query.
-   * @return {Promise<PartialDTO<T | undefined>>} - A promise resolving to the found document, or undefined if not found.
+   * @param keyValue - The ID of the record.
+   * @param options - The options for the find query.
+   * @returns A promise resolving to the found document, or undefined if not found.
    */
   findById<O extends Repository.FindOptions<T>>(
     keyValue: any | Record<string, any>,
@@ -349,8 +349,8 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
   /**
    * Finds a record in the collection that matches the specified options.
    *
-   * @param {Repository.FindOneOptions} options - The options for the query.
-   * @return {Promise<PartialDTO<T> | undefined>} A promise that resolves with the found document or undefined if no document is found.
+   * @param options - The options for the query.
+   * @returns A promise that resolves with the found document or undefined if no document is found.
    */
   findOne<O extends Repository.FindOneOptions<T>>(
     options?: O & CheckedOptions<T, O>,
@@ -369,8 +369,8 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
   /**
    * Finds multiple records in collection.
    *
-   * @param {Repository.FindManyOptions} options - The options for the find operation.
-   * @return A Promise that resolves to an array of partial outputs of type T.
+   * @param options - The options for the find operation.
+   * @returns A Promise that resolves to an array of partial outputs of type T.
    */
   findMany<O extends Repository.FindManyOptions<T>>(
     options?: O & CheckedOptions<T, O>,
@@ -385,10 +385,10 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
   /**
    * Updates a record with the given id in the collection.
    *
-   * @param {any} keyValue - The id of the document to update.
-   * @param {PatchDTO<T>} input - The partial input object containing the fields to update.
-   * @param {Repository.UpdateOptions} [options] - The options for the update operation.
-   * @returns {Promise<PartialDTO<T> | undefined>} A promise that resolves to the updated document or
+   * @param keyValue - The id of the document to update.
+   * @param input - The partial input object containing the fields to update.
+   * @param options - The options for the update operation.
+   * @returns A promise that resolves to the updated document or
    * undefined if the document was not found.
    */
   update<O extends Repository.UpdateOptions<T>>(
@@ -411,10 +411,10 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
   /**
    * Updates a record in the collection with the specified ID and returns updated record count
    *
-   * @param {any} keyValue - The ID of the document to update.
-   * @param {PatchDTO<T>} input - The partial input data to update the document with.
-   * @param {Repository.UpdateOptions} options - The options for updating the document.
-   * @returns {Promise<number>} - A Promise that resolves true or false. True when resource updated.
+   * @param keyValue - The ID of the document to update.
+   * @param input - The partial input data to update the document with.
+   * @param options - The options for updating the document.
+   * @returns A Promise that resolves true or false. True when resource updated.
    */
   updateOnly<O extends Repository.UpdateOnlyOptions<T>>(
     keyValue: any | Record<string, any>,
@@ -436,9 +436,9 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
   /**
    * Updates multiple records in the collection based on the specified input and options.
    *
-   * @param {PatchDTO<T>} input - The partial input to update the documents with.
-   * @param {Repository.UpdateManyOptions} options - The options for updating the documents.
-   * @return {Promise<number>} - A promise that resolves to the number of documents matched and modified.
+   * @param input - The partial input to update the documents with.
+   * @param options - The options for updating the documents.
+   * @returns A promise that resolves to the number of documents matched and modified.
    */
   updateMany<O extends Repository.UpdateManyOptions<T>>(
     input: PartialDTO<T>,

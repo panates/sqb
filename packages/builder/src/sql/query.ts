@@ -64,7 +64,7 @@ class QueryClass extends SqlElement {
    * Attaches bind-parameter values to this query, used to resolve
    * {@link Param}/`:name` placeholders when `generate()` is called.
    *
-   * @throws {TypeError} If `obj` isn't a plain object.
+   * @throws {@link TypeError} If `obj` isn't a plain object.
    */
   values(obj: any): this {
     if (typeof obj !== 'object' || Array.isArray(obj))
@@ -114,7 +114,7 @@ interface QueryCtor {
  * constructed directly - use a concrete subclass such as {@link Select},
  * {@link Insert}, {@link Update}, {@link Delete}, or {@link Union}.
  *
- * @throws {TypeError} If instantiated directly rather than through a subclass.
+ * @throws {@link TypeError} If instantiated directly rather than through a subclass.
  */
 export const Query = function (this: Query) {
   if (!(this instanceof Query)) return new Query();

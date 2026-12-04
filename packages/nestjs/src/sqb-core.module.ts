@@ -66,7 +66,7 @@ export class SqbCoreModule
    * injected factory (`asyncOptions.useFactory`), merged with
    * environment-variable defaults via `getSqbConfig`.
    *
-   * @throws {Error} if `asyncOptions.useFactory` is not given
+   * @throws {@link Error} if `asyncOptions.useFactory` is not given
    */
   static forRootAsync(asyncOptions: SqbModuleAsyncOptions): DynamicModule {
     assert.ok(asyncOptions.useFactory, 'useFactory is required');

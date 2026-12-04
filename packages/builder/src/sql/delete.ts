@@ -67,7 +67,7 @@ interface DeleteCtor {
  * Creates a `DELETE` query builder. Callable with or without `new`.
  *
  * @param tableName - The target table name, {@link TableName}, or a {@link Raw} expression.
- * @throws {TypeError} If `tableName` isn't a string, `TableName`, or `Raw`.
+ * @throws {@link TypeError} If `tableName` isn't a string, `TableName`, or `Raw`.
  *
  * @example
  * ```ts

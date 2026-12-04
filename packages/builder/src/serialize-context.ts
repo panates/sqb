@@ -218,15 +218,16 @@ export class SerializeContext implements GenerateOptions {
 
   /**
    * Converts an arbitrary JS value into its SQL literal/expression form:
-   * `null` -> `null`; an array -> a parenthesized, comma-joined list of the
-   * converted elements (going through `SerializationType.ARRAY`, so a
-   * dialect can override array literal syntax); a {@link SqlElement} ->
-   * its own `_serialize()` result (parenthesized when it's a sub-query or
-   * logical operator, so operator precedence is preserved); a `Date`,
-   * string, boolean, or number -> the corresponding `*ToSQL()` conversion
-   * below, each routed through `serialize()` so a dialect can override the
-   * literal format (e.g. a different date literal syntax). Anything else is
-   * JSON-stringified and quoted as a string literal.
+   * `null` becomes `null`; an array becomes a parenthesized, comma-joined
+   * list of the converted elements (going through
+   * `SerializationType.ARRAY`, so a dialect can override array literal
+   * syntax); a {@link SqlElement} becomes its own `_serialize()` result
+   * (parenthesized when it's a sub-query or logical operator, so operator
+   * precedence is preserved); a `Date`, string, boolean, or number becomes
+   * the corresponding `*ToSQL()` conversion below, each routed through
+   * `serialize()` so a dialect can override the literal format (e.g. a
+   * different date literal syntax). Anything else is JSON-stringified and
+   * quoted as a string literal.
    */
   anyToSQL(v): string {
     if (v == null) return 'null';
@@ -329,21 +330,7 @@ export class SerializeContext implements GenerateOptions {
 
   /** {@link dateToSQL} without the quotes, for a bind value rather than a literal. */
   dateToText(date: Date): string {
-    const pad2 = (v: number) => (v <= 9 ? '0' + v : '' + v);
-    const d = date.getDate();
-    const m = date.getMonth() + 1;
-    const y = date.getFullYear();
-    const h = date.getHours();
-    const n = date.getMinutes();
-    const s = date.getSeconds();
-    const ms = date.getMilliseconds();
-    let str: string = y + '-' + pad2(m) + '-' + pad2(d);
-    /* istanbul ignore else */
-    if (h + n + s + ms) {
-      str += ' ' + pad2(h) + ':' + pad2(n) + ':' + pad2(s);
-      if (ms) str += '.' + (ms <= 9 ? '00' + ms : ms <= 99 ? '0' + ms : ms);
-    }
-    return str;
+    return dateToText(date);
   }
 
   /**
@@ -371,7 +358,7 @@ export class SerializeContext implements GenerateOptions {
    * the same ones {@link dateToSQL} produces, plus the offset, so a dialect
    * that already overrides `SerializationType.DATE_VALUE` keeps working.
    *
-   * @throws {TypeError} For a Temporal type with no SQL date meaning, such as `Temporal.PlainTime` or `Temporal.Duration`.
+   * @throws {@link TypeError} For a Temporal type with no SQL date meaning, such as `Temporal.PlainTime` or `Temporal.Duration`.
    */
   temporalToSQL(value: any, tag: string): string {
     return "'" + this.temporalToText(value, tag) + "'";
@@ -436,6 +423,35 @@ export class SerializeContext implements GenerateOptions {
     if (this.isReservedWord(s)) return '"' + s + '"';
     return s;
   }
+}
+
+/**
+ * The one rule for writing a `Date` as text: its wall time in the process's
+ * zone, to the millisecond, with the time left off when it is midnight.
+ *
+ * Read with the local getters, never the UTC ones, because a `Date` in SQB is
+ * a wall time; see {@link SerializeContext.dateToSQL} for why. This is the
+ * inverse of `parseDateText()` in `@sqb/connect`, so a value written and read
+ * back is unchanged in any zone. Exported so a driver that has to hand the
+ * text to its own bind layer writes it the same way the literal would have
+ * been written.
+ */
+export function dateToText(date: Date): string {
+  const pad2 = (v: number) => (v <= 9 ? '0' + v : '' + v);
+  const d = date.getDate();
+  const m = date.getMonth() + 1;
+  const y = date.getFullYear();
+  const h = date.getHours();
+  const n = date.getMinutes();
+  const s = date.getSeconds();
+  const ms = date.getMilliseconds();
+  let str: string = y + '-' + pad2(m) + '-' + pad2(d);
+  /* istanbul ignore else */
+  if (h + n + s + ms) {
+    str += ' ' + pad2(h) + ':' + pad2(n) + ':' + pad2(s);
+    if (ms) str += '.' + (ms <= 9 ? '00' + ms : ms <= 99 ? '0' + ms : ms);
+  }
+  return str;
 }
 
 /**
