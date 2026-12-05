@@ -14,8 +14,11 @@ SQB adapter for the sql.js driver. **Deprecated — use
 [![Test Coverage][coveralls-image]][coveralls-url]
 
 > [!WARNING]
-> **This package is deprecated and will be removed in SQB 7.0.0.** It is still
-> published and still fixed for anything that breaks, but it gets no new work.
+> **This package is deprecated and will be removed in SQB 7.0.0, and 6.8.0 is
+> the last version published to npm.** It stays in the repository, where its
+> tests keep running against the current `@sqb/builder` and `@sqb/connect`, but
+> a release no longer publishes it and no further fix reaches npm - see
+> [the decision](https://github.com/panates/sqb/blob/main/docs/decisions/sqljs-no-longer-published.md).
 > Move to [`@sqb/sqlite`](https://github.com/panates/sqb/tree/main/packages/sqlite),
 > which speaks the same SQL through the same
 > [`@sqb/sqlite-dialect`](https://github.com/panates/sqb/tree/main/packages/sqlite-dialect) —
