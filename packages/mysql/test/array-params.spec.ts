@@ -157,11 +157,41 @@ describe('mysql:array parameters', () => {
     await client.execute('drop table if exists array_d');
   });
 
+  it("should expand a list in an update's where clause", async () => {
+    /* This used to emit `in :names`, which the server rejects: the expansion
+       was gated on the query type and only SELECT and DELETE passed. */
+    const r = Update('array_p', { b: 9 })
+      .where(In('a', Param('names')))
+      .generate({ dialect: 'mysql', params: { names: ['one', 'two'] } });
+    expect(r.sql).toStrictEqual(
+      'update array_p set b = 9 where a in (:names_1,:names_2)',
+    );
+
+    await client.execute(
+      Update('array_p', { b: 9 }).where(In('a', ['one', 'two'])),
+    );
+    const hit = await client.execute(
+      'select count(*) c from array_p where b = 9',
+    );
+    expect((hit.rows?.[0] as any).c).toEqual(2);
+  });
+
+  it('should treat a break-out value in an update as data', async () => {
+    await client.execute(
+      Update('array_p', { b: 7 }).where(In('a', ['nosuchvalue', BREAKOUT])),
+    );
+    const hit = await client.execute(
+      'select count(*) c from array_p where b = 7',
+    );
+    /* 0, not 4: neither value is in the table and the filter held. */
+    expect((hit.rows?.[0] as any).c).toEqual(0);
+  });
   /*
-   * The expansion must stay inside the query types the inlining covered.
-   * `_serializeParameter` sees every parameter, an operand and a value
-   * alike, so dropping the query-type guard rewrote an array *value* -
-   * an array or JSON column write - into `values ((:P_1_1,:P_1_2))`.
+   * `_serializeParameter` sees every parameter, an operand and a value alike,
+   * so the expansion keys off `ctx.inComparisonOperand` - "this list is being
+   * compared against". An array *value*, an array or JSON column write, has
+   * no business being expanded and must stay bound whole. These two pin that;
+   * without the distinction an insert emitted `values ((:P_1_1,:P_1_2))`.
    */
   it('should leave an array value in an insert bound whole', () => {
     const r = Insert('t', { a: ['x', 'y'] }).generate({

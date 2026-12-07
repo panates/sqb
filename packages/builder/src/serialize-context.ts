@@ -145,6 +145,20 @@ export class SerializeContext implements GenerateOptions {
   returningFields?: { field: string; alias?: string }[];
   /** Counter used to generate unique names (`P_1`, `P_2`, ...) for parameters synthesized under `strictParams`. */
   strictParamGenId?: number;
+  /**
+   * True while the right-hand operand of a comparison is being serialized.
+   *
+   * A dialect hook on `EXTERNAL_PARAMETER` sees every parameter and cannot
+   * otherwise tell one that is being *compared against* from one that is a
+   * *value* - `Insert('t', { a: [1, 2] })` for an array or JSON column. The
+   * difference matters for an array: comparing against it means `IN (...)`,
+   * one placeholder per element, while a value has to stay bound whole.
+   *
+   * {@link CompOperator.__serializeItem} sets this around the operand it
+   * serializes and restores the previous value afterwards, so a nested query
+   * inside an operand does not leak the flag.
+   */
+  inComparisonOperand?: boolean;
 
   /**
    * @param rootQuery - The query being serialized; retained so nested elements can refer back to it if needed.

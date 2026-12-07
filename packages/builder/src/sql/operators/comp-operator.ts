@@ -64,7 +64,18 @@ class CompOperatorClass extends Operator {
     }
 
     if (isSqlElement(x)) {
-      const expression = ctx.anyToSQL(x);
+      /* Mark the right-hand operand while it serializes, so a dialect's
+         parameter hook can tell "compared against" from "is a value" - see
+         {@link SerializeContext.inComparisonOperand}. Restored rather than
+         cleared, so a nested query inside the operand does not leak it. */
+      const outer = ctx.inComparisonOperand;
+      ctx.inComparisonOperand = isRight;
+      let expression: string;
+      try {
+        expression = ctx.anyToSQL(x);
+      } finally {
+        ctx.inComparisonOperand = outer;
+      }
       const result: any = {
         expression,
       };

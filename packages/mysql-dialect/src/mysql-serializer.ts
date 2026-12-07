@@ -391,11 +391,10 @@ export class MysqlSerializer implements SerializerExtension {
   }
 
   /**
-   * In a `SELECT`/`DELETE` query, expands a parameter whose value is a
-   * non-empty array into a parenthesised list of one placeholder per element
-   * - `(:names_1, :names_2)` - via {@link expandArrayParam}, which binds
-   * every element. Any other parameter falls through to the base
-   * serializer's placeholder.
+   * Expands a parameter whose value is a non-empty array into a parenthesised
+   * list of one placeholder per element - `(:names_1, :names_2)` - via
+   * {@link expandArrayParam}, which binds every element. Any other parameter
+   * falls through to the base serializer's placeholder.
    *
    * MySQL has no array parameter binding: the driver binds an array as a
    * single value, so `in (:names)` with a list matches nothing (measured: 0
@@ -408,21 +407,24 @@ export class MysqlSerializer implements SerializerExtension {
    * rest of it ran as SQL. Expanding instead of inlining keeps every element
    * a bind value, so none of it is ever SQL.
    *
-   * The query-type guard stays exactly as it was, so the expansion happens
-   * in the places the inlining happened and nowhere else. It cannot widen:
-   * this hook sees every parameter, operand or value alike, and an array
-   * *value* - `Insert('t', { a: [1, 2] })` for an array or JSON column - is
-   * bound whole and must stay that way.
+   * What must not be expanded is an array *value* - `Insert('t', { a: [1, 2] })`
+   * for an array or JSON column - which the driver binds whole. This hook sees
+   * both, so it expands only while a comparison's right-hand operand is being
+   * serialized ({@link SerializeContext.inComparisonOperand}). That is what
+   * "compared against a list" means and the only place a list can become
+   * `IN (...)`.
+   *
+   * It used to test the query type instead, admitting only SELECT and DELETE.
+   * That kept values safe by accident rather than on purpose, and it is why an
+   * UPDATE whose WHERE held a list emitted `in :names`, which the server
+   * rejects.
    */
   private _serializeParameter(
     ctx: SerializeContext,
     o: any,
     defFn: DefaultSerializeFunction,
   ): string {
-    if (
-      ctx.rootQuery._type === SerializationType.SELECT_QUERY ||
-      ctx.rootQuery._type === SerializationType.DELETE_QUERY
-    ) {
+    if (ctx.inComparisonOperand) {
       const v = ctx.params?.[o.name];
       if (Array.isArray(v)) {
         if (v.length) return expandArrayParam(ctx, o, v);

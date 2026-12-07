@@ -25,9 +25,14 @@ class LikeClass extends CompOperator {
    */
   __defaultSerialize(ctx: SerializeContext, o: any): string {
     const out = super.__defaultSerialize(ctx, o);
+    /* The escape character is quoted by the dialect, not here. Doubling the
+       quote is standard SQL but wrong on MySQL and MariaDB, where a backslash
+       escapes the next character inside a literal - and a backslash is exactly
+       what an escape character usually is, so `escape '\'` left the literal
+       open and the server rejected the statement. */
     return o.escape == null
       ? out
-      : out + " escape '" + String(o.escape).replace(/'/g, "''") + "'";
+      : out + ' escape ' + ctx.anyToSQL(String(o.escape));
   }
 }
 
