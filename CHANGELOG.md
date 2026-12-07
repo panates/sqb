@@ -1,6 +1,20 @@
 # Changelog
 
-<!-- rman:documented-up-to 3ca83a25be45657133adaa50bf6b5e959557b678 -->
+<!-- rman:documented-up-to 3d487cb3d63e965b55a5738d5010ef31581aad8f -->
+
+## v6.8.2 (2026-12-07)
+
+### 🐛 Bug Fixes
+
+- **builder:** expand a list parameter wherever it is compared against (1385592)
+- **builder:** let the dialect quote the LIKE escape character (6d9d11d)
+
+### 🧹 Chores
+
+- override glob and minimatch past four dev-scope advisories (cf279da)
+- refresh the lockfile after a clean reinstall (e72064d)
+
+---
 
 ## v6.8.1 (2026-12-07)
 
