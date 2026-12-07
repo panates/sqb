@@ -8,3 +8,10 @@ allowBuilds:
 # pnpm holds back versions published less than a day ago by default;
 # this repository takes them as soon as they are out.
 minimumReleaseAge: 0
+# Four Dependabot alerts (dev scope) sit in transitive copies of glob and
+# minimatch that mocha, c8 and dpdm still pin a major behind. None of them is
+# reachable from a published package, but a clean alert list is worth more
+# than the two majors.
+overrides:
+  glob: '^14.0.6'
+  minimatch: '^11.0.8'
