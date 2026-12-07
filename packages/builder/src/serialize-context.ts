@@ -488,6 +488,67 @@ export function utcOffsetText(date: Date): string {
 }
 
 /**
+ * Expands one array-valued parameter into a parenthesised list of
+ * placeholders, one per element - `(:names_1, :names_2)` - registering each
+ * element in `ctx.preparedParams`/`ctx.paramOptions` the way
+ * {@link Param}'s own serializer registers a single value.
+ *
+ * For the dialects whose driver cannot bind an array to one placeholder, and
+ * which therefore used to write the list into the SQL text instead. That is
+ * what GHSA-3gqm-vr8f-497q was: on MySQL and MariaDB the literal escaper
+ * doubles `'` but leaves `\` alone, and both servers read `\` inside a string
+ * as an escape unless `NO_BACKSLASH_ESCAPES` is in `sql_mode`, so an element
+ * ending in a backslash closed its own literal and the rest of it ran as SQL.
+ * A placeholder per element keeps every one of them a bind value.
+ *
+ * Only for a dialect that emits named placeholders, since that is what it
+ * returns; `ctx.preparedParams` is expected to be the object form.
+ *
+ * A name is skipped when it is already taken, in `preparedParams` or in the
+ * caller's own `params` - the collision rule {@link
+ * SerializeContext.toStrictParam} follows, for a caller who happens to own
+ * `names_1` themselves.
+ *
+ * @param ctx - The context being serialized into.
+ * @param o - The parameter being expanded: its `name` seeds the element names, and its `dataType` is carried onto each element.
+ * @param values - The non-empty array to expand.
+ */
+export function expandArrayParam(
+  ctx: SerializeContext,
+  o: { name: string; dataType?: DataType; isArray?: boolean },
+  values: any[],
+): string {
+  const prepared = (ctx.preparedParams = (ctx.preparedParams || {}) as Record<
+    string,
+    any
+  >);
+  const options = (ctx.paramOptions = (ctx.paramOptions || {}) as Record<
+    string,
+    ParamOptions
+  >);
+  const placeholders: string[] = [];
+  let i = 0;
+  for (const element of values) {
+    /* `?? null` like a single parameter: a driver rejects `undefined`, and an
+       element that was `undefined` used to be written as the literal `null`. */
+    let value = element ?? null;
+    /* Same as a single parameter: a Temporal object means nothing to a
+       driver, so it is bound as the text its type stands for. */
+    const temporalTag = ctx.temporalTag(value);
+    if (temporalTag) value = ctx.temporalToText(value, temporalTag);
+    let name: string;
+    do {
+      name = o.name + '_' + ++i;
+    } while (name in prepared || (ctx.params && name in ctx.params));
+    prepared[name] = value;
+    /* An element is a single value, whatever the operand was. */
+    options[name] = { dataType: o.dataType, isArray: false };
+    placeholders.push(':' + name);
+  }
+  return '(' + placeholders.join(',') + ')';
+}
+
+/**
  * Whether a value in a value position (an `Insert`'s `VALUES`, an
  * `Update`'s `SET`) is bound as a parameter under `strictParams`: a
  * string, number, boolean or bigint, or an array of values. `null`, a

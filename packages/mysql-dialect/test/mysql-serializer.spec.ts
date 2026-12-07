@@ -79,10 +79,13 @@ describe('mysql-dialect:MysqlSerializer', () => {
       dialect: 'mysql',
       params: { ID: [1, 2, 3] },
     });
+    /* One placeholder per element, every one of them bound. The list used to
+       be written into the SQL text as `in (1,2,3)`, which is the shape
+       GHSA-3gqm-vr8f-497q broke out of with a string element. */
     expect(result.sql).toStrictEqual(
-      'select * from table1 where ID in (1,2,3)',
+      'select * from table1 where ID in (:ID_1,:ID_2,:ID_3)',
     );
-    expect(result.params).not.toBeDefined();
+    expect(result.params).toStrictEqual({ ID_1: 1, ID_2: 2, ID_3: 3 });
   });
 
   it('should serialize boolean values as 1/0', () => {
