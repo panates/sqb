@@ -1,5 +1,5 @@
 import '../src/index.js';
-import { Case, Eq, Insert, Select } from '@sqb/builder';
+import { Case, Eq, Insert, Like, Select } from '@sqb/builder';
 import { SqbClient } from '@sqb/connect';
 import { expect } from 'expect';
 import { createTestSchema } from './_support/create-db.js';
@@ -165,5 +165,25 @@ describe('mysql:string escaping', () => {
     });
     expect((r.rows?.[0] as any).v).toStrictEqual('{"k":"\\\\","q":"it\'s"}');
     await client.execute('drop table esc_j');
+  });
+
+  it('should use a backslash as a LIKE escape character', async () => {
+    /* `escape '\\'` used to reach the server as `escape '\\'` - one
+       backslash, which opens an escape inside the literal and leaves it
+       unterminated, so the statement was rejected outright. */
+    await client.execute('drop table if exists esc_l');
+    await client.execute('create table esc_l (a varchar(40))');
+    await client.execute("insert into esc_l values ('100%'),('100x')");
+    const q = Select('a')
+      .from('esc_l')
+      .where(Like('a', '100\\%', { escape: '\\' }));
+    expect(q.generate({ dialect: 'mysql' }).sql).toStrictEqual(
+      "select a from esc_l where a like '100\\\\%' escape '\\\\'",
+    );
+    const r = await client.execute(q, { objectRows: true });
+    /* The escaped `%` is a literal percent sign, so only the '100%' row
+       matches - '100x' does not. */
+    expect((r.rows as any[]).map(x => x.a)).toStrictEqual(['100%']);
+    await client.execute('drop table esc_l');
   });
 });

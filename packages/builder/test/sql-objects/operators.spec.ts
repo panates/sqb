@@ -559,6 +559,27 @@ describe('builder:serialize "Operators"', () => {
       expect(result.params.name).toStrictEqual('a\\%b');
     });
 
+    it('should let the dialect quote the escape character', () => {
+      /* The base escaper doubles the quote and leaves the backslash, which is
+         standard SQL. MySQL and MariaDB read a backslash inside a literal as
+         an escape, so `escape '\\'` there left the literal open and the
+         server rejected the statement - the escape character is quoted by the
+         dialect for that reason. */
+      const query = Select()
+        .from('table1')
+        .where(Like('name', 'a%', { escape: '\\' }));
+      expect(query.generate({ dialect: 'mysql' }).sql).toStrictEqual(
+        "select * from table1 where name like 'a%' escape '\\\\'",
+      );
+      expect(query.generate({ dialect: 'mariadb' }).sql).toStrictEqual(
+        "select * from table1 where name like 'a%' escape '\\\\'",
+      );
+      /* Every other dialect keeps the standard single backslash. */
+      expect(query.generate({ dialect: 'postgres' }).sql).toStrictEqual(
+        "select * from table1 where name like 'a%' escape '\\'",
+      );
+    });
+
     it('should double a quote used as the escape character', () => {
       const query = Select()
         .from('table1')
