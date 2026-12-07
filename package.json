@@ -29,6 +29,7 @@
   "devDependencies": {
     "@panates/eslint-config": "^2.5.2",
     "@panates/eslint-config-ts": "^2.5.2",
+    "@panates/prettier-config": "^1.1.1",
     "@panates/rman-preset": "^2.2.4",
     "@panates/tsconfig": "^2.1.10",
     "@swc-node/register": "^1.12.1",
