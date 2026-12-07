@@ -1,7 +1,10 @@
 # Migrating from `@sqb/sqljs` to `@sqb/sqlite`
 
-`@sqb/sqljs` is deprecated and will be removed in SQB 7.0.0. It stays published and keeps getting
-fixes for anything that breaks until then, but it gets no new work.
+`@sqb/sqljs` is deprecated and will be removed in SQB 7.0.0. **6.8.0 is the last version published
+to npm** ([why](decisions/sqljs-no-longer-published.md)). The package stays in the repository and
+its tests keep running there, so `@sqb/sqljs@6.8.0` goes on working with the newer `@sqb/builder`
+and `@sqb/connect` of the same major - but nothing new is published, and no further fix reaches
+npm. Move while the version you are on still gets attention.
 
 ## Why
 

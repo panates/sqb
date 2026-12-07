@@ -1,5 +1,7 @@
 import {
+  backslashEscapedStringToSQL,
   type DefaultSerializeFunction,
+  expandArrayParam,
   isParam,
   OperatorType,
   SerializationType,
@@ -391,6 +393,12 @@ export class MariadbSerializer implements SerializerExtension {
    * Detects an ISO-8601 datetime string (as opposed to a plain
    * `'yyyy-mm-dd'` date, which MariaDB accepts as-is) and reformats it via
    * `dateToSQL` - see the inline comment for why.
+   *
+   * Every other string is quoted by {@link backslashEscapedStringToSQL}
+   * rather than by the base serializer, because MariaDB reads a backslash
+   * inside a string literal as an escape character and the base serializer
+   * only doubles the quote (GHSA-3gqm-vr8f-497q). `defFn` is deliberately
+   * not called for a string.
    */
   private _serializeStringValue(
     ctx: SerializeContext,
@@ -400,19 +408,39 @@ export class MariadbSerializer implements SerializerExtension {
     // MariaDB accepts 'yyyy-mm-dd' literals as-is for DATE columns, but
     // datetime strings carrying a timezone offset (e.g. from JSON test
     // fixtures) must be normalized to 'yyyy-mm-dd hh:mm:ss' first.
-    if (typeof o === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(o)) {
-      const d = new Date(o);
-      if (!isNaN(d.getTime())) return ctx.dateToSQL(d);
+    if (typeof o === 'string') {
+      if (/^\d{4}-\d{2}-\d{2}T/.test(o)) {
+        const d = new Date(o);
+        if (!isNaN(d.getTime())) return ctx.dateToSQL(d);
+      }
+      return backslashEscapedStringToSQL(o);
     }
     return defFn(ctx, o);
   }
 
   /**
-   * In a `SELECT`/`DELETE` query, inlines an array-valued bind parameter as
-   * a literal list instead of binding it (needed for it to work as the
-   * operand of the `IN`/`NOT IN` rewrite in {@link _serializeComparison},
-   * since a single bind parameter can't stand in for a variable-length SQL
-   * list) - removing it from `ctx.params` since it's no longer bound.
+   * In a `SELECT`/`DELETE` query, expands a parameter whose value is a
+   * non-empty array into a parenthesised list of one placeholder per element
+   * - `(:names_1, :names_2)` - via {@link expandArrayParam}, which binds
+   * every element. Any other parameter falls through to the base
+   * serializer's placeholder.
+   *
+   * MariaDB has no array parameter binding: the driver binds an array as a
+   * single value, so `in (:names)` with a list matches nothing (measured: 0
+   * rows). A list therefore cannot stay one placeholder, and it used to be
+   * written into the SQL text by `ctx.anyToSQL(v)` instead - which is how
+   * GHSA-3gqm-vr8f-497q happened. The base literal escaper doubles `'` and
+   * leaves `\` alone, and MariaDB reads `\` inside a string as an escape
+   * unless `NO_BACKSLASH_ESCAPES` is in `sql_mode`, which by default it is
+   * not. An element ending in a backslash closed its own literal and the
+   * rest of it ran as SQL. Expanding instead of inlining keeps every element
+   * a bind value, so none of it is ever SQL.
+   *
+   * The query-type guard stays exactly as it was, so the expansion happens
+   * in the places the inlining happened and nowhere else. It cannot widen:
+   * this hook sees every parameter, operand or value alike, and an array
+   * *value* - `Insert('t', { a: [1, 2] })` for an array or JSON column - is
+   * bound whole and must stay that way.
    */
   private _serializeParameter(
     ctx: SerializeContext,
@@ -425,6 +453,10 @@ export class MariadbSerializer implements SerializerExtension {
     ) {
       const v = ctx.params?.[o.name];
       if (Array.isArray(v)) {
+        if (v.length) return expandArrayParam(ctx, o, v);
+        /* An empty list keeps exactly the behaviour it had: `anyToSQL` writes
+           `()`, which the server rejects. There is no value in it to inject,
+           so a security fix is not the place to give it new semantics. */
         delete ctx.params?.[o.name];
         return ctx.anyToSQL(v);
       }

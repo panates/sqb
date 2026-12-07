@@ -1,0 +1,5 @@
+# @sqb/sqljs is deprecated and is no longer published to npm; see the root
+# README and docs/MIGRATION-sqljs-to-sqlite.md. The package stays in the
+# repository so its tests keep running until it is deleted in 7.0.0.
+publish:
+  skip: true

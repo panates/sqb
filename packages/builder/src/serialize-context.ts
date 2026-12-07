@@ -272,7 +272,20 @@ export class SerializeContext implements GenerateOptions {
           this.temporalToSQL(v, tag),
         );
       }
-      return protectLiteral(this.stringToSQL(JSON.stringify(v)));
+      /* The JSON text is a string literal like any other, so it goes through
+         the same `STRING_VALUE` hook. Calling `stringToSQL` directly here
+         would bypass a dialect's own escaper - which on MySQL and MariaDB is
+         the one that handles the backslash, and `JSON.stringify` emits
+         backslashes (`\"`, `\\`, `\uXXXX`) by design. That cannot be broken
+         out of, because JSON always leaves a backslash run even and so never
+         puts a lone one against the closing quote, but it does arrive
+         corrupted: `{ k: '\\' }` reached the server a backslash short. */
+      const json = JSON.stringify(v);
+      return protectLiteral(
+        this.serialize(SerializationType.STRING_VALUE, json, () =>
+          this.stringToSQL(json),
+        ),
+      );
     }
     if (typeof v === 'string') {
       return protectLiteral(
@@ -300,6 +313,13 @@ export class SerializeContext implements GenerateOptions {
    * doubling any embedded single quote to escape it (standard SQL string
    * literal escaping). Overridable per dialect via
    * `SerializationType.STRING_VALUE`.
+   *
+   * Doubling the quote is the whole job only on a server that reads a
+   * backslash inside a string literal as an ordinary character - which is
+   * standard SQL, and true of PostgreSQL (with
+   * `standard_conforming_strings` on), SQL Server, Oracle and SQLite. MySQL
+   * and MariaDB do not: see {@link backslashEscapedStringToSQL}, which their
+   * dialects use instead.
    */
   stringToSQL(val: string): string {
     return "'" + String(val).replace(/'/g, "''") + "'";
@@ -485,6 +505,102 @@ export function utcOffsetText(date: Date): string {
   return (
     (total < 0 ? '-' : '+') + pad2(Math.floor(abs / 60)) + ':' + pad2(abs % 60)
   );
+}
+
+/**
+ * String-literal serializer for a server that reads a backslash inside a
+ * string literal as an escape character: it doubles the backslash as well as
+ * the single quote. MySQL and MariaDB are those servers, and their dialects
+ * install this in place of {@link SerializeContext.stringToSQL}.
+ *
+ * Doubling the quote alone is not enough there. `''` is a quote either way,
+ * but a value *ending* in a backslash turns the first quote of that pair into
+ * an escaped quote - `\''` reads as `\'` then `'` - so the literal closes one
+ * character early and whatever follows in the value is parsed as SQL. That is
+ * GHSA-3gqm-vr8f-497q, which the `IN (...)` list made reachable through
+ * `@sqb/connect`; the same escaper is reached by any literal a caller
+ * serializes with `strictParams` off, so it is fixed here too.
+ *
+ * Only the backslash and the quote are doubled. The other characters a driver
+ * usually escapes - NUL, newline, carriage return, Ctrl-Z - cannot end a
+ * string literal, so they are left as they are rather than widened into a
+ * second behaviour change.
+ *
+ * **The one caveat.** The doubled backslash is exact while
+ * `NO_BACKSLASH_ESCAPES` is out of the session's `sql_mode`, which is the
+ * default on both servers and the mode the serializer cannot see from here.
+ * With that mode *set*, the server takes a backslash literally, so a doubled
+ * one arrives as two: the value is altered. The literal still closes where it
+ * should - the quote is doubled either way - so this trades an injection for
+ * a visible, mode-dependent data change, deliberately. A caller running with
+ * `NO_BACKSLASH_ESCAPES` should bind values rather than inline them, which is
+ * what `@sqb/connect` already does for a comparison value.
+ */
+export function backslashEscapedStringToSQL(val: string): string {
+  /* Backslash first: doubling the quote afterwards must not have its own
+     backslashes doubled again. */
+  return "'" + String(val).replace(/\\/g, '\\\\').replace(/'/g, "''") + "'";
+}
+
+/**
+ * Expands one array-valued parameter into a parenthesised list of
+ * placeholders, one per element - `(:names_1, :names_2)` - registering each
+ * element in `ctx.preparedParams`/`ctx.paramOptions` the way
+ * {@link Param}'s own serializer registers a single value.
+ *
+ * For the dialects whose driver cannot bind an array to one placeholder, and
+ * which therefore used to write the list into the SQL text instead. That is
+ * what GHSA-3gqm-vr8f-497q was: on MySQL and MariaDB the literal escaper
+ * doubles `'` but leaves `\` alone, and both servers read `\` inside a string
+ * as an escape unless `NO_BACKSLASH_ESCAPES` is in `sql_mode`, so an element
+ * ending in a backslash closed its own literal and the rest of it ran as SQL.
+ * A placeholder per element keeps every one of them a bind value.
+ *
+ * Only for a dialect that emits named placeholders, since that is what it
+ * returns; `ctx.preparedParams` is expected to be the object form.
+ *
+ * A name is skipped when it is already taken, in `preparedParams` or in the
+ * caller's own `params` - the collision rule {@link
+ * SerializeContext.toStrictParam} follows, for a caller who happens to own
+ * `names_1` themselves.
+ *
+ * @param ctx - The context being serialized into.
+ * @param o - The parameter being expanded: its `name` seeds the element names, and its `dataType` is carried onto each element.
+ * @param values - The non-empty array to expand.
+ */
+export function expandArrayParam(
+  ctx: SerializeContext,
+  o: { name: string; dataType?: DataType; isArray?: boolean },
+  values: any[],
+): string {
+  const prepared = (ctx.preparedParams = (ctx.preparedParams || {}) as Record<
+    string,
+    any
+  >);
+  const options = (ctx.paramOptions = (ctx.paramOptions || {}) as Record<
+    string,
+    ParamOptions
+  >);
+  const placeholders: string[] = [];
+  let i = 0;
+  for (const element of values) {
+    /* `?? null` like a single parameter: a driver rejects `undefined`, and an
+       element that was `undefined` used to be written as the literal `null`. */
+    let value = element ?? null;
+    /* Same as a single parameter: a Temporal object means nothing to a
+       driver, so it is bound as the text its type stands for. */
+    const temporalTag = ctx.temporalTag(value);
+    if (temporalTag) value = ctx.temporalToText(value, temporalTag);
+    let name: string;
+    do {
+      name = o.name + '_' + ++i;
+    } while (name in prepared || (ctx.params && name in ctx.params));
+    prepared[name] = value;
+    /* An element is a single value, whatever the operand was. */
+    options[name] = { dataType: o.dataType, isArray: false };
+    placeholders.push(':' + name);
+  }
+  return '(' + placeholders.join(',') + ')';
 }
 
 /**

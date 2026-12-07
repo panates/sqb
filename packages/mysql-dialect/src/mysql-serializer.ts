@@ -1,5 +1,7 @@
 import {
+  backslashEscapedStringToSQL,
   type DefaultSerializeFunction,
+  expandArrayParam,
   isParam,
   OperatorType,
   SerializationType,
@@ -356,17 +358,25 @@ export class MysqlSerializer implements SerializerExtension {
    * Normalizes an ISO-8601 string carrying a `T` date/time separator (e.g.
    * from JSON test fixtures) into MySQL's `'yyyy-mm-dd hh:mm:ss'` literal
    * via {@link SerializeContext.dateToSQL}. A plain `'yyyy-mm-dd'` date
-   * string (no `T`) is accepted by MySQL as-is and falls through to the
-   * base serializer, as does any other string.
+   * string (no `T`) is accepted by MySQL as-is.
+   *
+   * Every other string is quoted by {@link backslashEscapedStringToSQL}
+   * rather than by the base serializer, because MySQL reads a backslash
+   * inside a string literal as an escape character and the base serializer
+   * only doubles the quote (GHSA-3gqm-vr8f-497q). `defFn` is deliberately
+   * not called for a string.
    */
   private _serializeStringValue(
     ctx: SerializeContext,
     o: any,
     defFn: DefaultSerializeFunction,
   ): string {
-    if (typeof o === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(o)) {
-      const d = new Date(o);
-      if (!isNaN(d.getTime())) return ctx.dateToSQL(d);
+    if (typeof o === 'string') {
+      if (/^\d{4}-\d{2}-\d{2}T/.test(o)) {
+        const d = new Date(o);
+        if (!isNaN(d.getTime())) return ctx.dateToSQL(d);
+      }
+      return backslashEscapedStringToSQL(o);
     }
     return defFn(ctx, o);
   }
@@ -381,12 +391,28 @@ export class MysqlSerializer implements SerializerExtension {
   }
 
   /**
-   * Rewrites a parameter reference bound to an array (only meaningful for
-   * a `SELECT`/`DELETE` query) into an inline SQL list via
-   * {@link SerializeContext.anyToSQL}, since MySQL has no array parameter
-   * binding; the parameter is then removed from `ctx.params` so it isn't
-   * also sent as a bind value. Any other parameter falls through to the
-   * base serializer's placeholder.
+   * In a `SELECT`/`DELETE` query, expands a parameter whose value is a
+   * non-empty array into a parenthesised list of one placeholder per element
+   * - `(:names_1, :names_2)` - via {@link expandArrayParam}, which binds
+   * every element. Any other parameter falls through to the base
+   * serializer's placeholder.
+   *
+   * MySQL has no array parameter binding: the driver binds an array as a
+   * single value, so `in (:names)` with a list matches nothing (measured: 0
+   * rows). A list therefore cannot stay one placeholder, and it used to be
+   * written into the SQL text by `ctx.anyToSQL(v)` instead - which is how
+   * GHSA-3gqm-vr8f-497q happened. The base literal escaper doubles `'` and
+   * leaves `\` alone, and MySQL reads `\` inside a string as an escape
+   * unless `NO_BACKSLASH_ESCAPES` is in `sql_mode`, which by default it is
+   * not. An element ending in a backslash closed its own literal and the
+   * rest of it ran as SQL. Expanding instead of inlining keeps every element
+   * a bind value, so none of it is ever SQL.
+   *
+   * The query-type guard stays exactly as it was, so the expansion happens
+   * in the places the inlining happened and nowhere else. It cannot widen:
+   * this hook sees every parameter, operand or value alike, and an array
+   * *value* - `Insert('t', { a: [1, 2] })` for an array or JSON column - is
+   * bound whole and must stay that way.
    */
   private _serializeParameter(
     ctx: SerializeContext,
@@ -399,6 +425,10 @@ export class MysqlSerializer implements SerializerExtension {
     ) {
       const v = ctx.params?.[o.name];
       if (Array.isArray(v)) {
+        if (v.length) return expandArrayParam(ctx, o, v);
+        /* An empty list keeps exactly the behaviour it had: `anyToSQL` writes
+           `()`, which the server rejects. There is no value in it to inject,
+           so a security fix is not the place to give it new semantics. */
         delete ctx.params?.[o.name];
         return ctx.anyToSQL(v);
       }
