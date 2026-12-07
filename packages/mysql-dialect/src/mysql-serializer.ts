@@ -1,4 +1,5 @@
 import {
+  backslashEscapedStringToSQL,
   type DefaultSerializeFunction,
   expandArrayParam,
   isParam,
@@ -357,17 +358,25 @@ export class MysqlSerializer implements SerializerExtension {
    * Normalizes an ISO-8601 string carrying a `T` date/time separator (e.g.
    * from JSON test fixtures) into MySQL's `'yyyy-mm-dd hh:mm:ss'` literal
    * via {@link SerializeContext.dateToSQL}. A plain `'yyyy-mm-dd'` date
-   * string (no `T`) is accepted by MySQL as-is and falls through to the
-   * base serializer, as does any other string.
+   * string (no `T`) is accepted by MySQL as-is.
+   *
+   * Every other string is quoted by {@link backslashEscapedStringToSQL}
+   * rather than by the base serializer, because MySQL reads a backslash
+   * inside a string literal as an escape character and the base serializer
+   * only doubles the quote (GHSA-3gqm-vr8f-497q). `defFn` is deliberately
+   * not called for a string.
    */
   private _serializeStringValue(
     ctx: SerializeContext,
     o: any,
     defFn: DefaultSerializeFunction,
   ): string {
-    if (typeof o === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(o)) {
-      const d = new Date(o);
-      if (!isNaN(d.getTime())) return ctx.dateToSQL(d);
+    if (typeof o === 'string') {
+      if (/^\d{4}-\d{2}-\d{2}T/.test(o)) {
+        const d = new Date(o);
+        if (!isNaN(d.getTime())) return ctx.dateToSQL(d);
+      }
+      return backslashEscapedStringToSQL(o);
     }
     return defFn(ctx, o);
   }

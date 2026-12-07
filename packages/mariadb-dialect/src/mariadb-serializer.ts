@@ -1,4 +1,5 @@
 import {
+  backslashEscapedStringToSQL,
   type DefaultSerializeFunction,
   expandArrayParam,
   isParam,
@@ -392,6 +393,12 @@ export class MariadbSerializer implements SerializerExtension {
    * Detects an ISO-8601 datetime string (as opposed to a plain
    * `'yyyy-mm-dd'` date, which MariaDB accepts as-is) and reformats it via
    * `dateToSQL` - see the inline comment for why.
+   *
+   * Every other string is quoted by {@link backslashEscapedStringToSQL}
+   * rather than by the base serializer, because MariaDB reads a backslash
+   * inside a string literal as an escape character and the base serializer
+   * only doubles the quote (GHSA-3gqm-vr8f-497q). `defFn` is deliberately
+   * not called for a string.
    */
   private _serializeStringValue(
     ctx: SerializeContext,
@@ -401,9 +408,12 @@ export class MariadbSerializer implements SerializerExtension {
     // MariaDB accepts 'yyyy-mm-dd' literals as-is for DATE columns, but
     // datetime strings carrying a timezone offset (e.g. from JSON test
     // fixtures) must be normalized to 'yyyy-mm-dd hh:mm:ss' first.
-    if (typeof o === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(o)) {
-      const d = new Date(o);
-      if (!isNaN(d.getTime())) return ctx.dateToSQL(d);
+    if (typeof o === 'string') {
+      if (/^\d{4}-\d{2}-\d{2}T/.test(o)) {
+        const d = new Date(o);
+        if (!isNaN(d.getTime())) return ctx.dateToSQL(d);
+      }
+      return backslashEscapedStringToSQL(o);
     }
     return defFn(ctx, o);
   }

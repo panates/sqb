@@ -272,7 +272,20 @@ export class SerializeContext implements GenerateOptions {
           this.temporalToSQL(v, tag),
         );
       }
-      return protectLiteral(this.stringToSQL(JSON.stringify(v)));
+      /* The JSON text is a string literal like any other, so it goes through
+         the same `STRING_VALUE` hook. Calling `stringToSQL` directly here
+         would bypass a dialect's own escaper - which on MySQL and MariaDB is
+         the one that handles the backslash, and `JSON.stringify` emits
+         backslashes (`\"`, `\\`, `\uXXXX`) by design. That cannot be broken
+         out of, because JSON always leaves a backslash run even and so never
+         puts a lone one against the closing quote, but it does arrive
+         corrupted: `{ k: '\\' }` reached the server a backslash short. */
+      const json = JSON.stringify(v);
+      return protectLiteral(
+        this.serialize(SerializationType.STRING_VALUE, json, () =>
+          this.stringToSQL(json),
+        ),
+      );
     }
     if (typeof v === 'string') {
       return protectLiteral(
@@ -300,6 +313,13 @@ export class SerializeContext implements GenerateOptions {
    * doubling any embedded single quote to escape it (standard SQL string
    * literal escaping). Overridable per dialect via
    * `SerializationType.STRING_VALUE`.
+   *
+   * Doubling the quote is the whole job only on a server that reads a
+   * backslash inside a string literal as an ordinary character - which is
+   * standard SQL, and true of PostgreSQL (with
+   * `standard_conforming_strings` on), SQL Server, Oracle and SQLite. MySQL
+   * and MariaDB do not: see {@link backslashEscapedStringToSQL}, which their
+   * dialects use instead.
    */
   stringToSQL(val: string): string {
     return "'" + String(val).replace(/'/g, "''") + "'";
@@ -485,6 +505,41 @@ export function utcOffsetText(date: Date): string {
   return (
     (total < 0 ? '-' : '+') + pad2(Math.floor(abs / 60)) + ':' + pad2(abs % 60)
   );
+}
+
+/**
+ * String-literal serializer for a server that reads a backslash inside a
+ * string literal as an escape character: it doubles the backslash as well as
+ * the single quote. MySQL and MariaDB are those servers, and their dialects
+ * install this in place of {@link SerializeContext.stringToSQL}.
+ *
+ * Doubling the quote alone is not enough there. `''` is a quote either way,
+ * but a value *ending* in a backslash turns the first quote of that pair into
+ * an escaped quote - `\''` reads as `\'` then `'` - so the literal closes one
+ * character early and whatever follows in the value is parsed as SQL. That is
+ * GHSA-3gqm-vr8f-497q, which the `IN (...)` list made reachable through
+ * `@sqb/connect`; the same escaper is reached by any literal a caller
+ * serializes with `strictParams` off, so it is fixed here too.
+ *
+ * Only the backslash and the quote are doubled. The other characters a driver
+ * usually escapes - NUL, newline, carriage return, Ctrl-Z - cannot end a
+ * string literal, so they are left as they are rather than widened into a
+ * second behaviour change.
+ *
+ * **The one caveat.** The doubled backslash is exact while
+ * `NO_BACKSLASH_ESCAPES` is out of the session's `sql_mode`, which is the
+ * default on both servers and the mode the serializer cannot see from here.
+ * With that mode *set*, the server takes a backslash literally, so a doubled
+ * one arrives as two: the value is altered. The literal still closes where it
+ * should - the quote is doubled either way - so this trades an injection for
+ * a visible, mode-dependent data change, deliberately. A caller running with
+ * `NO_BACKSLASH_ESCAPES` should bind values rather than inline them, which is
+ * what `@sqb/connect` already does for a comparison value.
+ */
+export function backslashEscapedStringToSQL(val: string): string {
+  /* Backslash first: doubling the quote afterwards must not have its own
+     backslashes doubled again. */
+  return "'" + String(val).replace(/\\/g, '\\\\').replace(/'/g, "''") + "'";
 }
 
 /**
