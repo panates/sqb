@@ -1,6 +1,21 @@
 # Changelog
 
-<!-- rman:documented-up-to bd5e70bf6b7d4e487ca1d873c9b7a685872d667a -->
+<!-- rman:documented-up-to 3ca83a25be45657133adaa50bf6b5e959557b678 -->
+
+## v6.8.1 (2026-12-07)
+
+### 🐛 Bug Fixes
+
+- **mysql-dialect,mariadb-dialect:** bind a list instead of inlining it (1e33afd)
+- **mysql-dialect,mariadb-dialect:** escape the backslash in a string literal (fb043d8)
+
+### 🧹 Chores
+
+- **sqljs:** stop publishing the package, frozen at 6.8.0 (1d753ea)
+- **deps:** upgrade dependencies (190519e)
+- refresh the lockfile after a clean reinstall (9eaa92a)
+
+---
 
 ## v6.8.0 (2026-12-04)
 
