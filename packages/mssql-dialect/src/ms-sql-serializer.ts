@@ -321,10 +321,12 @@ export class MSSqlSerializer implements SerializerExtension {
     o: any,
     defFn: DefaultSerializeFunction,
   ): string {
-    if (
-      ctx.rootQuery._type === SerializationType.SELECT_QUERY ||
-      ctx.rootQuery._type === SerializationType.DELETE_QUERY
-    ) {
+    /* Only a list being *compared against* becomes `IN (...)`. An array
+       *value* - an array or JSON column write - is bound whole, and this hook
+       sees both. This used to test the query type instead, admitting only
+       SELECT and DELETE, which is why an UPDATE whose WHERE held a list
+       emitted `in @names` and the server rejected it. */
+    if (ctx.inComparisonOperand) {
       const v = ctx.params?.[o.name];
       if (Array.isArray(v)) {
         delete ctx.params?.[o.name];

@@ -1,5 +1,6 @@
 import {
   Eq,
+  In,
   Insert,
   Param,
   Select,
@@ -132,6 +133,27 @@ describe('mariadb-dialect:MariadbSerializer', () => {
     const result = query.generate({ dialect: 'mariadb' });
     expect(result.sql).toStrictEqual(
       "update table1 set name = 'aaa' where id = 1",
+    );
+  });
+
+  it('should expand a list synthesized by strictParams', () => {
+    /* `@sqb/connect` always sets `strictParams`, so a caller's literal list
+       becomes a generated `P_n` parameter before the dialect hook sees it.
+       The expansion keys off the comparison operand, which the generated
+       parameter is, so it happens for every query type and not only the two
+       the old query-type guard let through. */
+    const update = Update('table1', { x: 1 })
+      .where(In('a', ['one', 'two']))
+      .generate({ dialect: 'mariadb', strictParams: true });
+    expect(update.sql).toStrictEqual(
+      'update table1 set x = :P_1 where a in (:P_2_1,:P_2_2)',
+    );
+    const select = Select()
+      .from('table1')
+      .where(In('a', ['one', 'two']))
+      .generate({ dialect: 'mariadb', strictParams: true });
+    expect(select.sql).toStrictEqual(
+      'select * from table1 where a in (:P_1_1,:P_1_2)',
     );
   });
 });

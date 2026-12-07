@@ -1,4 +1,12 @@
-import { Eq, Insert, Param, Select, SerializerRegistry } from '@sqb/builder';
+import {
+  Eq,
+  In,
+  Insert,
+  Param,
+  Select,
+  SerializerRegistry,
+  Update,
+} from '@sqb/builder';
 import { expect } from 'expect';
 import { MSSqlSerializer } from '../src/ms-sql-serializer.js';
 
@@ -97,5 +105,47 @@ describe('mssql-dialect:MSSqlSerializer', () => {
     const query = Insert('table1', { name: 'a' }).returning('id');
     const result = query.generate({ dialect: 'mssql' });
     expect(result.sql).not.toMatch(/returning/i);
+  });
+
+  it("should expand a list in an update's where clause", () => {
+    /* This used to emit `in @names`, which the server rejects: the rewrite
+       was gated on the query type and only SELECT and DELETE passed. */
+    const result = Update('table1', { x: 1 })
+      .where(In('a', Param('names')))
+      .generate({ dialect: 'mssql', params: { names: ['one', 'two'] } });
+    expect(result.sql).toStrictEqual(
+      "update table1 set x = 1 where a in ('one','two')",
+    );
+  });
+
+  it('should leave an array value in an insert bound whole', () => {
+    /* The same hook sees a value, which must not be rewritten. */
+    const result = Insert('table1', { a: [1, 2] }).generate({
+      dialect: 'mssql',
+      strictParams: true,
+    });
+    expect(result.sql).toStrictEqual('insert into table1 (a) values (@P_1)');
+    expect(result.params).toStrictEqual({ P_1: [1, 2] });
+  });
+
+  it('should expand a list synthesized by strictParams', () => {
+    /* `@sqb/connect` always sets `strictParams`, so a caller's literal list
+       becomes a generated `P_n` parameter before the dialect hook sees it.
+       The expansion keys off the comparison operand, which the generated
+       parameter is, so it happens for every query type and not only the two
+       the old query-type guard let through. */
+    const update = Update('table1', { x: 1 })
+      .where(In('a', ['one', 'two']))
+      .generate({ dialect: 'mssql', strictParams: true });
+    expect(update.sql).toStrictEqual(
+      "update table1 set x = @P_1 where a in ('one','two')",
+    );
+    const select = Select()
+      .from('table1')
+      .where(In('a', ['one', 'two']))
+      .generate({ dialect: 'mssql', strictParams: true });
+    expect(select.sql).toStrictEqual(
+      "select * from table1 where a in ('one','two')",
+    );
   });
 });

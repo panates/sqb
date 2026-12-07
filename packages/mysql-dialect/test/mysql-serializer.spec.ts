@@ -1,4 +1,11 @@
-import { Eq, Param, Select, SerializerRegistry } from '@sqb/builder';
+import {
+  Eq,
+  In,
+  Param,
+  Select,
+  SerializerRegistry,
+  Update,
+} from '@sqb/builder';
 import { expect } from 'expect';
 import { MysqlSerializer } from '../src/mysql-serializer.js';
 
@@ -92,5 +99,26 @@ describe('mysql-dialect:MysqlSerializer', () => {
     const query = Select().from('table1').where({ active: true });
     const result = query.generate({ dialect: 'mysql' });
     expect(result.sql).toStrictEqual('select * from table1 where active = 1');
+  });
+
+  it('should expand a list synthesized by strictParams', () => {
+    /* `@sqb/connect` always sets `strictParams`, so a caller's literal list
+       becomes a generated `P_n` parameter before the dialect hook sees it.
+       The expansion keys off the comparison operand, which the generated
+       parameter is, so it happens for every query type and not only the two
+       the old query-type guard let through. */
+    const update = Update('table1', { x: 1 })
+      .where(In('a', ['one', 'two']))
+      .generate({ dialect: 'mysql', strictParams: true });
+    expect(update.sql).toStrictEqual(
+      'update table1 set x = :P_1 where a in (:P_2_1,:P_2_2)',
+    );
+    const select = Select()
+      .from('table1')
+      .where(In('a', ['one', 'two']))
+      .generate({ dialect: 'mysql', strictParams: true });
+    expect(select.sql).toStrictEqual(
+      'select * from table1 where a in (:P_1_1,:P_1_2)',
+    );
   });
 });
