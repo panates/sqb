@@ -488,7 +488,7 @@ Select.prototype.constructor = Select;
  * {@link Select.from | from()}, {@link Select.join | join()},
  * {@link Select.where | where()}, {@link Select.groupBy | groupBy()},
  * {@link Select.orderBy | orderBy()}, {@link Select.limit | limit()} and
- * {@link Select.offset | offset()}, then call {@link Query.generate | generate()}.
+ * {@link Select.offset | offset()}, then call `generate()`.
  * With no columns the query selects `*`.
  *
  * A `Select` can also be a sub-query: a column, a `from()` table, a join table,

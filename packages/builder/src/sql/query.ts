@@ -181,8 +181,8 @@ Query.prototype.constructor = Query;
  * Base of every query builder: {@link Select}, {@link Insert},
  * {@link Update}, {@link Delete} and {@link Union}.
  *
- * It gives them {@link Query.generate | generate()},
- * {@link Query.values | values()} and {@link Query.comment | comment()}. A query
+ * It gives them `generate()`,
+ * `values()` and `comment()`. A query
  * is also a Node.js `EventEmitter`. Listeners of its `'serialize'` event are
  * called for every part of the query while it is generated, with the arguments
  * of a {@link SerializeFunction}; the first one that returns a string replaces
@@ -191,7 +191,7 @@ Query.prototype.constructor = Query;
 export interface Query extends QueryClass, EventEmitter {}
 
 export namespace Query {
-  /** A single SQL comment attached via {@link Query.comment}. */
+  /** A single SQL comment attached via `Query.comment()`. */
   export interface Comment {
     /** The comment text. */
     comment: string;

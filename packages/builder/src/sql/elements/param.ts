@@ -126,7 +126,7 @@ Param.prototype.constructor = Param;
  * A named bind parameter, written as `:name`.
  *
  * At `generate()` time the value is read from `generate({ params })` and from
- * {@link Query.values}, and returned in `GenerateResult.params` together with
+ * `Query.values()`, and returned in `GenerateResult.params` together with
  * its data type in `GenerateResult.paramOptions`. A missing value is bound as
  * `null`. A dialect may write the placeholder in its own form, such as `$1`.
  *

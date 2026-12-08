@@ -83,7 +83,7 @@ ReturningColumn.prototype.constructor = ReturningColumn;
  * A column of a `RETURNING` clause, written as `field [as alias]`. A name that
  * is a reserved word is double-quoted.
  *
- * {@link ReturningQuery.returning} turns its strings into `ReturningColumn`
+ * `ReturningQuery.returning()` turns its strings into `ReturningColumn`
  * elements, and `generate()` lists them in `GenerateResult.returningFields`.
  *
  * @example

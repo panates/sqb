@@ -35,7 +35,7 @@ function normalizeIsoLiteral(iso: string, keepOffset?: boolean): string {
 }
 
 /**
- * The state of one {@link Query.generate | generate()} call, passed to every
+ * The state of one `generate()` call, passed to every
  * element while the query is written: the {@link GenerateOptions}, the bind
  * parameters collected so far, and the helpers that write values as SQL.
  *
@@ -224,7 +224,7 @@ export class SerializeContext implements GenerateOptions {
   /**
    * Turns a plain value into a generated bind parameter and adds the value to
    * `params`. This is how `strictParams` keeps values out of the SQL text;
-   * see {@link isStrictParamValue} for the values it applies to.
+   * see `isStrictParamValue()` for the values it applies to.
    *
    * The names are `P_1`, `P_2`, ...; a name that is already in `params` is
    * skipped.
@@ -345,7 +345,7 @@ export class SerializeContext implements GenerateOptions {
    * That is enough on a server that reads a backslash in a literal as an
    * ordinary character: PostgreSQL (with `standard_conforming_strings` on),
    * SQL Server, Oracle and SQLite. The MySQL and MariaDB dialects use
-   * {@link backslashEscapedStringToSQL} instead.
+   * `backslashEscapedStringToSQL()` instead.
    *
    * @param val - The string.
    * @returns The quoted literal.
@@ -518,6 +518,8 @@ export class SerializeContext implements GenerateOptions {
  * text.
  *
  * @param date - The date.
+ *
+ * @internal
  */
 export function dateToText(date: Date): string {
   const pad2 = (v: number) => (v <= 9 ? '0' + v : '' + v);
@@ -544,6 +546,8 @@ export function dateToText(date: Date): string {
  * daylight saving time.
  *
  * @param date - The date.
+ *
+ * @internal
  */
 export function utcOffsetText(date: Date): string {
   const pad2 = (v: number) => (v <= 9 ? '0' + v : '' + v);
@@ -592,6 +596,8 @@ export function utcOffsetText(date: Date): string {
  *
  * @param val - The string.
  * @returns The quoted literal.
+ *
+ * @internal
  */
 export function backslashEscapedStringToSQL(val: string): string {
   /* Backslash first: doubling the quote afterwards must not have its own
@@ -622,6 +628,8 @@ export function backslashEscapedStringToSQL(val: string): string {
  * @param o - The parameter being expanded: its `name` seeds the element names, and its `dataType` is carried onto each element.
  * @param values - The non-empty array to expand.
  * @returns The placeholder list.
+ *
+ * @internal
  */
 export function expandArrayParam(
   ctx: SerializeContext,
@@ -666,6 +674,8 @@ export function expandArrayParam(
  * bind them the way the literal would be written.
  *
  * @param v - The value.
+ *
+ * @internal
  */
 export function isStrictParamValue(v: any): boolean {
   if (v == null || isSqlElement(v)) return false;

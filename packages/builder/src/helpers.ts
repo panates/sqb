@@ -9,6 +9,8 @@
  * @param sep - Separator placed between fragments (default: `,`).
  * @param lfLen - Approximate line-length threshold that triggers a line break (default: `60`).
  * @returns The joined text, or an empty string if `arr` has no printable entries.
+ *
+ * @internal
  */
 export function printArray(
   arr: string[],

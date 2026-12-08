@@ -70,7 +70,7 @@ export interface GenerateOptions {
   dialect?: string;
   /** When true, formats the generated SQL across multiple indented lines instead of a single compact line. */
   prettyPrint?: boolean;
-  /** Values of the {@link Param} placeholders of the query, keyed by name. Values set with {@link Query.values} win over these. */
+  /** Values of the {@link Param} placeholders of the query, keyed by name. Values set with `Query.values()` win over these. */
   params?: Record<string, any>;
   /** Optional dialect version string, forwarded to dialect extensions that need to branch on it (e.g. syntax available only from a certain version). */
   dialectVersion?: string;

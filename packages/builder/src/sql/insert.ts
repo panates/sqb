@@ -180,7 +180,7 @@ Insert.prototype.constructor = Insert;
  * Values are written as literals, or as {@link Param} placeholders. With
  * `generate({ strictParams: true })` strings, numbers, booleans, bigints and
  * arrays become generated bind parameters instead. Add a `RETURNING` clause with
- * {@link ReturningQuery.returning | returning()}.
+ * `returning()`.
  *
  * Create one with {@link Insert}, with or without `new`.
  *
