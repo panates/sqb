@@ -11,7 +11,7 @@ export interface Operator extends SqlElement {
   _operatorType: OperatorType;
 }
 
-interface OperatorCtor {
+export interface OperatorCtor {
   new (): Operator;
   (): Operator;
   prototype: Operator;

@@ -40,7 +40,7 @@ export interface LogicalOperator extends Operator {
   _serialize(ctx: SerializeContext): string;
 }
 
-interface LogicalOperatorCtor {
+export interface LogicalOperatorCtor {
   new (...expressions: any[]): LogicalOperator;
   (...expressions: any[]): LogicalOperator;
   prototype: LogicalOperator;

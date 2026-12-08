@@ -6,7 +6,7 @@ import { Like, type LikeOptions } from './like.js';
 /** A case-insensitive `ILIKE` pattern-match comparison. Construct via the exported {@link ILike} factory rather than this class directly. */
 class ILikeClass extends Like {}
 
-interface ILikeCtor {
+export interface ILikeCtor {
   new (
     left: string | SqlElement,
     right?: string | SqlElement,

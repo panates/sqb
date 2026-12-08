@@ -37,7 +37,7 @@ class LowerClass extends SqlElement {
   }
 }
 
-interface LowerCtor {
+export interface LowerCtor {
   new (expression: any): Lower;
   (expression: any): Lower;
   prototype: Lower;

@@ -39,7 +39,7 @@ class TableNameClass extends SqlElement {
   }
 }
 
-interface TableNameCtor {
+export interface TableNameCtor {
   new (tableName: string | TableName.Args): TableName;
   (tableName: string | TableName.Args): TableName;
   prototype: TableName;

@@ -37,7 +37,7 @@ class UnionClass extends Query {
   }
 }
 
-interface UnionCtor {
+export interface UnionCtor {
   new (queries: Query[], unionType?: UnionQueryType): Union;
   (queries: Query[], unionType?: UnionQueryType): Union;
   prototype: Union;

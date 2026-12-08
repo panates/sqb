@@ -36,7 +36,7 @@ class BetweenClass extends CompOperator {
   }
 }
 
-interface BetweenCtor {
+export interface BetweenCtor {
   new (left: string | SqlElement, right: any[] | SqlElement): Between;
   new (left: string | SqlElement, right1: any, right2: any): Between;
   (left: string | SqlElement, right: any[] | SqlElement): Between;

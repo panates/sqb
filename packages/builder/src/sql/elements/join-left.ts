@@ -7,7 +7,7 @@ import { TableName } from './table-name.js';
 /** A `LEFT JOIN` clause. Construct via the exported {@link LeftJoin} factory rather than this class directly. */
 class LeftJoinClass extends Join {}
 
-interface LeftJoinCtor {
+export interface LeftJoinCtor {
   new (table: string | TableName | Select | Raw): LeftJoin;
   (table: string | TableName | Select | Raw): LeftJoin;
   prototype: LeftJoin;

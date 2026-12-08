@@ -5,7 +5,7 @@ import { CompOperator } from './comp-operator.js';
 /** A `<=` (less than or equal) comparison. Construct via the exported {@link Lte} factory rather than this class directly. */
 class LteClass extends CompOperator {}
 
-interface LteCtor {
+export interface LteCtor {
   new (left: string | SqlElement, right?: any): Lte;
   (left: string | SqlElement, right?: any): Lte;
   prototype: Lte;

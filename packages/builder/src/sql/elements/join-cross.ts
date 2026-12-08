@@ -7,7 +7,7 @@ import { TableName } from './table-name.js';
 /** A `CROSS JOIN` clause. Construct via the exported {@link CrossJoin} factory rather than this class directly. */
 class CrossJoinClass extends Join {}
 
-interface CrossJoinCtor {
+export interface CrossJoinCtor {
   new (table: string | TableName | Select | Raw): CrossJoin;
   (table: string | TableName | Select | Raw): CrossJoin;
   prototype: CrossJoin;

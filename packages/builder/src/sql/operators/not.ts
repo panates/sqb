@@ -25,7 +25,7 @@ class NotClass extends Operator {
   }
 }
 
-interface NotCtor {
+export interface NotCtor {
   new (expression: SqlElement): Not;
   (expression: SqlElement): Not;
   prototype: Not;

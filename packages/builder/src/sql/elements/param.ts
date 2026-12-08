@@ -66,7 +66,7 @@ class ParamClass extends SqlElement {
   }
 }
 
-interface ParamCtor {
+export interface ParamCtor {
   new (arg: string | Param.Args): Param;
   new (name: string, dataType?: DataType, isArray?: boolean): Param;
   (arg: string | Param.Args): Param;

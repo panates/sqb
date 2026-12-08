@@ -4,7 +4,7 @@ import { LogicalOperator } from './logical-operator.js';
 /** Combines its conditions with `OR`. Construct via the exported {@link Or} factory rather than this class directly. */
 class OrClass extends LogicalOperator {}
 
-interface OrCtor {
+export interface OrCtor {
   new (...items: any[]): Or;
   (...items: any[]): Or;
   prototype: Or;

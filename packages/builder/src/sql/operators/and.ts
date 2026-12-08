@@ -6,7 +6,7 @@ class AndClass extends LogicalOperator {
   _operatorType = OperatorType.and;
 }
 
-interface AndCtor {
+export interface AndCtor {
   new (...items: any[]): And;
   (...items: any[]): And;
   prototype: And;

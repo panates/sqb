@@ -5,7 +5,7 @@ import { Is } from './is.js';
 /** An `IS NOT` comparison. Construct via the exported {@link IsNot} factory rather than this class directly. */
 class IsNotClass extends Is {}
 
-interface IsNotCtor {
+export interface IsNotCtor {
   new (left: string | SqlElement, right?: any): IsNot;
   (left: string | SqlElement, right?: any): IsNot;
   prototype: IsNot;

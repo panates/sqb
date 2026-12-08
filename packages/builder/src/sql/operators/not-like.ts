@@ -5,7 +5,7 @@ import { Like, type LikeOptions } from './like.js';
 /** A `NOT LIKE` comparison. Construct via the exported {@link NotLike} factory rather than this class directly. */
 class NotLikeClass extends Like {}
 
-interface NotLikeCtor {
+export interface NotLikeCtor {
   new (
     left: string | SqlElement,
     right?: string | SqlElement,

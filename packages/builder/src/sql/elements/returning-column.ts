@@ -44,7 +44,7 @@ class ReturningColumnClass extends BaseField {
   }
 }
 
-interface ReturningColumnCtor {
+export interface ReturningColumnCtor {
   new (field: string): ReturningColumn;
   (field: string): ReturningColumn;
   prototype: ReturningColumn;

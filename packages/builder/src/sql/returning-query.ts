@@ -50,7 +50,7 @@ class ReturningQueryClass extends Query {
   }
 }
 
-interface ReturningQueryCtor {
+export interface ReturningQueryCtor {
   new (): ReturningQuery;
   (): ReturningQuery;
   prototype: ReturningQuery;

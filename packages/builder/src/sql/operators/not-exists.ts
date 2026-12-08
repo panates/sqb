@@ -6,7 +6,7 @@ import { Exists } from './exists.js';
 /** A `NOT EXISTS (subquery)` comparison. Construct via the exported {@link NotExists} factory rather than this class directly. */
 class NotExistsClass extends Exists {}
 
-interface NotExistsCtor {
+export interface NotExistsCtor {
   new (query: Select | Raw): NotExists;
   (query: Select | Raw): NotExists;
   prototype: NotExists;

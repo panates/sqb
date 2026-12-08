@@ -79,7 +79,7 @@ class SelectClass extends Query {
    *
    * @param table - Table names (parsed as `[schema.]table [as alias]`), or {@link TableName}/{@link Raw}/sub-`Select`/`Union` instances. A sub-select requires an alias (set via `.as(...)`).
    */
-  from(...table: (string | TableName | Raw | SelectClass | Union)[]): this {
+  from(...table: (string | TableName | Raw | Select | Union)[]): this {
     this._tables = [];
     for (const arg of table) {
       if (!arg) continue;
@@ -368,7 +368,7 @@ class SelectClass extends Query {
   }
 }
 
-interface SelectCtor {
+export interface SelectCtor {
   new (...column: (string | string[] | SqlElement)[]): Select;
   (...column: (string | string[] | SqlElement)[]): Select;
   prototype: Select;
@@ -377,7 +377,7 @@ interface SelectCtor {
 /**
  * Creates a `SELECT` query builder. Callable with or without `new`.
  *
- * @param column - Initial columns to select, same accepted forms as {@link SelectClass.addColumn}; may be omitted and added later via `.addColumn(...)`.
+ * @param column - Initial columns to select, same accepted forms as {@link Select.addColumn}; may be omitted and added later via `.addColumn(...)`.
  *
  * @example
  * ```ts

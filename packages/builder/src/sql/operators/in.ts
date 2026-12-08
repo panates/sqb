@@ -24,7 +24,7 @@ class InClass extends CompOperator {
   }
 }
 
-interface InCtor {
+export interface InCtor {
   new (left: string | SqlElement, right: any[] | SqlElement): In;
   (left: string | SqlElement, right: any[] | SqlElement): In;
   prototype: In;

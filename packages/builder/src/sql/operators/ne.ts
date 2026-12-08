@@ -5,7 +5,7 @@ import { CompOperator } from './comp-operator.js';
 /** A `!=` (not equals) comparison. Construct via the exported {@link Ne} factory rather than this class directly. */
 class NeClass extends CompOperator {}
 
-interface NeCtor {
+export interface NeCtor {
   new (left: string | SqlElement, right?: any): Ne;
   (left: string | SqlElement, right?: any): Ne;
   prototype: Ne;

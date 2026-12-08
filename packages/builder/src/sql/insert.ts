@@ -92,7 +92,7 @@ class InsertClass extends ReturningQuery {
   }
 }
 
-interface InsertCtor {
+export interface InsertCtor {
   new (
     tableName: string | Raw,
     input: Record<string, any> | Select | Raw,

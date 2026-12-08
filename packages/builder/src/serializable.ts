@@ -17,7 +17,7 @@ export interface SqlElement {
   _serialize(ctx: SerializeContext): string;
 }
 
-interface SqlElementCtor {
+export interface SqlElementCtor {
   new (): SqlElement;
   (): SqlElement;
   prototype: SqlElement;

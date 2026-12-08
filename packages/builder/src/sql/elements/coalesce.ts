@@ -49,7 +49,7 @@ class CoalesceClass extends SqlElement {
   }
 }
 
-interface CoalesceCtor {
+export interface CoalesceCtor {
   new (...expressions: any[]): Coalesce;
   (...expressions: any[]): Coalesce;
   prototype: Coalesce;

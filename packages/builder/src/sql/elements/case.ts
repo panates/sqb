@@ -99,7 +99,7 @@ class CaseClass extends SqlElement {
   }
 }
 
-interface CaseCtor {
+export interface CaseCtor {
   new (): Case;
   (): Case;
   prototype: Case;

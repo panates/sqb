@@ -21,7 +21,7 @@ class RawClass extends SqlElement {
   }
 }
 
-interface RawCtor {
+export interface RawCtor {
   new (str: string): Raw;
   (str: string): Raw;
   prototype: Raw;

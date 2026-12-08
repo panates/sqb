@@ -91,7 +91,7 @@ class UpdateClass extends ReturningQuery {
   }
 }
 
-interface UpdateCtor {
+export interface UpdateCtor {
   new (
     tableName: string | TableName | Raw,
     input: Record<string, any> | Select | Raw,

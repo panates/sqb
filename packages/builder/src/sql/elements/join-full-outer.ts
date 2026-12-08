@@ -7,7 +7,7 @@ import { TableName } from './table-name.js';
 /** A `FULL OUTER JOIN` clause. Construct via the exported {@link FullOuterJoin} factory rather than this class directly. */
 class FullOuterJoinClass extends Join {}
 
-interface FullOuterJoinCtor {
+export interface FullOuterJoinCtor {
   new (table: string | TableName | Select | Raw): FullOuterJoin;
   (table: string | TableName | Select | Raw): FullOuterJoin;
   prototype: FullOuterJoin;

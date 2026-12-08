@@ -27,7 +27,7 @@ class MatchClass extends CompOperator {
   }
 }
 
-interface MatchCtor {
+export interface MatchCtor {
   new (
     left: string | SqlElement,
     right?: string | SqlElement,

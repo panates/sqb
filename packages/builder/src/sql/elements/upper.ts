@@ -36,7 +36,7 @@ class UpperClass extends SqlElement {
   }
 }
 
-interface UpperCtor {
+export interface UpperCtor {
   new (expression: any): Upper;
   (expression: any): Upper;
   prototype: Upper;

@@ -5,7 +5,7 @@ import { In } from './in.js';
 /** A `NOT IN (...)` membership comparison. Construct via the exported {@link NotIn} factory rather than this class directly. */
 class NotInClass extends In {}
 
-interface NotInCtor {
+export interface NotInCtor {
   new (left: string | SqlElement, right: any[] | SqlElement): NotIn;
   (left: string | SqlElement, right: any[] | SqlElement): NotIn;
   prototype: NotIn;

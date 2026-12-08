@@ -7,7 +7,7 @@ import { TableName } from './table-name.js';
 /** A `RIGHT JOIN` clause. Construct via the exported {@link RightJoin} factory rather than this class directly. */
 class RightJoinClass extends Join {}
 
-interface RightJoinCtor {
+export interface RightJoinCtor {
   new (table: string | TableName | Select | Raw): RightJoin;
   (table: string | TableName | Select | Raw): RightJoin;
   prototype: RightJoin;

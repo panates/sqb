@@ -39,7 +39,7 @@ class OrderColumnClass extends BaseField {
   }
 }
 
-interface OrderColumnCtor {
+export interface OrderColumnCtor {
   new (value: string): OrderColumn;
   (value: string): OrderColumn;
   prototype: OrderColumn;

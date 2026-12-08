@@ -37,7 +37,7 @@ class MaxClass extends SqlElement {
   }
 }
 
-interface MaxCtor {
+export interface MaxCtor {
   new (expression: any): Max;
   (expression: any): Max;
   prototype: Max;

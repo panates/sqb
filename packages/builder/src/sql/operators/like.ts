@@ -36,7 +36,7 @@ class LikeClass extends CompOperator {
   }
 }
 
-interface LikeCtor {
+export interface LikeCtor {
   new (
     left: string | SqlElement,
     right?: string | SqlElement,

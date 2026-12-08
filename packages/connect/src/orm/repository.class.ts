@@ -125,7 +125,7 @@ export namespace Repository {
 }
 
 /** Events emitted by a {@link Repository}. */
-interface RepositoryEvents {
+export interface RepositoryEvents {
   /** Emitted whenever this repository executes a query. */
   execute: (request: QueryRequest) => void;
   /** Emitted when a command fails. */

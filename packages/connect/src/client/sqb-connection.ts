@@ -35,7 +35,7 @@ import type {
 const debug = _debug('sqb:connection');
 
 /** Events emitted by a {@link SqbConnection}. */
-interface SqbConnectionEvents {
+export interface SqbConnectionEvents {
   /** Emitted once this connection is actually returned to the pool (refCount reached 0). */
   close: () => void;
   /** Emitted whenever a query is executed on this connection. */

@@ -60,7 +60,7 @@ class SequenceClass extends SqlElement {
   }
 }
 
-interface SequenceCtor {
+export interface SequenceCtor {
   new (expression: string, next?: boolean): Sequence;
   (expression: string, next?: boolean): Sequence;
   prototype: Sequence;

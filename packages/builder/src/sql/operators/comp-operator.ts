@@ -115,7 +115,7 @@ class CompOperatorClass extends Operator {
   }
 }
 
-interface CompOperatorCtor {
+export interface CompOperatorCtor {
   new (left: string | SqlElement, right?: any): CompOperator;
   (left: string | SqlElement, right?: any): CompOperator;
   prototype: CompOperator;

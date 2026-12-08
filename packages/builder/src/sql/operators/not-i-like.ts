@@ -6,7 +6,7 @@ import type { LikeOptions } from './like.js';
 /** A case-insensitive `NOT ILIKE` comparison. Construct via the exported {@link NotILike} factory rather than this class directly. */
 class NotILikeClass extends ILike {}
 
-interface NotILikeCtor {
+export interface NotILikeCtor {
   new (
     left: string | SqlElement,
     right?: string | SqlElement,

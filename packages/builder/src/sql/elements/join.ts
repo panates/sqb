@@ -102,7 +102,7 @@ class JoinClass extends SqlElement {
   }
 }
 
-interface JoinCtor {
+export interface JoinCtor {
   new (joinType: JoinType, table: string | TableName | Select | Raw): Join;
   (joinType: JoinType, table: string | TableName | Select | Raw): Join;
   prototype: Join;

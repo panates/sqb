@@ -5,7 +5,7 @@ import { Between } from './between.js';
 /** A `NOT BETWEEN low AND high` range comparison. Construct via the exported {@link NotBetween} factory rather than this class directly. */
 class NotBetweenClass extends Between {}
 
-interface NotBetweenCtor {
+export interface NotBetweenCtor {
   new (left: string | SqlElement, right: any[] | SqlElement): NotBetween;
   new (left: string | SqlElement, right1: any, right2: any): NotBetween;
   (left: string | SqlElement, right: any[] | SqlElement): NotBetween;

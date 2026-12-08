@@ -29,7 +29,7 @@ class ExistsClass extends CompOperator {
   }
 }
 
-interface ExistsCtor {
+export interface ExistsCtor {
   new (query: Select | Raw): Exists;
   (query: Select | Raw): Exists;
   prototype: Exists;

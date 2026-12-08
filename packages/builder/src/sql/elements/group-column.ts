@@ -33,7 +33,7 @@ class GroupColumnClass extends BaseField {
   }
 }
 
-interface GroupColumnCtor {
+export interface GroupColumnCtor {
   new (value: string): GroupColumn;
   (value: string): GroupColumn;
   prototype: GroupColumn;

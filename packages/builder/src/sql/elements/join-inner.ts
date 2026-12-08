@@ -7,7 +7,7 @@ import { TableName } from './table-name.js';
 /** An `INNER JOIN` clause. Construct via the exported {@link InnerJoin} factory rather than this class directly. */
 class InnerJoinClass extends Join {}
 
-interface InnerJoinCtor {
+export interface InnerJoinCtor {
   new (table: string | TableName | Select | Raw): InnerJoin;
   (table: string | TableName | Select | Raw): InnerJoin;
   prototype: InnerJoin;

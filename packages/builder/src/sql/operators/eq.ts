@@ -5,7 +5,7 @@ import { CompOperator } from './comp-operator.js';
 /** An `=` (equals) comparison. Construct via the exported {@link Eq} factory rather than this class directly. */
 class EqClass extends CompOperator {}
 
-interface EqCtor {
+export interface EqCtor {
   new (left: string | SqlElement, right: any): Eq;
   (left: string | SqlElement, right: any): Eq;
   prototype: Eq;

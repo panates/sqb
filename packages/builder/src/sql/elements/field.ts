@@ -46,7 +46,7 @@ class FieldClass extends BaseField {
   }
 }
 
-interface FieldCtor {
+export interface FieldCtor {
   new (expression: string, dataType?: DataType, isArray?: boolean): Field;
   new (args: {
     expression: string;

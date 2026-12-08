@@ -41,7 +41,7 @@ class CountClass extends SqlElement {
   }
 }
 
-interface CountCtor {
+export interface CountCtor {
   new (): Count;
   (): Count;
   prototype: Count;

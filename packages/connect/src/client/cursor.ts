@@ -17,7 +17,7 @@ import type { ObjectRow, QueryRequest } from './types.js';
 const debug = _debug('sqb:cursor');
 
 /** Events emitted by a {@link Cursor}. */
-interface CursorEvents {
+export interface CursorEvents {
   /** Emitted once the cursor is closed. */
   close: () => void;
   /** Emitted when fetching rows from the driver fails. */

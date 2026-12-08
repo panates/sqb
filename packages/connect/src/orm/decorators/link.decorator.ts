@@ -5,7 +5,7 @@ import { LinkChain } from '../model/link-chain.js';
 import type { TypeThunk } from '../orm.type.js';
 
 /** Arguments for one hop of a `@Link().toOne(...)`/`.toMany(...)` chain. */
-type LinkArgs<T> = {
+export type LinkArgs<T> = {
   /** The source-side key column for this hop; auto-resolved if omitted. */
   sourceKey?: string;
   /** The target-side key column for this hop; auto-resolved if omitted. */
@@ -15,7 +15,7 @@ type LinkArgs<T> = {
 };
 
 /** The property decorator returned by `@Link(...)`, additionally chainable via `.toOne(...)`/`.toMany(...)` to describe multi-hop relations. */
-type LinkPropertyDecorator = PropertyDecorator & {
+export type LinkPropertyDecorator = PropertyDecorator & {
   /** Adds a to-one hop to the chain (or sets the initial target, for the first call). */
   toOne<T>(type: TypeThunk<T>, args?: LinkArgs<T>): LinkPropertyDecorator;
 

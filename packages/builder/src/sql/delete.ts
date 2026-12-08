@@ -57,7 +57,7 @@ class DeleteClass extends Query {
   }
 }
 
-interface DeleteCtor {
+export interface DeleteCtor {
   new (tableName: string | TableName | Raw): Delete;
   (tableName: string | TableName | Raw): Delete;
   prototype: Delete;

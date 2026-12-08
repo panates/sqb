@@ -103,7 +103,7 @@ class QueryClass extends SqlElement {
   }
 }
 
-interface QueryCtor {
+export interface QueryCtor {
   new (): Query;
   (): Query;
   prototype: Query;
@@ -133,7 +133,7 @@ Query.prototype.constructor = Query;
 export interface Query extends QueryClass, EventEmitter {}
 
 export namespace Query {
-  /** A single SQL comment attached via {@link QueryClass.comment}. */
+  /** A single SQL comment attached via {@link Query.comment}. */
   export interface Comment {
     /** The comment text. */
     comment: string;

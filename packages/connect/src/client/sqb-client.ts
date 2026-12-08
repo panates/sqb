@@ -29,7 +29,7 @@ const debug = _debug('sqb:client');
 const inspect = Symbol.for('nodejs.util.inspect.custom');
 
 /** Events emitted by a {@link SqbClient}. */
-interface SqbClientEvents {
+export interface SqbClientEvents {
   /** Emitted whenever any connection acquired from this client executes a query. */
   execute: (request: QueryRequest) => void;
   /** Emitted when the underlying pool (or a connection acquired from it) reports an error. */

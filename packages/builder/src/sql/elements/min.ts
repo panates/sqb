@@ -37,7 +37,7 @@ class MinClass extends SqlElement {
   }
 }
 
-interface MinCtor {
+export interface MinCtor {
   new (expression: any): Min;
   (expression: any): Min;
   prototype: Min;

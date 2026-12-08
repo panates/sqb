@@ -5,7 +5,7 @@ import { CompOperator } from './comp-operator.js';
 /** An `IS` comparison (typically used for `IS NULL`/`IS TRUE`/`IS FALSE`-style checks). Construct via the exported {@link Is} factory rather than this class directly. */
 class IsClass extends CompOperator {}
 
-interface IsCtor {
+export interface IsCtor {
   new (left: string | SqlElement, right?: any): Is;
   (left: string | SqlElement, right?: any): Is;
   prototype: Is;

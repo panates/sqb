@@ -5,7 +5,7 @@ import { CompOperator } from './comp-operator.js';
 /** A `>=` (greater than or equal) comparison. Construct via the exported {@link Gte} factory rather than this class directly. */
 class GteClass extends CompOperator {}
 
-interface GteCtor {
+export interface GteCtor {
   new (left: string | SqlElement, right?: any): Gte;
   (left: string | SqlElement, right?: any): Gte;
   prototype: Gte;

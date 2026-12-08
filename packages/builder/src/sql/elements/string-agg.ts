@@ -95,7 +95,7 @@ class StringAggClass extends SqlElement {
   }
 }
 
-interface StringAggCtor {
+export interface StringAggCtor {
   new (field: string | SqlElement, delimiter?: string): StringAgg;
   (field: string | SqlElement, delimiter?: string): StringAgg;
   prototype: StringAgg;

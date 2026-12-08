@@ -23,7 +23,7 @@ export interface BaseField extends SqlElement {
   _descending?: boolean;
 }
 
-interface BaseFieldCtor {
+export interface BaseFieldCtor {
   new (): BaseField;
   (): BaseField;
   prototype: BaseField;
