@@ -41,7 +41,7 @@ describe('migrator:DbMigrator (sqlite)', () => {
   it('should change nothing in a dry run', async () => {
     const migrator = new DbMigrator();
     const emitted: string[] = [];
-    for (const ev of ['commit', 'rollback', 'finish'])
+    for (const ev of ['commit', 'rollback', 'finish'] as const)
       migrator.on(ev, () => emitted.push(ev));
     await migrator.execute({
       ...defaultOptions,

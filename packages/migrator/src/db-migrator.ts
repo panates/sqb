@@ -111,6 +111,55 @@ export interface DbMigratorOptions {
   dryRun?: boolean;
 }
 
+/** The payload of the `migration-start` and `migration-finish` events of {@link DbMigrator}. */
+export interface DbMigratorMigrationEvent {
+  /** The migration that starts or finished. */
+  migration: Migration;
+  /** The number of migrations in the package, applied and skipped ones included. */
+  total: number;
+  /** The 0-based position of `migration` in the package, in version order. */
+  index: number;
+}
+
+/** The payload of the `task-start` and `task-finish` events of {@link DbMigrator}. */
+export interface DbMigratorTaskEvent {
+  /** The migration the task belongs to. */
+  migration: Migration;
+  /** The task that starts or finished. */
+  task: MigrationTask;
+  /** The number of tasks in all migrations of the package. */
+  total: number;
+  /** The 0-based position of `task` within `migration`. */
+  index: number;
+}
+
+/**
+ * The events of {@link DbMigrator}. A listener may be `async`; `execute()`
+ * waits for the promises it returns.
+ */
+export interface DbMigratorEvents {
+  /** Once, before the schema lock is taken. */
+  start: () => void | Promise<void>;
+  /** If any migration in the package has `backup: true`. The run then fails, see {@link Migration.backup}. */
+  backup: () => void | Promise<void>;
+  /** Before the tasks of a pending migration run. */
+  'migration-start': (event: DbMigratorMigrationEvent) => void | Promise<void>;
+  /** Before a task runs. */
+  'task-start': (event: DbMigratorTaskEvent) => void | Promise<void>;
+  /** After a task succeeds. */
+  'task-finish': (event: DbMigratorTaskEvent) => void | Promise<void>;
+  /** After all tasks of a migration succeed and the new version is stored. */
+  'migration-finish': (event: DbMigratorMigrationEvent) => void | Promise<void>;
+  /** A transaction of a transactional run was committed. */
+  commit: () => void | Promise<void>;
+  /** A transaction was rolled back: on a failure, or at the end of a dry run. */
+  rollback: () => void | Promise<void>;
+  /** Only after a failed run that took a backup. No adapter can back up, so it is not emitted in practice. */
+  restore: () => void | Promise<void>;
+  /** Once, after a run that succeeded. */
+  finish: () => void | Promise<void>;
+}
+
 /**
  * Applies a {@link MigrationPackage} to a database.
  *
@@ -122,7 +171,7 @@ export interface DbMigratorOptions {
  * time. If a listener throws or rejects, `execute()` rejects with that
  * error; work that was already committed or stored stays.
  *
- * Events:
+ * Events (see {@link DbMigratorEvents}):
  *
  * | Event | Payload | When |
  * | --- | --- | --- |
@@ -167,7 +216,7 @@ export interface DbMigratorOptions {
 // The per-event payload scales differ (migration index over the whole
 // package; task total over the package but task index within the
 // migration). Documented as the code does it.
-export class DbMigrator extends AsyncEventEmitter {
+export class DbMigrator extends AsyncEventEmitter<DbMigratorEvents> {
   declare protected adapter: MigrationAdapter;
 
   /**
