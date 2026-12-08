@@ -8,6 +8,7 @@ import type {
   DefaultSerializeFunction,
   GenerateOptions,
   ParamOptions,
+  ReturningField,
 } from './types.js';
 
 /*
@@ -142,7 +143,7 @@ export class SerializeContext implements GenerateOptions {
   /** Accumulated bind parameter values, built up as {@link Param} elements serialize - this becomes `GenerateResult.params`. */
   preparedParams?: Record<string, any> | any[];
   /** Accumulated `RETURNING`/`OUTPUT` column info, built up as {@link ReturningColumn} elements serialize - this becomes `GenerateResult.returningFields`. */
-  returningFields?: { field: string; alias?: string }[];
+  returningFields?: ReturningField[];
   /** Counter used to generate unique names (`P_1`, `P_2`, ...) for parameters synthesized under `strictParams`. */
   strictParamGenId?: number;
   /**

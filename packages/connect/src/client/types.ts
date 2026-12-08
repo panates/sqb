@@ -1,4 +1,4 @@
-import { DataType, type ParamOptions } from '@sqb/builder';
+import { DataType, type ParamOptions, type ReturningField } from '@sqb/builder';
 import type { PoolConfiguration } from 'lightning-pool';
 import type { Maybe } from 'ts-gems';
 import type { Adapter } from './adapter.js';
@@ -357,12 +357,7 @@ export interface QueryRequest {
   /** When true, tells the adapter to normalize `:name`-style named parameters in `sql` (set for raw SQL string queries, not `@sqb/builder` queries, which resolve their own parameters). */
   normalizeNamedParams?: boolean;
   /** The columns requested via `.returning(...)`, if any, with their optional aliases. */
-  returningFields?: {
-    /** The column name. */
-    field: string;
-    /** The alias the column is returned under, if any. */
-    alias?: string;
-  }[];
+  returningFields?: ReturningField[];
   /** The resolved `QueryExecuteOptions.autoCommit`; always `false` inside a transaction. */
   autoCommit?: boolean;
   /** The resolved `QueryExecuteOptions.cursor`. */

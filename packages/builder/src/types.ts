@@ -99,6 +99,17 @@ export interface ParamOptions {
 }
 
 /**
+ * A column requested with `returning()`, as listed in
+ * `GenerateResult.returningFields`.
+ */
+export interface ReturningField {
+  /** The column name. */
+  field: string;
+  /** The alias the column is returned under, if one was given. */
+  alias?: string;
+}
+
+/**
  * The result of calling `generate()` on a query: the SQL text plus enough
  * metadata to execute it against a real database driver.
  */
@@ -113,5 +124,5 @@ export interface GenerateResult {
    * The columns requested with `returning()`, if any. Each entry has the
    * column name in `field` and its alias, if one was given, in `alias`.
    */
-  returningFields?: { field: string; alias?: string }[];
+  returningFields?: ReturningField[];
 }
