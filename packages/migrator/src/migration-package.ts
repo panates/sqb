@@ -5,47 +5,126 @@ import type { PartialSome, StrictOmit } from 'ts-gems';
 import type { MigrationAdapter } from './migration-adapter.js';
 import { getCallingFilename } from './utils/get-calling-filename.js';
 
-/** A fully-resolved migration package: a name plus an ordered list of {@link Migration}s, ready to hand to {@link DbMigrator.execute}. Produced from a {@link MigrationPackageConfig} by {@link MigrationPackage.load}. */
+/**
+ * A loaded migration package: a name and the {@link Migration}s, with every
+ * glob, file and function resolved. {@link MigrationPackage.load} makes one
+ * from a {@link MigrationPackageConfig}. {@link DbMigrator.execute} accepts
+ * either form.
+ */
 export interface MigrationPackage {
+  /**
+   * The name of the package. It is the key of the package's row in the
+   * summary table, so keep it stable and unique within a database.
+   */
   name: string;
+  /** A free-text description. The migrator does not use it. */
   description?: string;
+  /** The migrations, sorted by `version` in ascending order. */
   migrations: Migration[];
+  /** The directory that glob patterns in the package were resolved against. */
   baseDir: string;
+  /** Not used by the migrator. */
   informationTableName?: string;
 }
 
-/** One numbered migration step: a target schema `version` plus the ordered {@link MigrationTask}s that get the database there. */
+/**
+ * One version step of a package: the `version` it brings the database to,
+ * and the tasks that do it.
+ */
 export interface Migration {
+  /**
+   * The version this migration brings the database to. Migrations run in
+   * ascending `version` order. Two migrations of a package cannot have the
+   * same version.
+   */
   version: number;
+  /** The tasks to run for this version, in order. */
   tasks: MigrationTask[];
+  /**
+   * The directory of this migration, relative to the package's `baseDir`.
+   * Task glob patterns of the migration are resolved against it. It is the
+   * folder of the `migration.*` file for a migration found by a glob, and
+   * `''` otherwise.
+   */
   baseDir: string;
-  /** If `true`, {@link DbMigrator.execute} backs up the database (via the adapter's `backupDatabase()`) before running this migration and restores it (`restoreDatabase()`) if any task in the run fails. */
+  /**
+   * Do not use. No migration adapter can back up a database. If any
+   * migration in the package has `backup: true`, {@link DbMigrator.execute}
+   * fails every run with "Database backup is not supported by" followed by
+   * the adapter class name, even when that migration is already applied.
+   * Nothing is backed up, and no migration runs.
+   *
+   * @deprecated The flag never backed anything up. Since 6.3.0 it makes
+   *   every run fail. For a run that leaves no trace when it fails, use
+   *   `transaction: 'run'` (see {@link DbMigratorOptions.transaction}).
+   */
   backup?: boolean;
 }
 
-/** A single migration step: a raw SQL script, a batch of rows to insert, or an arbitrary function - see {@link isSqlScriptMigrationTask}/{@link isInsertDataMigrationTask}/{@link isCustomMigrationTask} to narrow one. */
+/**
+ * One task of a migration: a SQL script, rows to insert, or a custom
+ * function. Use {@link isSqlScriptMigrationTask},
+ * {@link isInsertDataMigrationTask} and {@link isCustomMigrationTask} to
+ * tell them apart.
+ */
 export type MigrationTask =
   SqlScriptMigrationTask | CustomMigrationTask | InsertDataMigrationTask;
 
 /** Fields common to every {@link MigrationTask} kind. */
 export interface BaseMigrationTask {
+  /**
+   * The title of the task. It appears in the events table and in error
+   * messages. For a task loaded from a file without a title:
+   *
+   * - a `.task.sql` file gets the file name without `.sql`
+   *   (`v010.task.sql` gets `v010.task`);
+   * - a SQL script task from another task file gets `'Run sql script'`;
+   * - an insert data task gets `'Migrate data into <tableName>'`;
+   * - a custom task gets `'Run custom function'`.
+   *
+   * An inline task keeps the title it has.
+   */
   title?: string;
+  /** The file the task was loaded from. Set when the task is loaded from a file. */
   filename?: string;
 }
 
-/** A task that runs a raw SQL script (dialect-specific text, with `$(name)` variables substituted before execution) against the target database - or a function producing one, given the current migration context. */
+/** A task that runs a SQL script against the target database. */
 export interface SqlScriptMigrationTask extends BaseMigrationTask {
+  /**
+   * The SQL script, written for the target dialect. Every `$(name)` in it is
+   * replaced with a script variable before it runs (see
+   * {@link DbMigratorOptions.scriptVariables}).
+   *
+   * Or a function, which may be `async`, that returns the script. It gets
+   * one object with `migrationPackage`, `migration`, `task` and
+   * `variables`. If it does not return a string, the task does nothing.
+   */
   script: string | Function;
 }
 
-/** A task that inserts a fixed set of rows into `tableName`, one `INSERT` per row (built via `@sqb/builder` for the target dialect). */
+/** A task that inserts rows into a table, one `INSERT` per row. */
 export interface InsertDataMigrationTask extends BaseMigrationTask {
+  /** The table to insert into. */
   tableName: string;
+  /** The rows to insert. Each row maps column names to values. */
   rows: Record<string, any>[];
 }
 
-/** A task that runs an arbitrary function against the raw driver connection, for anything the other task kinds can't express. */
+/** A task that runs a function, for work the other task kinds cannot do. */
 export interface CustomMigrationTask extends BaseMigrationTask {
+  /**
+   * The function to run. It may be `async`.
+   *
+   * `connection` is the native driver connection the adapter uses, so its
+   * type depends on the dialect: a `postgrejs` `Connection` for PostgreSQL,
+   * a `mysql2/promise` `Connection` for MySQL, a `mariadb` `Connection` for
+   * MariaDB, an `mssql` `ConnectionPool` for SQL Server, an `oracledb`
+   * `Connection` for Oracle. For SQLite it is the database object of
+   * `@sqb/sqlite`, a thin wrapper around `node:sqlite` (or `bun:sqlite`)
+   * with `exec(sql)` and `prepare(sql)`.
+   * `adapter` is the {@link MigrationAdapter} running the task.
+   */
   fn: (connection: any, adapter: MigrationAdapter) => void | Promise<void>;
 }
 
@@ -74,17 +153,34 @@ export function isCustomMigrationTask(x: any): x is CustomMigrationTask {
 }
 
 /**
- * The user-authored shape of a migration package, as passed to
- * {@link DbMigrator.execute} - each entry in `migrations` is either an
- * inline {@link MigrationConfig}, a function producing one, or a glob
- * pattern (relative to `baseDir`) matched against `migration.*` files (see
- * {@link MigrationPackage.load}). Resolved into a {@link MigrationPackage}
- * before use.
+ * A migration package as you write it. Pass it to
+ * {@link DbMigrator.execute} or to {@link MigrationPackage.load}.
+ *
+ * @example
+ * ```ts
+ * const config: MigrationPackageConfig = {
+ *   name: 'my-app',
+ *   baseDir: import.meta.dirname,
+ *   migrations: ['migrations/**'],
+ * };
+ * ```
  */
 export interface MigrationPackageConfig extends PartialSome<
   StrictOmit<MigrationPackage, 'migrations'>,
   'baseDir'
 > {
+  /**
+   * The migrations. Each entry is one of:
+   *
+   * - an inline {@link MigrationConfig};
+   * - a function, which may be `async`, that returns one;
+   * - a glob pattern, relative to `baseDir`. Every matched file named
+   *   `migration.json`, `migration.js`, `migration.ts`, `migration.cjs` or
+   *   `migration.mjs` is loaded. A `.json` file is parsed; the others are
+   *   imported. A file is used when it has a `version` and a `tasks` array.
+   *
+   * The order does not matter: the migrations are sorted by version.
+   */
   migrations: (
     | string
     | MigrationConfig
@@ -94,15 +190,29 @@ export interface MigrationPackageConfig extends PartialSome<
 }
 
 /**
- * The user-authored shape of one {@link Migration} - each entry in `tasks`
- * is either an inline {@link MigrationTask}, a function producing one, or
- * a glob pattern matched against `*.task.{sql,json,js,ts,cjs,mjs}` files
- * (see {@link MigrationPackage.load}).
+ * One migration as you write it: an entry of
+ * {@link MigrationPackageConfig.migrations}, or the content of a
+ * `migration.*` file. Loading it gives a {@link Migration}.
+ *
+ * @example
+ * ```json
+ * { "version": 13, "tasks": ["*.task.sql"] }
+ * ```
  */
 export interface MigrationConfig extends StrictOmit<
   Migration,
   'tasks' | 'baseDir'
 > {
+  /**
+   * The tasks of the migration, in order. Each entry is one of:
+   *
+   * - an inline {@link MigrationTask};
+   * - a glob pattern, relative to the directory of the migration. Matched
+   *   files whose name ends in `.task.sql`, `.task.json`, `.task.js`,
+   *   `.task.ts`, `.task.cjs` or `.task.mjs` become tasks, sorted by path.
+   *   A `.task.sql` file is a SQL script task. The other files hold a task
+   *   object.
+   */
   tasks: (
     | string
     | MigrationTask
@@ -113,18 +223,19 @@ export interface MigrationConfig extends StrictOmit<
 
 export namespace MigrationPackage {
   /**
-   * Resolves a {@link MigrationPackageConfig} into a fully-loaded
-   * {@link MigrationPackage}: expands each `migrations` entry (an inline
-   * config, a factory function, or a glob matched against `migration.*`
-   * files via {@link loadMigrations}) into a {@link Migration}, sorts them
-   * by version, and expands each migration's `tasks` entries the same way
-   * (a glob here instead matches `*.task.sql`/`*.task.json`/`*.task.js`/
-   * `*.task.ts`/`*.task.cjs`/`*.task.mjs` files, sorted by filename).
-   * `baseDir` defaults to the directory of the file that called this
-   * function (via {@link getCallingFilename}) when not given explicitly.
+   * Loads a {@link MigrationPackageConfig}: expands the glob patterns, loads
+   * the `migration.*` and `*.task.*` files, calls the functions, and sorts
+   * the migrations by version. {@link DbMigrator.execute} calls it for you
+   * when you pass a config.
    *
-   * @throws {@link TypeError} if `asyncConfig.migrations` isn't an array
-   * @throws {@link Error} if two migrations declare the same `version`, or a task file fails to load/parse
+   * Without `baseDir`, glob patterns are resolved against the directory of
+   * the file that called this function.
+   *
+   * @param asyncConfig - The package to load.
+   * @returns The loaded package.
+   * @throws TypeError If `migrations` is not an array.
+   * @throws Error If two migrations have the same version, or a file cannot
+   *   be loaded or parsed.
    */
   export async function load(
     asyncConfig: MigrationPackageConfig,
@@ -249,7 +360,7 @@ export namespace MigrationPackage {
 }
 
 /**
- * Globs for `migration.{js,ts,cjs,mjs,mts,cts,json}` files matching
+ * Globs for `migration.*` files matching
  * `pattern` under `baseDir`, importing (or, for `.json`, parsing) each one
  * and keeping those that look like a {@link MigrationConfig} (a numeric
  * `version` plus a `tasks` array). Each result's `baseDir` is set to its
@@ -257,7 +368,7 @@ export namespace MigrationPackage {
  * task glob declared on it resolves relative to where the migration file
  * itself lives rather than the package root.
  *
- * @throws {@link Error} if a matched `.json` file fails to parse
+ * @throws Error If a matched `.json` file fails to parse.
  */
 async function loadMigrations(
   baseDir: string,

@@ -7,16 +7,15 @@ import type {
 import type { MigrationStatus } from './types.js';
 
 /**
- * Base class for a dialect-specific migration backend (one concrete
- * subclass per `@sqb/connect` dialect - see `./adapters/*.ts`), driven by
- * {@link DbMigrator.execute}. A subclass is responsible for: provisioning
- * and maintaining its own bookkeeping tables (a package's tracked
- * version/status, and an append-only event log) in whatever way is
- * idiomatic for its dialect, running each {@link MigrationTask} kind
- * against the target database, and providing an advisory lock so
- * concurrent migration runs against the same package can't race.
- * Constructed only via each subclass's own static `create()` (there is no
- * public constructor on this base class), never directly.
+ * Base class of the dialect-specific migration backends. There is one
+ * subclass for each supported dialect. They are internal: {@link DbMigrator}
+ * creates the one that matches `connection.dialect`, and a
+ * {@link CustomMigrationTask} gets it as the second argument of `fn`.
+ *
+ * An adapter creates and updates the bookkeeping tables (the summary table
+ * with the package's version and status, and the event log), runs each
+ * {@link MigrationTask} against the database, and holds a lock so that two
+ * runs of the same package do not run at the same time.
  */
 export abstract class MigrationAdapter {
   /** The migration package's name, as tracked in the bookkeeping table. */
@@ -70,18 +69,26 @@ export abstract class MigrationAdapter {
    * Begins a transaction on the adapter's connection. Only called when
    * {@link supportsTransactions} is `true`.
    *
-   * @throws {@link Error} by default, for an adapter without transaction support.
+   * @throws Error In the base class, which has no transaction support.
    */
   startTransaction(): Promise<void> {
     return Promise.reject(this._noTransactionSupport());
   }
 
-  /** Commits the transaction begun by {@link startTransaction}. */
+  /**
+   * Commits the transaction begun by {@link startTransaction}.
+   *
+   * @throws Error In the base class, which has no transaction support.
+   */
   commit(): Promise<void> {
     return Promise.reject(this._noTransactionSupport());
   }
 
-  /** Rolls back the transaction begun by {@link startTransaction}. */
+  /**
+   * Rolls back the transaction begun by {@link startTransaction}.
+   *
+   * @throws Error In the base class, which has no transaction support.
+   */
   rollback(): Promise<void> {
     return Promise.reject(this._noTransactionSupport());
   }
@@ -105,7 +112,8 @@ export abstract class MigrationAdapter {
    * transaction block (see {@link findNonTransactionalStatement}), naming
    * the task and its file.
    *
-   * @throws {@link Error} naming the task, its file and the offending statement
+   * @throws Error If the script has such a statement. The message names the
+   *   task, its file and the statement.
    */
   assertTransactionalScript(
     script: string,
@@ -127,13 +135,15 @@ export abstract class MigrationAdapter {
   }
 
   /**
-   * Backs up the database before a migration run that includes a migration
-   * flagged `backup: true`. No adapter implements a backup today, so this
-   * rejects rather than let the flag pass as a no-op; a transactional run
-   * (`DbMigratorOptions.transaction`) is the way to make a failed run
-   * leave no trace.
+   * Meant to back up the database before a run when a migration in the
+   * package has `backup: true`. No adapter implements a backup, so this
+   * always rejects, and {@link DbMigrator.execute} fails the run. Use
+   * `transaction: 'run'` (see `DbMigratorOptions.transaction`) for a run
+   * that leaves no trace when it fails.
    *
-   * @throws {@link Error} always, unless overridden by an adapter that can back up its database.
+   * @throws Error Always. The message is "Database backup is not supported
+   *   by" followed by the adapter class name, for example
+   *   `PgMigrationAdapter`.
    */
   backupDatabase(): Promise<void> {
     return Promise.reject(
@@ -144,7 +154,13 @@ export abstract class MigrationAdapter {
     );
   }
 
-  /** Restores the database from {@link backupDatabase}'s backup if a migration run fails partway through. Rejects by default, like {@link backupDatabase}. */
+  /**
+   * Meant to restore the backup made by {@link backupDatabase} after a failed
+   * run. No adapter implements it, so it always rejects. It is never called
+   * in practice, because {@link backupDatabase} rejects first.
+   *
+   * @throws Error Always.
+   */
   restoreDatabase(): Promise<void> {
     return Promise.reject(
       new Error(
@@ -174,18 +190,34 @@ export abstract class MigrationAdapter {
 export namespace MigrationAdapter {
   /** What happened to a migration task, as recorded by {@link MigrationAdapter.writeEvent}. */
   export enum EventKind {
+    /** The task started. */
     started = 'started',
+    /** The task finished without an error. */
     success = 'success',
+    /** The task failed. */
     error = 'error',
   }
 
-  /** One entry in the migration event log. */
+  /**
+   * One row of the migration event log (the `migration_events` table, or
+   * its dialect-specific name). {@link DbMigrator.execute} writes a
+   * `started` row before each task and a `success` or `error` row after it.
+   */
   export interface Event {
+    /** What happened. */
     event: EventKind;
+    /** The version of the migration the task belongs to. */
     version: number;
+    /**
+     * A short message, for example `Task "<title>" started`. For an error,
+     * the error converted to a string.
+     */
     message: string;
+    /** The title of the task. */
     title?: string;
+    /** The file the task was loaded from, if any. */
     filename?: string;
+    /** For an error: the error message and the error's other non-empty properties. */
     details?: string;
   }
 }

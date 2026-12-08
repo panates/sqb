@@ -1,7 +1,8 @@
 /**
- * `@sqb/nestjs` - NestJS integration module for `@sqb/connect`, exposing a
- * `SqbClient` (or a custom injection token) as an injectable NestJS
- * provider via {@link SqbModule}.
+ * NestJS integration for `@sqb/connect`. {@link SqbModule} registers a
+ * `SqbClient` as an injectable provider.
+ *
+ * @packageDocumentation
  */
 export * from './constants.js';
 export * from './sqb.interface.js';

@@ -7,8 +7,9 @@ import type { SqbClientConnectionOptions } from './sqb.interface.js';
  * Fills in any connection option not already set on `moduleOptions` from
  * the corresponding `<prefix><NAME>` environment variable (e.g.
  * `SQB_HOST`, `SQB_POOL_MAX`), returning a new, cloned options object -
- * `moduleOptions` itself is left untouched. Explicitly-given options
- * always take precedence over the environment.
+ * `moduleOptions` itself is left untouched. An option keeps its given
+ * value when that value is truthy; otherwise the environment variable is
+ * used.
  *
  * @param moduleOptions - the options given to `SqbModule.forRoot()`/
  *   `forRootAsync()` (or resolved from its `useFactory`)

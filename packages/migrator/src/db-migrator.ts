@@ -18,86 +18,190 @@ import {
 import { MigrationStatus } from './types.js';
 
 /**
- * How {@link DbMigrator.execute} wraps a run in transactions - see
+ * How {@link DbMigrator.execute} wraps a run in transactions. See
  * {@link DbMigratorOptions.transaction}.
  */
 export type MigrationTransactionMode = 'run' | 'migration' | 'none';
 
 /** Options for {@link DbMigrator.execute}. */
 export interface DbMigratorOptions {
-  /** Target database connection, including `dialect` (required, used to select a {@link MigrationAdapter}) and `driver` (needed only to disambiguate SQLite's `sqlite` vs `sqljs` drivers, which share the same dialect). */
+  /**
+   * The connection to the target database. `connection.dialect` is required
+   * and selects the migration adapter: `'postgres'`, `'oracle'`, `'mysql'`,
+   * `'mariadb'`, `'mssql'` or `'sqlite'`.
+   *
+   * `connection.schema`, when set, is the value of the `$(schema)` script
+   * variable.
+   */
   connection: ClientConfiguration;
-  /** The migrations to apply - either an already-loaded {@link MigrationPackage} or a raw {@link MigrationPackageConfig} (loaded internally via `MigrationPackage.load`). */
+  /**
+   * The migrations to apply: a loaded {@link MigrationPackage}, or a
+   * {@link MigrationPackageConfig} that `execute()` loads with
+   * {@link MigrationPackage.load}.
+   */
   migrationPackage: MigrationPackage | MigrationPackageConfig;
-  /** Schema (or, for dialects with no true schema concept, a table-name prefix) the adapter's bookkeeping tables live under. Defaults to `'__migration'`. */
+  /**
+   * Where the bookkeeping tables live. The migrator keeps the package's
+   * version and status in a summary table and writes one row per task
+   * event to an events table.
+   *
+   * - PostgreSQL, MySQL, MariaDB, SQL Server: the schema (on MySQL and
+   *   MariaDB, the database) of the tables `migration_summary` and
+   *   `migration_events`. It is created if it does not exist. Defaults to
+   *   `'__migration'`.
+   * - Oracle: the schema of the tables `MIGRATION_SUMMARY` and
+   *   `MIGRATION_EVENTS`. The schema must already exist. If not given, the
+   *   tables are created in the current schema.
+   * - SQLite: a prefix of the table names, `<infoSchema>_summary` and
+   *   `<infoSchema>_events`. Defaults to `'__migration'`.
+   */
   infoSchema?: string;
-  /** Additional `$(name)` variables available for substitution in SQL-script tasks, beyond the adapter's own dialect-specific defaults (`$(schema)`, `$(tablespace)`, `$(owner)`). */
+  /**
+   * Extra variables for SQL script tasks. Each `$(name)` in a script is
+   * replaced with the value of `name`. The adapter provides `$(schema)`,
+   * `$(tablespace)` and `$(owner)` with dialect-specific values;
+   * `connection.schema` overrides `$(schema)`, and the values given here
+   * override both.
+   */
   scriptVariables?: Record<string, string>;
-  /** Highest migration version to apply. Migrations above it are skipped; defaults to the package's highest version (apply everything). */
+  /**
+   * The highest migration version to apply. Migrations above it are
+   * skipped. Defaults to the highest version in the package.
+   */
   targetVersion?: number;
   /**
-   * Wraps the run in transactions, so a failure leaves the database as it
-   * was: `'run'` - one transaction for the whole run (every pending
-   * migration, its tasks and the version/event bookkeeping), committed at
-   * the end and rolled back on any error; `'migration'` - one transaction
-   * per migration, so an earlier migration that succeeded stays applied
-   * when a later one fails; `'none'` (the default) - no transaction, each
-   * task is applied as it runs. Needs an adapter whose dialect runs DDL
-   * inside transactions (PostgreSQL, SQLite); MySQL, MariaDB and Oracle
-   * commit implicitly on DDL, so their adapters refuse `'run'` and
-   * `'migration'`. In a transactional run, a script with a statement the
-   * dialect cannot run inside a transaction block (PostgreSQL:
-   * `CREATE INDEX CONCURRENTLY`, `VACUUM`, `CREATE DATABASE`, ...) fails the run
-   * before anything is applied.
+   * How the run is wrapped in transactions, so that a failure leaves the
+   * database as it was:
+   *
+   * - `'run'`: one transaction for the whole run (every pending migration,
+   *   its tasks and the bookkeeping rows). It is committed at the end and
+   *   rolled back on any error.
+   * - `'migration'`: one transaction for each migration. When a later
+   *   migration fails, the earlier ones stay applied.
+   * - `'none'` (the default): no transaction. Each task is applied as it
+   *   runs.
+   *
+   * Only the PostgreSQL and SQLite adapters support `'run'` and
+   * `'migration'`. The MySQL, MariaDB, SQL Server and Oracle adapters refuse
+   * them with a `TypeError`.
+   *
+   * In a transactional run, `execute()` checks the pending script tasks
+   * before it applies anything. A script with a statement that cannot run
+   * inside a transaction block (on PostgreSQL: `CREATE INDEX CONCURRENTLY`,
+   * `VACUUM`, `CREATE DATABASE`, ...) fails the run at that point.
    */
   transaction?: MigrationTransactionMode;
   /**
-   * Runs every pending migration inside one transaction, emitting the same
-   * events as a real run, then rolls back instead of committing - to try a
-   * migration package against a database (say, a restore of production)
-   * without changing it. Resolves like a real run, rejects with the error
-   * a real run would have failed with. Implies `transaction: 'run'`; any
-   * other `transaction` mode is refused.
+   * Runs every pending migration inside one transaction, emits the same
+   * events as a real run, then rolls back instead of committing. Use it to
+   * try a migration package against a database (for example, a restored
+   * copy of production) without changing it. Resolves like a real run, and
+   * rejects with the error a real run would fail with. Implies
+   * `transaction: 'run'`; any other `transaction` mode is refused.
    */
   dryRun?: boolean;
 }
 
 /**
- * Applies a {@link MigrationPackage} to a target database, dispatching to
- * the {@link MigrationAdapter} implementation matching the connection's
- * dialect. Emits `start`, `backup` (only if some migration in the run is
- * flagged `backup: true`), `migration-start`/`migration-finish` per
- * migration, `task-start`/`task-finish` per task, `commit`/`rollback` when
- * a transaction of a transactional run ends (a dry run always ends in
- * `rollback`), `restore` (only if a task fails and a backup had been
- * taken), and `finish` - see `AsyncEventEmitter` from `strict-typed-events`
- * for how to listen.
+ * Applies a {@link MigrationPackage} to a database.
+ *
+ * `DbMigrator` is an `AsyncEventEmitter` from `strict-typed-events`.
+ * Register listeners with `on()`. A listener may be `async`. When
+ * `execute()` emits an event, it calls the listeners in the order they
+ * were registered, then waits until all the promises they returned have
+ * settled before it goes on. The listeners themselves run at the same
+ * time. If a listener throws or rejects, `execute()` rejects with that
+ * error; work that was already committed or stored stays.
+ *
+ * Events:
+ *
+ * | Event | Payload | When |
+ * | --- | --- | --- |
+ * | `start` | none | Once, before the schema lock is taken. |
+ * | `backup` | none | If any migration in the package has `backup: true`. The run then fails, see {@link Migration.backup}. |
+ * | `migration-start` | `{ migration, total, index }` | Before the tasks of a pending migration run. |
+ * | `task-start` | `{ migration, task, total, index }` | Before a task runs. |
+ * | `task-finish` | `{ migration, task, total, index }` | After a task succeeds. |
+ * | `migration-finish` | `{ migration, total, index }` | After all tasks of a migration succeed and the new version is stored. |
+ * | `commit` | none | A transaction of a transactional run was committed. |
+ * | `rollback` | none | A transaction was rolled back: on a failure, or at the end of a dry run. |
+ * | `restore` | none | Only after a failed run that took a backup. No adapter can back up, so it is not emitted in practice. |
+ * | `finish` | none | Once, after a run that succeeded. |
+ *
+ * In the migration events, `total` is the number of migrations in the
+ * package (applied and skipped ones included) and `index` is the 0-based
+ * position of `migration` among them, in version order. In the task
+ * events, `total` is the number of tasks in all migrations of the package
+ * and `index` is the 0-based position of `task` within `migration`.
+ *
+ * A failed task is not an emitter event. It is recorded as an `error` row
+ * in the events table (see {@link MigrationAdapter.Event}), and `execute()`
+ * rejects with the task's error.
+ *
+ * @example
+ * ```ts
+ * import { DbMigrator } from '@sqb/migrator';
+ *
+ * const migrator = new DbMigrator();
+ * migrator.on('task-start', ({ task }) => console.log('Running', task.title));
+ *
+ * await migrator.execute({
+ *   connection: { dialect: 'postgres', database: 'my_database' },
+ *   migrationPackage: {
+ *     name: 'my-app',
+ *     baseDir: import.meta.dirname,
+ *     migrations: ['migrations/**'],
+ *   },
+ * });
+ * ```
  */
+// The per-event payload scales differ (migration index over the whole
+// package; task total over the package but task index within the
+// migration). Documented as the code does it.
 export class DbMigrator extends AsyncEventEmitter {
   declare protected adapter: MigrationAdapter;
 
   /**
-   * Loads the migration package (if not already loaded), validates
-   * `options.targetVersion` against the package's version range, then
-   * acquires the dialect adapter's schema lock and applies every
-   * migration from the adapter's currently tracked version up to the
-   * target version, in order - each task within a migration runs in
-   * sequence, with a `writeEvent` bookkeeping entry logged before and
-   * after (or instead of, on failure). The tracked version is only
-   * advanced after all of a migration's tasks succeed, so a later run
-   * resumes from the last fully-applied migration rather than a partially
-   * applied one. With `options.transaction` set, the run (or each
-   * migration) is wrapped in a transaction and rolled back on failure - the
-   * failure is then recorded in the event log after the rollback, so it
-   * does not vanish with it; with `options.dryRun`, the run's transaction
-   * is rolled back on success too. If any task throws and the run included
-   * a migration flagged `backup: true`, the adapter's `restoreDatabase()`
-   * is invoked before the error propagates. The schema lock and connection
-   * are always released, whether the run succeeds or fails.
+   * Applies the pending migrations of a package to the database described
+   * by `options.connection`.
    *
-   * @throws {@link TypeError} if `options.connection.dialect` is missing, or is a dialect with no registered adapter; if `options.transaction` is a mode the adapter does not support, or `options.dryRun` is combined with a `transaction` mode other than `'run'`
-   * @throws {@link Error} if `options.targetVersion` is lower than the package's minimum migration version, or if the adapter's currently tracked version is more than one below that minimum (meaning some earlier migration was never applied); in a transactional run, if a pending script has a statement that cannot run inside a transaction block
-   * @returns `true` once every applicable migration has been applied (or, in a dry run, rolled back)
+   * The steps:
+   *
+   * 1. Loads the package if a {@link MigrationPackageConfig} was given.
+   * 2. Connects through the adapter for `connection.dialect`, creates the
+   *    bookkeeping tables if they are missing, and reads the version the
+   *    database is at.
+   * 3. Takes a lock, so that a second run of the same package waits.
+   * 4. Runs each migration whose version is above the database's version
+   *    and not above the target version, in version order. Within a
+   *    migration, the tasks run one after another. A `started` row is
+   *    written to the events table before each task, and a `success` or
+   *    `error` row after it.
+   * 5. Stores the migration's version once all of its tasks succeed. A later
+   *    run continues after the last migration that was applied completely.
+   *
+   * With `options.transaction`, the run (or each migration) runs in a
+   * transaction that is rolled back on failure. The `error` row is then
+   * written after the rollback, so it is kept; a dry run writes no `error`
+   * row. The lock and the connection are released whether the run
+   * succeeds or fails.
+   *
+   * @param options - The connection, the package and how to run it.
+   * @returns `true` when every pending migration up to the target version
+   *   has been applied (in a dry run: applied and rolled back).
+   * @throws TypeError If `connection.dialect` is missing or has no migration
+   *   adapter; if `options.transaction` is `'run'` or `'migration'` and the
+   *   adapter does not support transactions; if `options.dryRun` is combined
+   *   with a `transaction` mode other than `'run'`.
+   * @throws Error If `targetVersion` is lower than the lowest version in the
+   *   package; if the database's version is more than one below that lowest
+   *   version (an earlier migration was never applied); in a transactional
+   *   run, if a pending script has a statement that cannot run inside a
+   *   transaction block; if any migration in the package has
+   *   `backup: true` ("Database backup is not supported by" followed by the
+   *   adapter class name).
+   * @throws The error a task throws (a SQL error, a rejected custom `fn`,
+   *   ...), after the `error` row is written.
    */
   async execute(options: DbMigratorOptions): Promise<boolean> {
     if (!options.connection.dialect)
@@ -191,9 +295,9 @@ export class DbMigrator extends AsyncEventEmitter {
     const dryRun = !!options.dryRun;
     const transactionMode: MigrationTransactionMode =
       options.transaction ?? (dryRun ? 'run' : 'none');
-    /** Whether `backupDatabase()` succeeded, so that there is a backup to restore. */
+    // Whether `backupDatabase()` succeeded, so that there is a backup to restore.
     let backupTaken = false;
-    /** Whether a transaction this run began is open. */
+    // Whether a transaction this run began is open.
     let inTransaction = false;
     const rollback = async () => {
       inTransaction = false;
