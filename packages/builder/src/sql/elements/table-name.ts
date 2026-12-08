@@ -2,11 +2,7 @@ import { SerializationType } from '../../enums.js';
 import { SqlElement } from '../../serializable.js';
 import { SerializeContext } from '../../serialize-context.js';
 
-/**
- * A `[schema.]table [alias]` table reference, used in `FROM`/`JOIN` clauses
- * and as an `INSERT`/`UPDATE`/`DELETE` target. Construct via the exported
- * {@link TableName} factory rather than this class directly.
- */
+// Implementation class behind the exported `TableName`; the docs are on `export interface TableName`.
 class TableNameClass extends SqlElement {
   /** The schema name, if the reference was qualified with one. */
   schema?: string;
@@ -14,14 +10,14 @@ class TableNameClass extends SqlElement {
   table?: string;
   /** The table's alias, if any. */
   alias?: string;
-  /** Optimizer hints to render alongside the table name (dialect-specific; a plain serializer emits none). */
+  /** Optimizer hints for the table. Only a dialect serializer writes them; without one they are left out. */
   optimizerHint?: TableName.OptimizerHint[];
 
   get _type(): SerializationType {
     return SerializationType.TABLE_NAME;
   }
 
-  /** Serializes as `[schema.]table [alias]`. */
+  /** Writes `[schema.]table [alias]`. Called by `generate()`. */
   _serialize(ctx: SerializeContext): string {
     return ctx.serialize(
       this._type,
@@ -39,17 +35,30 @@ class TableNameClass extends SqlElement {
   }
 }
 
+/** Call and construct signatures of {@link TableName}. */
 export interface TableNameCtor {
+  /**
+   * Creates a table reference.
+   *
+   * @param tableName - A `[schema.]table [[as] alias]` string, or a {@link TableName.Args} object.
+   * @throws TypeError If the string is not in that format.
+   */
   new (tableName: string | TableName.Args): TableName;
+  /**
+   * Creates a table reference.
+   *
+   * @param tableName - A `[schema.]table [[as] alias]` string, or a {@link TableName.Args} object.
+   * @throws TypeError If the string is not in that format.
+   */
   (tableName: string | TableName.Args): TableName;
+  /** @internal */
   prototype: TableName;
 }
 
 /**
  * Creates a table reference. Callable with or without `new`.
  *
- * @param tableName - Either a `[schema.]table [as alias]` string, or a {@link TableName.Args} object.
- * @throws {@link TypeError} If the string form doesn't match the expected table name format.
+ * @see {@link TableNameCtor} for the parameters.
  */
 export const TableName = function (
   this: TableName,
@@ -96,10 +105,29 @@ export const TableName = function (
 TableName.prototype = TableNameClass.prototype;
 TableName.prototype.constructor = TableName;
 
+/**
+ * A table reference, written as `[schema.]table [alias]`. Used in `FROM` and
+ * `JOIN` clauses and as the target of {@link Insert}, {@link Update} and
+ * {@link Delete}.
+ *
+ * The table strings that the query builders take are turned into `TableName`
+ * elements. Create one yourself with {@link TableName}, with or without
+ * `new`, to pass an optimizer hint.
+ *
+ * @example
+ * ```ts
+ * TableName('customers');
+ * TableName('sales.customers c'); // schema "sales", table "customers", alias "c"
+ * TableName({ schema: 'sales', table: 'customers', alias: 'c' });
+ *
+ * Select().from('sales.customers c').generate().sql;
+ * // select * from sales.customers c
+ * ```
+ */
 export interface TableName extends TableNameClass {}
 
 export namespace TableName {
-  /** A single dialect-specific optimizer hint attached to a table reference. */
+  /** An optimizer hint of a table reference. */
   export interface OptimizerHint {
     /** The hint text. */
     hint: string;
@@ -107,7 +135,7 @@ export namespace TableName {
     dialect?: string[];
   }
 
-  /** Structured form of the arguments accepted by the {@link TableName} factory. */
+  /** The object form of the {@link TableName} argument. */
   export interface Args {
     /** The schema name, if qualified. */
     schema?: string;
@@ -115,7 +143,10 @@ export namespace TableName {
     table: string;
     /** The table's alias, if any. */
     alias?: string;
-    /** Optimizer hint(s); a bare string/string-array is wrapped into `{ hint }` with no dialect restriction. */
+    /**
+     * An optimizer hint: a string, which applies to every dialect, or a
+     * `{ hint, dialect? }` object.
+     */
     optimizerHint?: string | string[] | OptimizerHint | OptimizerHint[];
   }
 }

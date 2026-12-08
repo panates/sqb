@@ -21,13 +21,12 @@ import type {
 } from './sql/index.js';
 
 /**
- * Type guard checking whether `value` implements {@link SqlElement} (i.e.
- * has a callable `_serialize` method), optionally narrowed further to a
- * specific {@link SerializationType}. This is the primitive every other type
- * guard in this file is built on.
+ * Tells whether a value is a {@link SqlElement}: an object with a
+ * `_serialize()` method.
  *
  * @param value - The value to test.
- * @param type - If given, also requires `value._type` to match this exact {@link SerializationType}.
+ * @param type - When given, the element's `_type` must also be this {@link SerializationType}.
+ * @returns `true` when `value` is such an element.
  */
 export function isSqlElement(
   value: any,
@@ -42,12 +41,18 @@ export function isSqlElement(
 }
 
 /* Backward compatibility */
+/**
+ * Former name of {@link isSqlElement}.
+ *
+ * @deprecated Use {@link isSqlElement}.
+ */
 export const isSerializable = isSqlElement;
 
 /**
- * Type guard checking whether `value` is a {@link Query} (any of
- * `Select`/`Insert`/`Update`/`Delete`/`Union`) rather than a smaller SQL
- * element such as an operator or column reference.
+ * Tells whether a value is a {@link Query}: a `Select`, `Insert`, `Update`,
+ * `Delete` or `Union`.
+ *
+ * @param value - The value to test.
  */
 export function isQuery(value: any): value is Query {
   return (
@@ -112,7 +117,7 @@ export function isCompOperator(value: any): value is CompOperator {
   return isSqlElement(value, SerializationType.COMPARISON_EXPRESSION);
 }
 
-/** Type guard for a {@link Not} negation expression. */
+/** Type guard for a {@link Not} negation. */
 export function isNot(value: any): value is CompOperator {
   return isSqlElement(value, SerializationType.NEGATIVE_EXPRESSION);
 }

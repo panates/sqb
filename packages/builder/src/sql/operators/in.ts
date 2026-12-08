@@ -4,13 +4,12 @@ import { SerializeContext } from '../../serialize-context.js';
 import { isSqlElement } from '../../type-guards.js';
 import { CompOperator } from './comp-operator.js';
 
-/** An `IN (...)` membership comparison. Construct via the exported {@link In} factory rather than this class directly. */
+// Implementation class behind the exported `In`; the docs are on `export interface In`.
 class InClass extends CompOperator {
   /**
-   * Serializes as `<left> in (<list>)`, with one exception: an empty list
-   * serializes as the self-contained literal `1=0` (`IN ()` is invalid SQL,
-   * and always false anyway), or `1=1` for {@link NotIn} (always true) -
-   * see the inline comment for why this can't just drop the condition.
+   * Writes the comparison as `<left> in (<list>)`. An empty list is written
+   * as `1=0` (always false), or `1=1` for {@link NotIn} (always true),
+   * because `IN ()` is not valid SQL. Called by `generate()`.
    */
   _serialize(ctx: SerializeContext): string {
     if (Array.isArray(this._right) && !this._right.length) {
@@ -24,18 +23,32 @@ class InClass extends CompOperator {
   }
 }
 
+/** Call and construct signatures of {@link In}. */
 export interface InCtor {
+  /**
+   * Creates a `IN` comparison.
+   *
+   * @param left - The left operand: a column name, optionally followed by `[]` to mark an array column, or a {@link SqlElement}.
+   * @param right - The values, or a {@link SqlElement} such as a sub-query. A single value that is not an array is wrapped in one.
+   * @throws TypeError If `left` is a string that does not start with a column name.
+   */
   new (left: string | SqlElement, right: any[] | SqlElement): In;
+  /**
+   * Creates a `IN` comparison.
+   *
+   * @param left - The left operand: a column name, optionally followed by `[]` to mark an array column, or a {@link SqlElement}.
+   * @param right - The values, or a {@link SqlElement} such as a sub-query. A single value that is not an array is wrapped in one.
+   * @throws TypeError If `left` is a string that does not start with a column name.
+   */
   (left: string | SqlElement, right: any[] | SqlElement): In;
+  /** @internal */
   prototype: In;
 }
 
 /**
- * Creates an `IN (...)` membership comparison. Callable with or without `new`.
+ * Creates a `IN (...)` comparison. Callable with or without `new`.
  *
- * @param left - A `field[]` expression string (`[]` suffix marks it as an array field), or a {@link SqlElement}.
- * @param right - The candidate values, or a {@link SqlElement} (e.g. a sub-`Select`); a non-array, non-`SqlElement` value is wrapped into a single-element array.
- * @throws {@link TypeError} If `left` is a string that doesn't match the expected expression format.
+ * @see {@link InCtor} for the parameters.
  */
 export const In = function (this: In, left: string | SqlElement, right: any[]) {
   if (!(this instanceof In)) return new In(left, right);
@@ -55,4 +68,20 @@ export const In = function (this: In, left: string | SqlElement, right: any[]) {
 In.prototype = InClass.prototype;
 In.prototype.constructor = In;
 
+/**
+ * A `IN (...)` list comparison, written as `left in (values)`. An empty
+ * list is written as `1=0` (always false).
+ *
+ * Create one with {@link In}, with or without `new`. In a plain-object
+ * condition, use the key `'column in'`, or the bare column name with an array value.
+ *
+ * @example
+ * ```ts
+ * Select().from('customers').where(In('id', [1, 2, 3]));
+ * // select * from customers where id in (1,2,3)
+ *
+ * Select().from('customers').where({ age: [18, 19], 'status in': ['active', 'trial'] });
+ * // select * from customers where age in (18,19) and status in ('active','trial')
+ * ```
+ */
 export interface In extends InClass {}

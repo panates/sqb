@@ -2,12 +2,11 @@ import { SerializationType } from '../../enums.js';
 import { SqlElement } from '../../serializable.js';
 import { SerializeContext } from '../../serialize-context.js';
 
-/**
- * A `MAX(expr)` aggregate expression. Construct via the exported
- * {@link Max} factory rather than this class directly.
- */
+// Implementation class behind the exported `Max`; the docs are on `export interface Max`.
 class MaxClass extends SqlElement {
+  /** @internal */
   _expression: any;
+  /** @internal */
   _alias?: string;
 
   get _type(): SerializationType {
@@ -15,16 +14,18 @@ class MaxClass extends SqlElement {
   }
 
   /**
-   * Sets an alias for this expression when used as a `SELECT` column.
+   * Sets the alias, written after the expression when it is a column of a
+   * {@link Select}.
+   *
+   * @param alias - The column alias.
+   * @returns This expression, for chaining.
    */
   as(alias: string): this {
     this._alias = alias;
     return this;
   }
 
-  /**
-   * Serializes as `max(expr)`, or an empty string if no expression was given.
-   */
+  /** Writes the expression, or nothing when it has no argument. Called by `generate()`. */
   _serialize(ctx: SerializeContext): string {
     if (!this._expression) return '';
     const q = ctx.anyToSQL(this._expression);
@@ -37,16 +38,28 @@ class MaxClass extends SqlElement {
   }
 }
 
+/** Call and construct signatures of {@link Max}. */
 export interface MaxCtor {
+  /**
+   * Creates a `MAX` aggregate.
+   *
+   * @param expression - The argument: a value or an SQL element. A string is written as a string literal, so wrap a column name in {@link Field}.
+   */
   new (expression: any): Max;
+  /**
+   * Creates a `MAX` aggregate.
+   *
+   * @param expression - The argument: a value or an SQL element. A string is written as a string literal, so wrap a column name in {@link Field}.
+   */
   (expression: any): Max;
+  /** @internal */
   prototype: Max;
 }
 
 /**
- * Creates a `MAX(...)` aggregate expression. Callable with or without `new`.
+ * Creates a `MAX` aggregate. Callable with or without `new`.
  *
- * @param expression - The column/expression to aggregate; converted via `ctx.anyToSQL(...)`.
+ * @see {@link MaxCtor} for the parameters.
  */
 export const Max = function (this: Max, expression: any) {
   if (!(this instanceof Max)) return new Max(expression);
@@ -57,4 +70,15 @@ export const Max = function (this: Max, expression: any) {
 Max.prototype = MaxClass.prototype;
 Max.prototype.constructor = Max;
 
+/**
+ * A `MAX` aggregate, written as `max(expr) [alias]`. A string is written as a string literal, so wrap a column name in {@link Field}.
+ *
+ * Create one with {@link Max}, with or without `new`.
+ *
+ * @example
+ * ```ts
+ * Select('country', Max(Field('age')).as('oldest')).from('customers').groupBy('country');
+ * // select country, max(age) oldest from customers group by country
+ * ```
+ */
 export interface Max extends MaxClass {}

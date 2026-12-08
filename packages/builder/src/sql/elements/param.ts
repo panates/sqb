@@ -3,17 +3,13 @@ import { SqlElement } from '../../serializable.js';
 import { SerializeContext } from '../../serialize-context.js';
 import type { ParamOptions } from '../../types.js';
 
-/**
- * A named bind parameter placeholder (serializes as `:name`). Its value is
- * looked up from `GenerateOptions.params`/`Query.values(...)` at
- * serialization time and recorded onto the resulting
- * `GenerateResult.params`/`paramOptions`, rather than being inlined as a SQL
- * literal. Construct via the exported {@link Param} factory rather than
- * this class directly.
- */
+// Implementation class behind the exported `Param`; the docs are on `export interface Param`.
 class ParamClass extends SqlElement {
+  /** @internal */
   _name!: string;
+  /** @internal */
   _dataType?: DataType;
+  /** @internal */
   _isArray?: boolean;
 
   get _type(): SerializationType {
@@ -21,9 +17,9 @@ class ParamClass extends SqlElement {
   }
 
   /**
-   * Looks up this parameter's value from `ctx.params`, records it (and its
-   * type/array metadata) onto `ctx.preparedParams`/`ctx.paramOptions`, and
-   * serializes as `:name`.
+   * Reads the value from `ctx.params`, records it and its type in
+   * `ctx.preparedParams` and `ctx.paramOptions`, and writes `:name`.
+   * Called by `generate()`.
    */
   _serialize(ctx: SerializeContext): string {
     const o = {
@@ -66,20 +62,44 @@ class ParamClass extends SqlElement {
   }
 }
 
+/** Call and construct signatures of {@link Param}. */
 export interface ParamCtor {
+  /**
+   * Creates a bind parameter.
+   *
+   * @param arg - The parameter name, or a {@link Param.Args} object.
+   */
   new (arg: string | Param.Args): Param;
+  /**
+   * Creates a bind parameter.
+   *
+   * @param name - The parameter name.
+   * @param dataType - The data type, passed on to the driver in `GenerateResult.paramOptions`.
+   * @param isArray - Whether the value is an array. A single value is then wrapped in an array.
+   */
   new (name: string, dataType?: DataType, isArray?: boolean): Param;
+  /**
+   * Creates a bind parameter.
+   *
+   * @param arg - The parameter name, or a {@link Param.Args} object.
+   */
   (arg: string | Param.Args): Param;
+  /**
+   * Creates a bind parameter.
+   *
+   * @param name - The parameter name.
+   * @param dataType - The data type, passed on to the driver in `GenerateResult.paramOptions`.
+   * @param isArray - Whether the value is an array. A single value is then wrapped in an array.
+   */
   (name: string, dataType?: DataType, isArray?: boolean): Param;
+  /** @internal */
   prototype: Param;
 }
 
 /**
- * Creates a named bind parameter placeholder. Callable with or without
- * `new`, accepting either a single {@link Param.Args} object, or positional
- * `(name, dataType?, isArray?)` arguments.
+ * Creates a named bind parameter. Callable with or without `new`.
  *
- * @param varArgs - Either `[{ name, dataType?, isArray? }]` or `[name, dataType?, isArray?]`.
+ * @see {@link ParamCtor} for the parameters.
  */
 export const Param = function (this: Param, ...varArgs: any[]) {
   let args: Param.Args;
@@ -102,6 +122,30 @@ export const Param = function (this: Param, ...varArgs: any[]) {
 Param.prototype = ParamClass.prototype;
 Param.prototype.constructor = Param;
 
+/**
+ * A named bind parameter, written as `:name`.
+ *
+ * At `generate()` time the value is read from `generate({ params })` and from
+ * {@link Query.values}, and returned in `GenerateResult.params` together with
+ * its data type in `GenerateResult.paramOptions`. A missing value is bound as
+ * `null`. A dialect may write the placeholder in its own form, such as `$1`.
+ *
+ * Create one with {@link Param}, with or without `new`.
+ *
+ * @example
+ * ```ts
+ * Param('id');
+ * Param('id', DataType.INTEGER, false);
+ * Param({ name: 'id', dataType: DataType.INTEGER });
+ *
+ * const result = Select()
+ *   .from('customers')
+ *   .where(Eq('id', Param('id')))
+ *   .generate({ params: { id: 1 } });
+ * result.sql; // select * from customers where id = :id
+ * result.params; // { id: 1 }
+ * ```
+ */
 export interface Param extends ParamClass {}
 
 export namespace Param {

@@ -2,13 +2,11 @@ import { SerializationType } from '../../enums.js';
 import { SqlElement } from '../../serializable.js';
 import { SerializeContext } from '../../serialize-context.js';
 
-/**
- * A `COALESCE(expr1, expr2, ...)` expression, returning the first non-null
- * argument. Construct via the exported {@link Coalesce} factory rather than
- * this class directly.
- */
+// Implementation class behind the exported `Coalesce`; the docs are on `export interface Coalesce`.
 class CoalesceClass extends SqlElement {
+  /** @internal */
   _expressions!: any[];
+  /** @internal */
   _alias?: string;
 
   get _type(): SerializationType {
@@ -16,17 +14,18 @@ class CoalesceClass extends SqlElement {
   }
 
   /**
-   * Sets an alias for this expression when used as a `SELECT` column.
+   * Sets the alias, written after the expression when it is a column of a
+   * {@link Select}.
+   *
+   * @param alias - The column alias.
+   * @returns This expression, for chaining.
    */
   as(alias: string): this {
     this._alias = alias;
     return this;
   }
 
-  /**
-   * Serializes as `coalesce(expr1, expr2, ...)`, or an empty string if no
-   * expressions were given.
-   */
+  /** Writes the expression, or nothing when it has no arguments. Called by `generate()`. */
   _serialize(ctx: SerializeContext): string {
     if (!this._expressions.length) return '';
     const q = {
@@ -49,16 +48,28 @@ class CoalesceClass extends SqlElement {
   }
 }
 
+/** Call and construct signatures of {@link Coalesce}. */
 export interface CoalesceCtor {
+  /**
+   * Creates a `COALESCE` expression.
+   *
+   * @param expressions - The arguments, in order: values or SQL elements. A string is written as a string literal, so wrap a column name in {@link Field}.
+   */
   new (...expressions: any[]): Coalesce;
+  /**
+   * Creates a `COALESCE` expression.
+   *
+   * @param expressions - The arguments, in order: values or SQL elements. A string is written as a string literal, so wrap a column name in {@link Field}.
+   */
   (...expressions: any[]): Coalesce;
+  /** @internal */
   prototype: Coalesce;
 }
 
 /**
- * Creates a `COALESCE(...)` expression. Callable with or without `new`.
+ * Creates a `COALESCE` expression. Callable with or without `new`.
  *
- * @param expressions - The candidate expressions/values, in order; each is converted via `ctx.anyToSQL(...)`.
+ * @see {@link CoalesceCtor} for the parameters.
  */
 export const Coalesce = function (this: Coalesce, ...expressions: any[]) {
   if (!(this instanceof Coalesce)) return new Coalesce(...expressions);
@@ -69,4 +80,17 @@ export const Coalesce = function (this: Coalesce, ...expressions: any[]) {
 Coalesce.prototype = CoalesceClass.prototype;
 Coalesce.prototype.constructor = Coalesce;
 
+/**
+ * A `COALESCE` expression, written as `coalesce(expr1, expr2, ...) [alias]`: the
+ * first argument that is not null. A string is written as a string literal, so wrap a column name in {@link Field}.
+ *
+ * Create one with {@link Coalesce}, with or without `new`.
+ *
+ * @example
+ * ```ts
+ * Select(Coalesce(Field('nick_name'), Field('given_name'), 'Unnamed').as('name'))
+ *   .from('customers');
+ * // select coalesce(nick_name, given_name, 'Unnamed') name from customers
+ * ```
+ */
 export interface Coalesce extends CoalesceClass {}

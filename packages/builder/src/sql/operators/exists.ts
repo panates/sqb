@@ -5,13 +5,9 @@ import type { Raw } from '../elements/index.js';
 import type { Select } from '../select.js';
 import { CompOperator } from './comp-operator.js';
 
-/**
- * An `EXISTS (subquery)` comparison (a single-operand check, unlike most
- * `CompOperator` subclasses). Construct via the exported {@link Exists}
- * factory rather than this class directly.
- */
+// Implementation class behind the exported `Exists`; the docs are on `export interface Exists`.
 class ExistsClass extends CompOperator {
-  /** Serializes as `exists <subquery>`, or an empty string if the sub-query serialized to nothing. */
+  /** Writes the check as `exists <subquery>`. Called by `generate()`. */
   _serialize(ctx: SerializeContext): string {
     const left = this.__serializeItem(ctx, this._left);
     if (this._isArray) left.isArray = true;
@@ -23,23 +19,39 @@ class ExistsClass extends CompOperator {
     return this.__serialize(ctx, o);
   }
 
-  /** Default fallback: `<symbol> <left.expression>`. */
+  /**
+   * Default fallback: `<symbol> <left.expression>`.
+   * @internal
+   */
   __defaultSerialize(ctx: SerializeContext, o: any) {
     return o.left.expression ? o.symbol + ' ' + o.left.expression : '';
   }
 }
 
+/** Call and construct signatures of {@link Exists}. */
 export interface ExistsCtor {
+  /**
+   * Creates a `EXISTS` check.
+   *
+   * @param query - The sub-query, as a {@link Select} or a {@link Raw}.
+   * @throws TypeError If `query` is not a `Select` or a `Raw`.
+   */
   new (query: Select | Raw): Exists;
+  /**
+   * Creates a `EXISTS` check.
+   *
+   * @param query - The sub-query, as a {@link Select} or a {@link Raw}.
+   * @throws TypeError If `query` is not a `Select` or a `Raw`.
+   */
   (query: Select | Raw): Exists;
+  /** @internal */
   prototype: Exists;
 }
 
 /**
- * Creates an `EXISTS (subquery)` comparison. Callable with or without `new`.
+ * Creates a `EXISTS` check. Callable with or without `new`.
  *
- * @param query - The sub-query (or {@link Raw} expression) to check for row existence.
- * @throws {@link TypeError} If `query` isn't a `Select` or `Raw`.
+ * @see {@link ExistsCtor} for the parameters.
  */
 export const Exists = function (this: Exists, query: Select | Raw) {
   if (!(this instanceof Exists)) return new Exists(query);
@@ -54,4 +66,25 @@ export const Exists = function (this: Exists, query: Select | Raw) {
 Exists.prototype = ExistsClass.prototype;
 Exists.prototype.constructor = Exists;
 
+/**
+ * A `EXISTS` check on a sub-query, written as `exists (subquery)`. A
+ * {@link Select} is put in parentheses; a {@link Raw} is written as it is,
+ * so include the parentheses in its text.
+ *
+ * Create one with {@link Exists}, with or without `new`. In a plain-object
+ * condition, use the key `exists` with a `Select` value.
+ *
+ * @example
+ * ```ts
+ * const hasOrders = Select()
+ *   .from('orders')
+ *   .where(Eq('customer_id', Field('customers.id')));
+ *
+ * Select().from('customers').where(Exists(hasOrders));
+ * // select * from customers where exists (select * from orders where customer_id = customers.id)
+ *
+ * Select().from('customers').where({ exists: Select().from('orders') });
+ * // select * from customers where exists (select * from orders)
+ * ```
+ */
 export interface Exists extends ExistsClass {}

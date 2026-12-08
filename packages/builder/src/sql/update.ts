@@ -10,14 +10,13 @@ import { Query } from './query.js';
 import { ReturningQuery } from './returning-query.js';
 import type { Select } from './select.js';
 
-/**
- * An `UPDATE ... SET ...` query builder, extending {@link ReturningQuery}
- * for `.returning(...)` support. Construct via the exported {@link Update}
- * factory rather than this class directly.
- */
+// Implementation class behind the exported `Update`; the docs are on `export interface Update`.
 class UpdateClass extends ReturningQuery {
+  /** @internal */
   _table!: TableName | Raw;
+  /** @internal */
   _input: any;
+  /** @internal */
   _where?: LogicalOperator;
 
   get _type(): SerializationType {
@@ -25,10 +24,15 @@ class UpdateClass extends ReturningQuery {
   }
 
   /**
-   * Adds conditions to the `WHERE` clause, combined with the existing
-   * conditions (and each other) using `AND`.
+   * Adds conditions to the `WHERE` clause. All conditions, from every call,
+   * are joined with `AND`.
    *
-   * @param operator - One or more {@link Operator}/{@link Raw} instances, or a plain object condition resolved via {@link OperatorsMap}.
+   * @param operator - Operator elements, {@link Raw} elements, or
+   * plain-object conditions such as `{ 'id >': 5 }`. See
+   * {@link LogicalOperator} for the object form.
+   * @returns This query, for chaining.
+   * @throws TypeError If a condition is not valid; see {@link LogicalOperator.add}.
+   * @throws Error If an object key names an unknown operator.
    */
   where(...operator: any[]): this {
     this._where = this._where || new And();
@@ -36,9 +40,7 @@ class UpdateClass extends ReturningQuery {
     return this;
   }
 
-  /**
-   * Serializes this query into an `update ... set ...` statement.
-   */
+  /** Writes the `update ... set ...` statement. Called by `generate()`. */
   _serialize(ctx: SerializeContext): string {
     const o = {
       table: this._table._serialize(ctx),
@@ -91,31 +93,38 @@ class UpdateClass extends ReturningQuery {
   }
 }
 
+/** Call and construct signatures of {@link Update}. */
 export interface UpdateCtor {
+  /**
+   * Creates an `UPDATE` query.
+   *
+   * @param tableName - The table, as a `[schema.]table [alias]` string, a {@link TableName} or a {@link Raw}.
+   * @param input - The new values: an object of column names and values.
+   * @throws TypeError If `tableName` is not a non-empty string, a `TableName` or a `Raw`, or `input` is missing, an array, or not an object.
+   */
   new (
     tableName: string | TableName | Raw,
     input: Record<string, any> | Select | Raw,
   ): Update;
+  /**
+   * Creates an `UPDATE` query.
+   *
+   * @param tableName - The table, as a `[schema.]table [alias]` string, a {@link TableName} or a {@link Raw}.
+   * @param input - The new values: an object of column names and values.
+   * @throws TypeError If `tableName` is not a non-empty string, a `TableName` or a `Raw`, or `input` is missing, an array, or not an object.
+   */
   (
     tableName: string | TableName | Raw,
     input: Record<string, any> | Select | Raw,
   ): Update;
+  /** @internal */
   prototype: Update;
 }
 
 /**
  * Creates an `UPDATE` query builder. Callable with or without `new`.
  *
- * @param tableName - The target table name, {@link TableName}, or a {@link Raw} expression.
- * @param input - A plain object of column-name/value pairs to set.
- * @throws {@link TypeError} If `tableName` isn't a string, `TableName`, or `Raw`, or `input` isn't a plain object, `Select`, or `Raw`.
- *
- * @example
- * ```ts
- * Update('users', { active: false })
- *   .where({ id: 5 })
- *   .generate({ dialect: 'postgres' });
- * ```
+ * @see {@link UpdateCtor} for the parameters.
  */
 export const Update = function (
   this: Update,
@@ -157,4 +166,22 @@ export const Update = function (
 Update.prototype = UpdateClass.prototype;
 Update.prototype.constructor = Update;
 
+/**
+ * An `UPDATE` query builder, written as
+ * `update <table> set <column> = <value>, ... [where ...] [returning ...]`. The
+ * new values come from an object of column names and values.
+ *
+ * Values are written as literals, or as {@link Param} placeholders. With
+ * `generate({ strictParams: true })` strings, numbers, booleans, bigints and
+ * arrays become generated bind parameters instead. Add a `RETURNING` clause with
+ * {@link ReturningQuery.returning | returning()}.
+ *
+ * Create one with {@link Update}, with or without `new`.
+ *
+ * @example
+ * ```ts
+ * Update('customers', { id: 2, name: 'aaa' }).where(Eq('id', 1)).generate().sql;
+ * // update customers set id = 2, name = 'aaa' where id = 1
+ * ```
+ */
 export interface Update extends UpdateClass {}

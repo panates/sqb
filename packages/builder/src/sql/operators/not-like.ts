@@ -2,31 +2,45 @@ import { OperatorType } from '../../enums.js';
 import { SqlElement } from '../../serializable.js';
 import { Like, type LikeOptions } from './like.js';
 
-/** A `NOT LIKE` comparison. Construct via the exported {@link NotLike} factory rather than this class directly. */
+// Implementation class behind the exported `NotLike`; the docs are on `export interface NotLike`.
 class NotLikeClass extends Like {}
 
+/** Call and construct signatures of {@link NotLike}. */
 export interface NotLikeCtor {
+  /**
+   * Creates a `NOT LIKE` comparison.
+   *
+   * @param left - The left operand: a column name, optionally followed by `[]` to mark an array column, or a {@link SqlElement}.
+   * @param right - The pattern, such as `'john%'`, or a {@link SqlElement}.
+   * @param options - Options. `escape` sets the escape character of the pattern.
+   * @throws TypeError If `left` is a string that does not start with a column name, or `options.escape` is not a single character.
+   */
   new (
     left: string | SqlElement,
     right?: string | SqlElement,
     options?: LikeOptions,
   ): NotLike;
+  /**
+   * Creates a `NOT LIKE` comparison.
+   *
+   * @param left - The left operand: a column name, optionally followed by `[]` to mark an array column, or a {@link SqlElement}.
+   * @param right - The pattern, such as `'john%'`, or a {@link SqlElement}.
+   * @param options - Options. `escape` sets the escape character of the pattern.
+   * @throws TypeError If `left` is a string that does not start with a column name, or `options.escape` is not a single character.
+   */
   (
     left: string | SqlElement,
     right?: string | SqlElement,
     options?: LikeOptions,
   ): NotLike;
+  /** @internal */
   prototype: NotLike;
 }
 
 /**
- * Creates a `NOT LIKE` comparison (`left not like right`). Callable with or
- * without `new`.
+ * Creates a `NOT LIKE` pattern comparison. Callable with or without `new`.
  *
- * @param left - A `field[]` expression string (`[]` suffix marks it as an array field), or a {@link SqlElement}.
- * @param right - The pattern to match against, or a {@link SqlElement}.
- * @param options - `escape` sets the pattern's escape character (see {@link LikeOptions}).
- * @throws {@link TypeError} If `left` is a string that doesn't match the expected expression format, or `options.escape` is not a single character.
+ * @see {@link NotLikeCtor} for the parameters.
  */
 export const NotLike = function (
   this: NotLike,
@@ -43,4 +57,21 @@ export const NotLike = function (
 NotLike.prototype = NotLikeClass.prototype;
 NotLike.prototype.constructor = NotLike;
 
+/**
+ * A `NOT LIKE` pattern comparison, written as `left not like right`, followed by
+ * `escape '<char>'` when {@link LikeOptions.escape} is set.
+ *
+ * Create one with {@link NotLike}, with or without `new`. In a plain-object
+ * condition, use the key `'column !like'`, `'column notLike'` or `'column nlike'`. The object form cannot set an escape
+ * character.
+ *
+ * @example
+ * ```ts
+ * Select().from('customers').where(NotLike('name', 'John%'));
+ * // select * from customers where name not like 'John%'
+ *
+ * Select().from('customers').where({ 'name !like': 'John%' });
+ * // select * from customers where name not like 'John%'
+ * ```
+ */
 export interface NotLike extends NotLikeClass {}

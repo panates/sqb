@@ -10,15 +10,7 @@ import type {
   ParamOptions,
 } from './types.js';
 
-/**
- * Carries all per-`generate()`-call state through the serialization of a
- * query tree: the effective {@link GenerateOptions}, the accumulating bind
- * parameters/metadata, and the low-level value-to-SQL conversion helpers
- * every {@link SqlElement} calls into via `ctx.anyToSQL(...)` /
- * `ctx.serialize(...)`. One instance is created per `Query.generate()` call
- * and threaded through the whole `_serialize()` call tree.
- */
-/**
+/*
  * Rewrites an ISO-8601 date-time into the literal shape {@link
  * SerializeContext.dateToSQL} produces: a space in place of the `T`, and
  * milliseconds padded to three digits, left out when they are zero. With
@@ -42,12 +34,20 @@ function normalizeIsoLiteral(iso: string, keepOffset?: boolean): string {
   return out;
 }
 
+/**
+ * The state of one {@link Query.generate | generate()} call, passed to every
+ * element while the query is written: the {@link GenerateOptions}, the bind
+ * parameters collected so far, and the helpers that write values as SQL.
+ *
+ * `generate()` creates it. Dialect authors meet it in
+ * {@link SerializerExtension.serialize} and {@link SqlElement._serialize};
+ * other code does not need it.
+ */
 export class SerializeContext implements GenerateOptions {
   /**
-   * Built-in ANSI-ish reserved words that get double-quoted when they appear
-   * as a bare identifier (column/table/alias name) - see
-   * {@link SerializeContext.isReservedWord}. A dialect extension can extend
-   * this set further via `SerializerExtension.isReservedWord`.
+   * The built-in reserved words. A column name or alias that is one of them
+   * is double-quoted; see {@link SerializeContext.isReservedWord}. A dialect
+   * adds its own words with {@link SerializerExtension.isReservedWord}.
    */
   readonly reservedWords = new Set([
     'schema',
@@ -154,15 +154,18 @@ export class SerializeContext implements GenerateOptions {
    * difference matters for an array: comparing against it means `IN (...)`,
    * one placeholder per element, while a value has to stay bound whole.
    *
-   * {@link CompOperator.__serializeItem} sets this around the operand it
-   * serializes and restores the previous value afterwards, so a nested query
-   * inside an operand does not leak the flag.
+   * A comparison sets it while it writes the operand and restores the
+   * previous value afterwards, so a nested query inside an operand does not
+   * leak the flag.
    */
   inComparisonOperand?: boolean;
 
   /**
-   * @param rootQuery - The query being serialized; retained so nested elements can refer back to it if needed.
-   * @param opts - Initial {@link GenerateOptions}, shallow-copied onto this context.
+   * Creates the context of one `generate()` call. `generate()` does this; you
+   * do not.
+   *
+   * @param rootQuery - The query being generated. Nested elements can read it.
+   * @param opts - The options of the call, copied onto the context.
    */
   constructor(
     readonly rootQuery: Query,
@@ -206,13 +209,7 @@ export class SerializeContext implements GenerateOptions {
     return fallback(this, o);
   }
 
-  /**
-   * Turns a plain value into a generated bind parameter (`P_1`, `P_2`, ...),
-   * registering the value in `params`/`orgParams`. This is how
-   * `strictParams` keeps literal values out of the SQL text - see
-   * {@link isStrictParamValue} for which values qualify in a value
-   * position, and `CompOperator` for comparison operands.
-   *
+  /*
    * The name holds nothing but letters, digits and `_`, because that is all a
    * driver's own named-placeholder support can be relied on to read. It used
    * to be `P$_1`, and the `$` made every query carrying a plain value fail to
@@ -223,6 +220,18 @@ export class SerializeContext implements GenerateOptions {
    * The `$` was there to keep a generated name clear of one a caller chose, so
    * the counter now skips a name that is already taken instead - which also
    * covers a caller whose own `Param` happens to be called `P_1`.
+   */
+  /**
+   * Turns a plain value into a generated bind parameter and adds the value to
+   * `params`. This is how `strictParams` keeps values out of the SQL text;
+   * see {@link isStrictParamValue} for the values it applies to.
+   *
+   * The names are `P_1`, `P_2`, ...; a name that is already in `params` is
+   * skipped.
+   *
+   * @param value - The value to bind.
+   * @param opts - The data type of the value, and whether it is an array.
+   * @returns The {@link Param} element that takes the place of the value.
    */
   toStrictParam(
     value: any,
@@ -245,17 +254,23 @@ export class SerializeContext implements GenerateOptions {
   }
 
   /**
-   * Converts an arbitrary JS value into its SQL literal/expression form:
-   * `null` becomes `null`; an array becomes a parenthesized, comma-joined
-   * list of the converted elements (going through
-   * `SerializationType.ARRAY`, so a dialect can override array literal
-   * syntax); a {@link SqlElement} becomes its own `_serialize()` result
-   * (parenthesized when it's a sub-query or logical operator, so operator
-   * precedence is preserved); a `Date`, string, boolean, or number becomes
-   * the corresponding `*ToSQL()` conversion below, each routed through
-   * `serialize()` so a dialect can override the literal format (e.g. a
-   * different date literal syntax). Anything else is JSON-stringified and
-   * quoted as a string literal.
+   * Writes any value as SQL:
+   *
+   * - `null` and `undefined` as `null`.
+   * - An array as a list in parentheses, `(a,b,c)`, through
+   *   `SerializationType.ARRAY`.
+   * - A {@link SqlElement} as its own SQL, in parentheses when it is a query
+   *   or an {@link And}/{@link Or} group.
+   * - A `Date` or a Temporal value through `SerializationType.DATE_VALUE`, a
+   *   string through `STRING_VALUE`, a boolean through `BOOLEAN_VALUE` and a
+   *   number through `NUMBER_VALUE`, so that a dialect can write its own
+   *   literal.
+   * - Any other object as its JSON text, written as a string literal.
+   * - Any other value, such as a bigint, as it is.
+   *
+   * @param v - The value.
+   * @returns The SQL text.
+   * @throws TypeError If `v` is a Temporal value that has no SQL date meaning; see {@link SerializeContext.temporalToSQL}.
    */
   anyToSQL(v): string {
     if (v == null) return 'null';
@@ -323,44 +338,43 @@ export class SerializeContext implements GenerateOptions {
   }
 
   /**
-   * Default string-literal serializer: wraps `val` in single quotes,
-   * doubling any embedded single quote to escape it (standard SQL string
-   * literal escaping). Overridable per dialect via
+   * Writes a string as a standard SQL literal: in single quotes, with every
+   * single quote doubled. A dialect can replace it through
    * `SerializationType.STRING_VALUE`.
    *
-   * Doubling the quote is the whole job only on a server that reads a
-   * backslash inside a string literal as an ordinary character - which is
-   * standard SQL, and true of PostgreSQL (with
-   * `standard_conforming_strings` on), SQL Server, Oracle and SQLite. MySQL
-   * and MariaDB do not: see {@link backslashEscapedStringToSQL}, which their
-   * dialects use instead.
+   * That is enough on a server that reads a backslash in a literal as an
+   * ordinary character: PostgreSQL (with `standard_conforming_strings` on),
+   * SQL Server, Oracle and SQLite. The MySQL and MariaDB dialects use
+   * {@link backslashEscapedStringToSQL} instead.
+   *
+   * @param val - The string.
+   * @returns The quoted literal.
    */
   stringToSQL(val: string): string {
     return "'" + String(val).replace(/'/g, "''") + "'";
   }
 
   /**
-   * Default boolean-literal serializer: emits the bare SQL keywords `true`/
-   * `false`. Overridable per dialect via `SerializationType.BOOLEAN_VALUE`
-   * (e.g. a dialect without a native boolean type might emit `1`/`0`).
+   * Writes a boolean as `true` or `false`. A dialect can replace it through
+   * `SerializationType.BOOLEAN_VALUE`, for example with `1` and `0`.
+   *
+   * @param val - The value; any truthy value gives `true`.
    */
   booleanToSQL(val: any): string {
     return val ? 'true' : 'false';
   }
 
   /**
-   * Default number-literal serializer: emits the value via string
-   * coercion. Overridable per dialect via `SerializationType.NUMBER_VALUE`.
+   * Writes a number as its string form. A dialect can replace it through
+   * `SerializationType.NUMBER_VALUE`.
+   *
+   * @param val - The number.
    */
   numberToSQL(val: any): string {
     return '' + val;
   }
 
-  /**
-   * Default date-literal serializer: formats `date` as a quoted
-   * `'YYYY-MM-DD'` literal, extended to `'YYYY-MM-DD HH:mm:ss'`, plus
-   * `.SSS` when it carries milliseconds, once it has a time of day.
-   *
+  /*
    * The fields are read with the local getters, not the UTC ones, because a
    * `Date` is taken to carry a wall time: this method and
    * `new Date('2026-03-11T10:33:45')` are inverses, so a wall time read out
@@ -368,22 +382,38 @@ export class SerializeContext implements GenerateOptions {
    * the UTC getters shifted it by the process's offset on every round trip.
    * Every driver this package targets reads such a column the same way -
    * `@sqb/mssql` asks `tedious` for it with `useUTC: false`.
+   */
+  /**
+   * Writes a `Date` as a quoted literal: `'YYYY-MM-DD'` at midnight,
+   * otherwise `'YYYY-MM-DD HH:mm:ss'`, plus `.SSS` when it has milliseconds.
    *
-   * Overridable per dialect via `SerializationType.DATE_VALUE` (most
-   * dialects need a dialect-specific date/timestamp literal syntax).
+   * The date is read in the local time zone of the process, as a wall time,
+   * so a value read from a column without a time zone and written back does
+   * not change. Most dialects replace this through
+   * `SerializationType.DATE_VALUE` with their own literal.
+   *
+   * @param date - The date.
+   * @returns The quoted literal.
    */
   dateToSQL(date: Date): string {
     return "'" + this.dateToText(date) + "'";
   }
 
-  /** {@link dateToSQL} without the quotes, for a bind value rather than a literal. */
+  /**
+   * The text of {@link SerializeContext.dateToSQL} without the quotes, for a
+   * bind value rather than a literal.
+   *
+   * @param date - The date.
+   */
   dateToText(date: Date): string {
     return dateToText(date);
   }
 
   /**
-   * The `Temporal.*` kind of `value`, read from its `Symbol.toStringTag`, or
-   * `undefined` when it is not a Temporal value.
+   * The `Temporal.*` kind of a value, read from its `Symbol.toStringTag`.
+   *
+   * @param value - Any value.
+   * @returns The tag, such as `'Temporal.PlainDate'`, or `undefined` when the value is not a Temporal value.
    */
   temporalTag(value: any): string | undefined {
     const tag = value == null ? undefined : value[Symbol.toStringTag];
@@ -393,30 +423,32 @@ export class SerializeContext implements GenerateOptions {
   }
 
   /**
-   * Date-literal serializer for a Temporal value, recognised by its
-   * `Symbol.toStringTag` rather than by `instanceof`, so it works with the
-   * native `Temporal` and with a polyfill, and this package needs no
-   * dependency on either.
+   * Writes a Temporal value as a quoted literal. The value is recognised by
+   * its `Symbol.toStringTag`, so both the native `Temporal` and a polyfill
+   * work.
    *
-   * Each kind renders the literal its own type means, which is the point of
-   * accepting them: a `PlainDateTime` is a wall time and is written field for
-   * field, with no zone to guess and nothing for a DST change to shift; a
-   * `PlainDate` is a bare date; an `Instant` and a `ZonedDateTime` are moments
-   * and keep an explicit offset, the `Instant`'s being `+00:00`. The shapes are
-   * the same ones {@link dateToSQL} produces, plus the offset, so a dialect
-   * that already overrides `SerializationType.DATE_VALUE` keeps working.
+   * A `PlainDate` is written as a date, a `PlainDateTime` as a wall time
+   * (date and time, no offset), and an `Instant` or a `ZonedDateTime` as a
+   * moment with its offset (`+00:00` for an `Instant`). The shapes are those
+   * of {@link SerializeContext.dateToSQL}, plus the offset.
    *
-   * @throws {@link TypeError} For a Temporal type with no SQL date meaning, such as `Temporal.PlainTime` or `Temporal.Duration`.
+   * @param value - The Temporal value.
+   * @param tag - Its tag, from {@link SerializeContext.temporalTag}.
+   * @returns The quoted literal.
+   * @throws TypeError For a Temporal type with no SQL date meaning, such as `Temporal.PlainTime` or `Temporal.Duration`, or a value whose text is not ISO-8601.
    */
   temporalToSQL(value: any, tag: string): string {
     return "'" + this.temporalToText(value, tag) + "'";
   }
 
   /**
-   * {@link temporalToSQL} without the quotes. A bind value needs the same text,
-   * because a Temporal object means nothing to a driver - `oracledb` rejects
-   * one with NJS-044 - so a parameter carrying one is bound as this string and
-   * the dialect wraps the placeholder in the matching constructor.
+   * The text of {@link SerializeContext.temporalToSQL} without the quotes. A
+   * parameter that holds a Temporal value is bound as this text, because
+   * drivers do not accept Temporal objects.
+   *
+   * @param value - The Temporal value.
+   * @param tag - Its tag, from {@link SerializeContext.temporalTag}.
+   * @throws TypeError For a Temporal type with no SQL date meaning, or a value whose text is not ISO-8601.
    */
   temporalToText(value: any, tag: string): string {
     if (tag === 'Temporal.PlainDate') {
@@ -445,9 +477,11 @@ export class SerializeContext implements GenerateOptions {
   }
 
   /**
-   * Checks whether `s` is a reserved word - either in the built-in
-   * {@link SerializeContext.reservedWords} set, or according to any
-   * registered {@link SerializerExtension} for the current dialect.
+   * Tells whether a word is reserved: in {@link SerializeContext.reservedWords}
+   * (not case-sensitive), or for a {@link SerializerExtension} of the
+   * current dialect.
+   *
+   * @param s - The word.
    */
   isReservedWord(s: string | undefined | null): boolean {
     if (!s) return false;
@@ -461,10 +495,11 @@ export class SerializeContext implements GenerateOptions {
   }
 
   /**
-   * Returns `s` double-quoted if it {@link isReservedWord}, or unchanged
-   * otherwise. Used whenever a bare identifier (column, alias, table name)
-   * is emitted, so a reserved word like `"order"` doesn't break the
-   * generated SQL.
+   * Double-quotes a name that is a reserved word, such as `order`, so that it
+   * can be used as a column name or alias.
+   *
+   * @param s - The name.
+   * @returns The name, quoted when it is reserved; an empty string for an empty name.
    */
   escapeReserved(s: string | undefined | null): string {
     if (!s) return '';
@@ -474,15 +509,15 @@ export class SerializeContext implements GenerateOptions {
 }
 
 /**
- * The one rule for writing a `Date` as text: its wall time in the process's
- * zone, to the millisecond, with the time left off when it is midnight.
+ * Writes a `Date` as text: its wall time in the time zone of the process, to
+ * the millisecond, as `YYYY-MM-DD HH:mm:ss.SSS`. Midnight gives only the
+ * date, and zero milliseconds are left out.
  *
- * Read with the local getters, never the UTC ones, because a `Date` in SQB is
- * a wall time; see {@link SerializeContext.dateToSQL} for why. This is the
- * inverse of `parseDateText()` in `@sqb/connect`, so a value written and read
- * back is unchanged in any zone. Exported so a driver that has to hand the
- * text to its own bind layer writes it the same way the literal would have
- * been written.
+ * It is the inverse of `parseDateText()` in `@sqb/connect`, so a value
+ * written and read back does not change. Adapters use it to bind a `Date` as
+ * text.
+ *
+ * @param date - The date.
  */
 export function dateToText(date: Date): string {
   const pad2 = (v: number) => (v <= 9 ? '0' + v : '' + v);
@@ -503,12 +538,12 @@ export function dateToText(date: Date): string {
 }
 
 /**
- * `date`'s UTC offset written as `±HH:MM` - the shape SQL uses at the end of a
- * timestamp literal, and the one MySQL's `SET time_zone` accepts.
+ * The UTC offset of the process's time zone at the given date, as `±HH:MM`:
+ * the form used at the end of a timestamp literal, and the one MySQL's
+ * `SET time_zone` accepts. The offset depends on the date, because of
+ * daylight saving time.
  *
- * Read from the `Date` rather than from the zone's name, because the offset of
- * a zone depends on the date: half the year Europe/Berlin is `+01:00` and half
- * `+02:00`.
+ * @param date - The date.
  */
 export function utcOffsetText(date: Date): string {
   const pad2 = (v: number) => (v <= 9 ? '0' + v : '' + v);
@@ -521,13 +556,8 @@ export function utcOffsetText(date: Date): string {
   );
 }
 
-/**
- * String-literal serializer for a server that reads a backslash inside a
- * string literal as an escape character: it doubles the backslash as well as
- * the single quote. MySQL and MariaDB are those servers, and their dialects
- * install this in place of {@link SerializeContext.stringToSQL}.
- *
- * Doubling the quote alone is not enough there. `''` is a quote either way,
+/*
+ * On MySQL and MariaDB, doubling the quote alone is not enough. `''` is a quote either way,
  * but a value *ending* in a backslash turns the first quote of that pair into
  * an escaped quote - `\''` reads as `\'` then `'` - so the literal closes one
  * character early and whatever follows in the value is parsed as SQL. That is
@@ -550,18 +580,26 @@ export function utcOffsetText(date: Date): string {
  * `NO_BACKSLASH_ESCAPES` should bind values rather than inline them, which is
  * what `@sqb/connect` already does for a comparison value.
  */
+/**
+ * Writes a string as a literal for a server that reads a backslash in a
+ * literal as an escape character: in single quotes, with every backslash and
+ * every single quote doubled. The MySQL and MariaDB dialects use it in place
+ * of {@link SerializeContext.stringToSQL}.
+ *
+ * With `NO_BACKSLASH_ESCAPES` in the session's `sql_mode` the server takes a
+ * backslash literally, so a doubled backslash arrives as two. Bind values,
+ * rather than writing them as literals, when you use that mode.
+ *
+ * @param val - The string.
+ * @returns The quoted literal.
+ */
 export function backslashEscapedStringToSQL(val: string): string {
   /* Backslash first: doubling the quote afterwards must not have its own
      backslashes doubled again. */
   return "'" + String(val).replace(/\\/g, '\\\\').replace(/'/g, "''") + "'";
 }
 
-/**
- * Expands one array-valued parameter into a parenthesised list of
- * placeholders, one per element - `(:names_1, :names_2)` - registering each
- * element in `ctx.preparedParams`/`ctx.paramOptions` the way
- * {@link Param}'s own serializer registers a single value.
- *
+/*
  * For the dialects whose driver cannot bind an array to one placeholder, and
  * which therefore used to write the list into the SQL text instead. That is
  * what GHSA-3gqm-vr8f-497q was: on MySQL and MariaDB the literal escaper
@@ -569,18 +607,21 @@ export function backslashEscapedStringToSQL(val: string): string {
  * as an escape unless `NO_BACKSLASH_ESCAPES` is in `sql_mode`, so an element
  * ending in a backslash closed its own literal and the rest of it ran as SQL.
  * A placeholder per element keeps every one of them a bind value.
+ */
+/**
+ * Expands an array parameter into a list of placeholders in parentheses, one
+ * for each element, such as `(:names_1,:names_2)`, and records each element
+ * in `ctx.preparedParams` and `ctx.paramOptions`. For dialects whose driver
+ * cannot bind an array to one placeholder.
  *
- * Only for a dialect that emits named placeholders, since that is what it
- * returns; `ctx.preparedParams` is expected to be the object form.
- *
- * A name is skipped when it is already taken, in `preparedParams` or in the
- * caller's own `params` - the collision rule {@link
- * SerializeContext.toStrictParam} follows, for a caller who happens to own
- * `names_1` themselves.
+ * Only for a dialect that writes named placeholders; `ctx.preparedParams`
+ * must be the object form. A name that is already taken, in
+ * `preparedParams` or in `ctx.params`, is skipped.
  *
  * @param ctx - The context being serialized into.
  * @param o - The parameter being expanded: its `name` seeds the element names, and its `dataType` is carried onto each element.
  * @param values - The non-empty array to expand.
+ * @returns The placeholder list.
  */
 export function expandArrayParam(
   ctx: SerializeContext,
@@ -618,13 +659,13 @@ export function expandArrayParam(
 }
 
 /**
- * Whether a value in a value position (an `Insert`'s `VALUES`, an
- * `Update`'s `SET`) is bound as a parameter under `strictParams`: a
- * string, number, boolean or bigint, or an array of values. `null`, a
- * `SqlElement` (`Param`, `Raw`, a sub-query, ...), a `Date`, a `Buffer` and
- * a plain object (serialized as a JSON string literal) keep their literal
- * serialization - a driver cannot be relied on to bind those as the
- * literal would have been written.
+ * Tells whether a value of an `Insert` or an `Update` is bound as a
+ * parameter under `strictParams`: a string, number, boolean or bigint, or an
+ * array. `null`, a {@link SqlElement}, a `Date`, a `Buffer` and a plain
+ * object are written as literals, because a driver cannot be relied on to
+ * bind them the way the literal would be written.
+ *
+ * @param v - The value.
  */
 export function isStrictParamValue(v: any): boolean {
   if (v == null || isSqlElement(v)) return false;

@@ -1,12 +1,10 @@
 import type { SerializerExtension } from './types.js';
 
 /**
- * Process-wide registry of {@link SerializerExtension}s (dialect plugins).
- * `@sqb/*-dialect` packages call {@link SerializerRegistry.register} as a
- * side effect of being imported, so simply importing a dialect package (e.g.
- * `@sqb/postgres-dialect`) is enough to make `generate({ dialect: 'postgres' })`
- * pick up its overrides - {@link SerializeContext} consults this registry
- * for every fragment it serializes.
+ * The registry of {@link SerializerExtension}s (dialects), shared by the
+ * whole process. Each dialect package registers itself when it is imported,
+ * so importing `@sqb/postgres-dialect` is enough to make
+ * `generate({ dialect: 'postgres' })` use it.
  */
 export class SerializerRegistry {
   protected static serializers: SerializerExtension[] = [];
@@ -17,9 +15,11 @@ export class SerializerRegistry {
   }
 
   /**
-   * Registers one or more dialect extensions.
+   * Registers dialect extensions. A dialect package calls this when it is
+   * imported.
    *
-   * @throws {@link TypeError} If an extension is missing its required `dialect` property.
+   * @param extension - The extensions to add, after those already registered.
+   * @throws TypeError If an extension has no `dialect`.
    */
   static register(...extension: SerializerExtension[]): void {
     for (const ext of extension) {

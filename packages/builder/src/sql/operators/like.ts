@@ -3,11 +3,17 @@ import { SqlElement } from '../../serializable.js';
 import { SerializeContext } from '../../serialize-context.js';
 import { CompOperator } from './comp-operator.js';
 
-/** A `LIKE` (case-sensitive pattern match) comparison. Construct via the exported {@link Like} factory rather than this class directly. */
+// Implementation class behind the exported `Like`; the docs are on `export interface Like`.
 class LikeClass extends CompOperator {
+  /** @internal */
   _escape?: string;
 
-  /** Serializes as `<left> like <right>`, coercing the pattern to a string; serializes to an empty string if the pattern is empty. The escape character, when given, travels on `o.escape` so a dialect extension can render it its own way. */
+  /**
+   * Passes the comparison to `ctx.serialize()`. The escape character, when
+   * given, travels on `o.escape` so a dialect extension can render it its
+   * own way.
+   * @internal
+   */
   __serialize(ctx: SerializeContext, o: any): string {
     if (!o.right.expression) return '';
     if (o.right && typeof o.right.expression !== 'string')
@@ -18,10 +24,12 @@ class LikeClass extends CompOperator {
     );
   }
 
+  /* Every dialect this package targets accepts the standard `ESCAPE` clause,
+     so it is rendered here rather than per dialect. */
   /**
    * `<left> like <right>`, plus `ESCAPE '<char>'` when an escape character
-   * was given. Every dialect this package targets accepts the standard
-   * `ESCAPE` clause, so it is rendered here rather than per dialect.
+   * was given.
+   * @internal
    */
   __defaultSerialize(ctx: SerializeContext, o: any): string {
     const out = super.__defaultSerialize(ctx, o);
@@ -36,39 +44,53 @@ class LikeClass extends CompOperator {
   }
 }
 
+/** Call and construct signatures of {@link Like}. */
 export interface LikeCtor {
+  /**
+   * Creates a `LIKE` comparison.
+   *
+   * @param left - The left operand: a column name, optionally followed by `[]` to mark an array column, or a {@link SqlElement}.
+   * @param right - The pattern, such as `'john%'`, or a {@link SqlElement}.
+   * @param options - Options. `escape` sets the escape character of the pattern.
+   * @throws TypeError If `left` is a string that does not start with a column name, or `options.escape` is not a single character.
+   */
   new (
     left: string | SqlElement,
     right?: string | SqlElement,
     options?: LikeOptions,
   ): Like;
+  /**
+   * Creates a `LIKE` comparison.
+   *
+   * @param left - The left operand: a column name, optionally followed by `[]` to mark an array column, or a {@link SqlElement}.
+   * @param right - The pattern, such as `'john%'`, or a {@link SqlElement}.
+   * @param options - Options. `escape` sets the escape character of the pattern.
+   * @throws TypeError If `left` is a string that does not start with a column name, or `options.escape` is not a single character.
+   */
   (
     left: string | SqlElement,
     right?: string | SqlElement,
     options?: LikeOptions,
   ): Like;
+  /** @internal */
   prototype: Like;
 }
 
-/** Options shared by `Like`, `NotLike`, `ILike` and `NotILike`. */
+/** Options of {@link Like}, {@link NotLike}, {@link ILike} and {@link NotILike}. */
 export interface LikeOptions {
   /**
-   * The escape character for the pattern, rendered as SQL's `ESCAPE '<char>'`
-   * clause. Use it when the pattern escapes `%` or `_` so they match
-   * literally: PostgreSQL treats a backslash that way by default, while
-   * Oracle and the others match nothing until `ESCAPE` says so.
+   * The escape character of the pattern, written as SQL's `ESCAPE '<char>'`
+   * clause. Must be a single character. Use it when the pattern escapes `%`
+   * or `_` so they match literally: PostgreSQL treats a backslash that way
+   * by default, while Oracle and the others need `ESCAPE`.
    */
   escape?: string;
 }
 
 /**
- * Creates a `LIKE` pattern-match comparison (`left like right`). Callable
- * with or without `new`.
+ * Creates a `LIKE` pattern comparison. Callable with or without `new`.
  *
- * @param left - A `field[]` expression string (`[]` suffix marks it as an array field), or a {@link SqlElement}.
- * @param right - The pattern to match against (e.g. `'%john%'`), or a {@link SqlElement}.
- * @param options - `escape` sets the pattern's escape character (see {@link LikeOptions}).
- * @throws {@link TypeError} If `left` is a string that doesn't match the expected expression format, or `options.escape` is not a single character.
+ * @see {@link LikeCtor} for the parameters.
  */
 export const Like = function (
   this: Like,
@@ -100,4 +122,24 @@ export const Like = function (
 Like.prototype = LikeClass.prototype;
 Like.prototype.constructor = Like;
 
+/**
+ * A `LIKE` pattern comparison, written as `left like right`, followed by
+ * `escape '<char>'` when {@link LikeOptions.escape} is set.
+ *
+ * Create one with {@link Like}, with or without `new`. In a plain-object
+ * condition, use the key `'column like'`. The object form cannot set an escape
+ * character.
+ *
+ * @example
+ * ```ts
+ * Select().from('customers').where(Like('name', 'John%'));
+ * // select * from customers where name like 'John%'
+ *
+ * Select().from('customers').where({ 'name like': 'John%' });
+ * // select * from customers where name like 'John%'
+ *
+ * Select().from('products').where(Like('code', 'A!_%', { escape: '!' }));
+ * // select * from products where code like 'A!_%' escape '!'
+ * ```
+ */
 export interface Like extends LikeClass {}

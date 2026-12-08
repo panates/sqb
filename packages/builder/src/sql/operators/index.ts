@@ -2,7 +2,7 @@
  * Comparison operators (`Eq`, `Ne`, `Gt`, `Gte`, `Lt`, `Lte`, `Like`,
  * `ILike`, `Is`, `Between`, `In`, `Exists`, `Match`, and their `Not*`
  * negated variants) and logical combinators (`And`, `Or`, `Not`) used to
- * build `WHERE`/`ON`/`HAVING`/`CASE WHEN` conditions.
+ * build `WHERE`/`ON`/`CASE WHEN` conditions.
  */
 export * from './and.js';
 export * from './between.js';

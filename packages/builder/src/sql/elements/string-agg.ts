@@ -5,16 +5,15 @@ import { SerializeContext } from '../../serialize-context.js';
 import { Field } from './field.js';
 import { OrderColumn } from './order-column.js';
 
-/**
- * A `string_agg(field, 'delimiter' [order by ...])` expression, concatenating
- * a column's values across grouped rows into one delimited string.
- * Construct via the exported {@link StringAgg} factory rather than this
- * class directly.
- */
+// Implementation class behind the exported `StringAgg`; the docs are on `export interface StringAgg`.
 class StringAggClass extends SqlElement {
+  /** @internal */
   _field!: SqlElement;
+  /** @internal */
   _delimiter!: string;
+  /** @internal */
   _orderBy?: (OrderColumn | SqlElement)[];
+  /** @internal */
   _alias?: string;
 
   get _type(): SerializationType {
@@ -22,7 +21,10 @@ class StringAggClass extends SqlElement {
   }
 
   /**
-   * Sets the delimiter placed between concatenated values (default: `,`).
+   * Sets the text put between the values. Default: `,`.
+   *
+   * @param value - The delimiter.
+   * @returns This expression, for chaining.
    */
   delimiter(value: string): this {
     this._delimiter = value;
@@ -30,9 +32,11 @@ class StringAggClass extends SqlElement {
   }
 
   /**
-   * Adds one or more columns controlling the order values are concatenated in.
+   * Adds columns that set the order of the values.
    *
-   * @param field - Column names or {@link SqlElement} expressions.
+   * @param field - Column strings, in the {@link OrderColumn} format, or SQL elements. Falsy values are skipped.
+   * @returns This expression, for chaining.
+   * @throws TypeError If a string is not in the `OrderColumn` format.
    */
   orderBy(...field: (string | SqlElement)[]): this {
     this._orderBy = this._orderBy || [];
@@ -44,16 +48,18 @@ class StringAggClass extends SqlElement {
   }
 
   /**
-   * Sets an alias for this expression when used as a `SELECT` column.
+   * Sets the alias, written after the expression when it is a column of a
+   * {@link Select}.
+   *
+   * @param alias - The column alias.
+   * @returns This expression, for chaining.
    */
   as(alias: string): this {
     this._alias = alias;
     return this;
   }
 
-  /**
-   * Serializes as `string_agg(field,'delimiter' [order by ...])`.
-   */
+  /** Writes the aggregate. Called by `generate()`. */
   _serialize(ctx: SerializeContext): string {
     const q = {
       field: ctx.anyToSQL(this._field),
@@ -95,17 +101,32 @@ class StringAggClass extends SqlElement {
   }
 }
 
+/** Call and construct signatures of {@link StringAgg}. */
 export interface StringAggCtor {
+  /**
+   * Creates a `STRING_AGG` aggregate.
+   *
+   * @param field - The column. A string is parsed as a {@link Field}.
+   * @param delimiter - The text put between the values. Default: `,`.
+   * @throws TypeError If `field` is a string that is not a column.
+   */
   new (field: string | SqlElement, delimiter?: string): StringAgg;
+  /**
+   * Creates a `STRING_AGG` aggregate.
+   *
+   * @param field - The column. A string is parsed as a {@link Field}.
+   * @param delimiter - The text put between the values. Default: `,`.
+   * @throws TypeError If `field` is a string that is not a column.
+   */
   (field: string | SqlElement, delimiter?: string): StringAgg;
+  /** @internal */
   prototype: StringAgg;
 }
 
 /**
- * Creates a `string_agg(...)` expression. Callable with or without `new`.
+ * Creates a `STRING_AGG` aggregate. Callable with or without `new`.
  *
- * @param field - The column to concatenate; a string is parsed as a {@link Field}.
- * @param delimiter - The delimiter placed between values (default: `,`).
+ * @see {@link StringAggCtor} for the parameters.
  */
 export const StringAgg = function (
   this: StringAgg,
@@ -121,4 +142,22 @@ export const StringAgg = function (
 StringAgg.prototype = StringAggClass.prototype;
 StringAgg.prototype.constructor = StringAgg;
 
+/**
+ * A `STRING_AGG` aggregate, written as
+ * `string_agg(field,'delimiter' [order by ...]) [alias]`: the values of a column
+ * across the grouped rows, joined into one string.
+ *
+ * Create one with {@link StringAgg}, with or without `new`.
+ *
+ * @example
+ * ```ts
+ * Select('country', StringAgg('name').delimiter(', ').as('names'))
+ *   .from('customers')
+ *   .groupBy('country');
+ * // select country, string_agg(name,', ') names from customers group by country
+ *
+ * StringAgg('name').orderBy('-created_at').as('names_by_recency');
+ * // string_agg(name,',' order by created_at desc) names_by_recency
+ * ```
+ */
 export interface StringAgg extends StringAggClass {}

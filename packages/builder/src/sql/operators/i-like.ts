@@ -3,35 +3,45 @@ import { SqlElement } from '../../serializable.js';
 import { CompOperator } from './comp-operator.js';
 import { Like, type LikeOptions } from './like.js';
 
-/** A case-insensitive `ILIKE` pattern-match comparison. Construct via the exported {@link ILike} factory rather than this class directly. */
+// Implementation class behind the exported `ILike`; the docs are on `export interface ILike`.
 class ILikeClass extends Like {}
 
+/** Call and construct signatures of {@link ILike}. */
 export interface ILikeCtor {
+  /**
+   * Creates a case-insensitive `ILIKE` comparison.
+   *
+   * @param left - The left operand: a column name, optionally followed by `[]` to mark an array column, or a {@link SqlElement}.
+   * @param right - The pattern, such as `'john%'`, or a {@link SqlElement}.
+   * @param options - Options. `escape` sets the escape character of the pattern.
+   * @throws TypeError If `left` is a string that does not start with a column name, or `options.escape` is not a single character.
+   */
   new (
     left: string | SqlElement,
     right?: string | SqlElement,
     options?: LikeOptions,
   ): ILike;
+  /**
+   * Creates a case-insensitive `ILIKE` comparison.
+   *
+   * @param left - The left operand: a column name, optionally followed by `[]` to mark an array column, or a {@link SqlElement}.
+   * @param right - The pattern, such as `'john%'`, or a {@link SqlElement}.
+   * @param options - Options. `escape` sets the escape character of the pattern.
+   * @throws TypeError If `left` is a string that does not start with a column name, or `options.escape` is not a single character.
+   */
   (
     left: string | SqlElement,
     right?: string | SqlElement,
     options?: LikeOptions,
   ): ILike;
+  /** @internal */
   prototype: ILike;
 }
 
 /**
- * Creates a case-insensitive `ILIKE` pattern-match comparison
- * (`left ilike right`). Callable with or without `new`.
+ * Creates a case-insensitive `ILIKE` pattern comparison. Callable with or without `new`.
  *
- * `ILIKE` isn't standard SQL (it's a Postgres extension) - dialects without
- * native support for it should provide a `SerializerExtension` to emit an
- * equivalent (e.g. wrapping both sides in `LOWER(...)`).
- *
- * @param left - A `field[]` expression string (`[]` suffix marks it as an array field), or a {@link SqlElement}.
- * @param right - The pattern to match against, or a {@link SqlElement}.
- * @param options - `escape` sets the pattern's escape character (see {@link LikeOptions}).
- * @throws {@link TypeError} If `left` is a string that doesn't match the expected expression format, or `options.escape` is not a single character.
+ * @see {@link ILikeCtor} for the parameters.
  */
 export const ILike = function (
   this: ILike,
@@ -63,4 +73,24 @@ export const ILike = function (
 ILike.prototype = ILikeClass.prototype;
 ILike.prototype.constructor = ILike;
 
+/**
+ * A case-insensitive `ILIKE` pattern comparison, written as `left ilike right`, followed by
+ * `escape '<char>'` when {@link LikeOptions.escape} is set.
+ *
+ * `ILIKE` is not standard SQL. PostgreSQL supports it. No SQB dialect
+ * rewrites it, so it is written as `ilike` for every database.
+ *
+ * Create one with {@link ILike}, with or without `new`. In a plain-object
+ * condition, use the key `'column ilike'`. The object form cannot set an escape
+ * character.
+ *
+ * @example
+ * ```ts
+ * Select().from('customers').where(ILike('name', 'john%'));
+ * // select * from customers where name ilike 'john%'
+ *
+ * Select().from('customers').where({ 'name ilike': 'john%' });
+ * // select * from customers where name ilike 'john%'
+ * ```
+ */
 export interface ILike extends ILikeClass {}

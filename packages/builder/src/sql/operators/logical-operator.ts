@@ -15,44 +15,81 @@ import { Operator } from './operator.js';
 const COMPARE_LEFT_PATTERN = /^([\w\\.$]+(?:\[])?) *(.*)$/;
 
 /**
- * Abstract base for `AND`/`OR` operators ({@link And}, {@link Or}),
- * combining a list of conditions with its operator's keyword. Construct via
- * a concrete subclass rather than this class directly.
+ * Base of {@link And} and {@link Or}: a group of conditions joined with the
+ * operator's keyword, written in parentheses when it is nested.
  *
- * Beyond {@link Operator}/{@link Raw} instances, `.add(...)` also accepts a
- * plain object condition (e.g. `{ age: { gt: 18 }, name: 'John' }`), which
- * is expanded into one operator per own-property via {@link OperatorsMap}:
- * a nested object/array value picks the operator from its own key(s) (or
- * `'and'`/`'or'` for `{ and: [...] }`/`{ or: [...] }`), a bare array value
- * picks `in`, and anything else picks `eq`.
+ * Besides operator elements and {@link Raw}, a group accepts plain-object
+ * conditions. Each own property of the object becomes one condition:
+ *
+ * - `{ column: value }` is an `=` comparison. When `value` is an array it is
+ *   an `IN` comparison.
+ * - `{ 'column op': value }` uses the operator `op`, looked up in
+ *   {@link OperatorsMap}, for example `{ 'age >': 18 }` or
+ *   `{ 'name like': 'J%' }`. Before an operator that starts with a symbol,
+ *   such as `>` or `!in`, the space may be left out: `{ 'age>': 18 }`.
+ * - `{ and: [...] }` and `{ or: [...] }` add a nested group; the key is not
+ *   case-sensitive. The value is one condition or an array of them.
+ * - `{ exists: subQuery }` and `{ '!exists': subQuery }` add an
+ *   {@link Exists} or {@link NotExists} check.
+ *
+ * @example
+ * ```ts
+ * Select()
+ *   .from('customers')
+ *   .where({ 'age >': 18, or: [{ country: 'US' }, { country: 'CA' }] });
+ * // select * from customers where age > 18 and (country = 'US' or country = 'CA')
+ * ```
  */
 export interface LogicalOperator extends Operator {
-  /** The condition elements combined by this operator, in the order added. */
+  /** @internal */
   _items: SqlElement[];
 
   /**
-   * Adds one or more conditions.
+   * Adds one or more conditions to the group.
    *
-   * @param expressions - {@link Operator}/{@link Raw} instances, nested `LogicalOperator`s, or plain object conditions.
-   * @throws {@link TypeError} If an argument isn't an `Operator`, `Raw`, `LogicalOperator`, or plain object; or if an object condition's key isn't a recognized operator/expression format.
+   * @param expressions - Operator elements, {@link Raw} elements, nested groups, or plain-object conditions. Falsy values are skipped.
+   * @returns This group, for chaining.
+   * @throws TypeError If an argument is not an operator, a `Raw` or a plain object, or an object key does not start with a column name.
+   * @throws Error If an object key names an operator that {@link OperatorsMap} does not have.
+   *
+   * @example
+   * ```ts
+   * And().add(Eq('id', 1), { name: 'John' });
+   * ```
    */
   add(...expressions: (LogicalOperator | any)[]): this;
+  /** Writes the conditions joined with `and` or `or`. Called by `generate()`. */
   _serialize(ctx: SerializeContext): string;
 }
 
+/** Call and construct signatures of {@link LogicalOperator}. */
 export interface LogicalOperatorCtor {
+  /**
+   * Base constructor that {@link And} and {@link Or} call. Use one of them
+   * instead.
+   *
+   * @param expressions - The first conditions; see {@link LogicalOperator.add}.
+   * @throws TypeError If called directly rather than through `And` or `Or`.
+   */
   new (...expressions: any[]): LogicalOperator;
+  /**
+   * Base constructor that {@link And} and {@link Or} call. Use one of them
+   * instead.
+   *
+   * @param expressions - The first conditions; see {@link LogicalOperator.add}.
+   * @throws TypeError If called directly rather than through `And` or `Or`.
+   */
   (...expressions: any[]): LogicalOperator;
+  /** @internal */
   prototype: LogicalOperator;
 }
 
-/**
- * Expands a plain object condition (e.g. `{ age: { gt: 18 } }`) into one
+/*
+ * Expands a plain object condition (e.g. `{ 'age >': 18 }`) into one
  * operator instance per own-property, resolving each key against the
  * operator table attached to `LogicalOperator` (see `op.ns.ts`).
- *
- * @throws {@link Error} If a key resolves to an unknown operator.
- * @throws {@link TypeError} If a key isn't a recognized operator/expression format.
+ * Throws Error if a key resolves to an unknown operator, and TypeError if a
+ * key does not start with a column name.
  */
 function wrapObject(obj: any): SqlElement[] {
   const registeredOperators = (LogicalOperator as any).Operators;
@@ -87,11 +124,9 @@ function wrapObject(obj: any): SqlElement[] {
 }
 
 /**
- * Abstract constructor for `AND`/`OR` operators. Not meant to be
- * constructed directly - use {@link And} or {@link Or}.
+ * Base of {@link And} and {@link Or}. Cannot be used on its own.
  *
- * @param expressions - Initial conditions, same accepted forms as {@link LogicalOperator.add}.
- * @throws {@link TypeError} If instantiated directly rather than through a subclass, or given an invalid condition.
+ * @see {@link LogicalOperatorCtor} for the parameters.
  */
 export const LogicalOperator = function (
   this: LogicalOperator,
@@ -118,7 +153,7 @@ Object.defineProperty(LogicalOperator.prototype, '_type', {
   },
 });
 
-/** @see {@link LogicalOperator.add} */
+// Implements LogicalOperator.add; the docs are on the interface.
 LogicalOperator.prototype.add = function (
   this: LogicalOperator,
   ...expressions: (LogicalOperator | any)[]
@@ -136,7 +171,7 @@ LogicalOperator.prototype.add = function (
   return this;
 };
 
-/** Serializes each item and joins them with this operator's keyword (`and`/`or`). */
+// Implements LogicalOperator._serialize: joins the items with `and`/`or`.
 LogicalOperator.prototype._serialize = function (
   this: LogicalOperator,
   ctx: SerializeContext,

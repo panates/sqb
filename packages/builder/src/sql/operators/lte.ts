@@ -2,21 +2,35 @@ import { OperatorType } from '../../enums.js';
 import { SqlElement } from '../../serializable.js';
 import { CompOperator } from './comp-operator.js';
 
-/** A `<=` (less than or equal) comparison. Construct via the exported {@link Lte} factory rather than this class directly. */
+// Implementation class behind the exported `Lte`; the docs are on `export interface Lte`.
 class LteClass extends CompOperator {}
 
+/** Call and construct signatures of {@link Lte}. */
 export interface LteCtor {
+  /**
+   * Creates a `<=` (less than or equal) comparison.
+   *
+   * @param left - The left operand: a column name, optionally followed by `[]` to mark an array column, or a {@link SqlElement}.
+   * @param right - The value or {@link SqlElement} to compare with.
+   * @throws TypeError If `left` is a string that does not start with a column name.
+   */
   new (left: string | SqlElement, right?: any): Lte;
+  /**
+   * Creates a `<=` (less than or equal) comparison.
+   *
+   * @param left - The left operand: a column name, optionally followed by `[]` to mark an array column, or a {@link SqlElement}.
+   * @param right - The value or {@link SqlElement} to compare with.
+   * @throws TypeError If `left` is a string that does not start with a column name.
+   */
   (left: string | SqlElement, right?: any): Lte;
+  /** @internal */
   prototype: Lte;
 }
 
 /**
- * Creates a `<=` comparison (`left <= right`). Callable with or without `new`.
+ * Creates a `<=` (less than or equal) comparison. Callable with or without `new`.
  *
- * @param left - A `field[]` expression string (`[]` suffix marks it as an array field), or a {@link SqlElement}.
- * @param right - The value (or {@link SqlElement}) to compare against.
- * @throws {@link TypeError} If `left` is a string that doesn't match the expected expression format.
+ * @see {@link LteCtor} for the parameters.
  */
 export const Lte = function (
   this: Lte,
@@ -39,4 +53,19 @@ export const Lte = function (
 Lte.prototype = LteClass.prototype;
 Lte.prototype.constructor = Lte;
 
+/**
+ * A `<=` (less than or equal) comparison, written as `left <= right`.
+ *
+ * Create one with {@link Lte}, with or without `new`. In a plain-object
+ * condition, use the key `'column <='` or `'column lte'`.
+ *
+ * @example
+ * ```ts
+ * Select().from('customers').where(Lte('price', 100));
+ * // select * from customers where price <= 100
+ *
+ * Select().from('customers').where({ 'price <=': 100, 'age lte': 18 });
+ * // select * from customers where price <= 100 and age <= 18
+ * ```
+ */
 export interface Lte extends LteClass {}

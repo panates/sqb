@@ -6,25 +6,26 @@ import { Operator } from './operator.js';
 
 const EXPRESSION_PATTERN = /^([\w\\.$]+)(\[])?/;
 
-/**
- * Abstract base for two-operand comparison operators (`Eq`, `Ne`, `Gt`,
- * `Gte`, `Lt`, `Lte`, `Like`, `ILike`, `Is`, `Between`, `In`, `Match`, and
- * their negated variants). Serializes as `<left> <symbol> <right>`, with
- * `<right>` optionally rewritten into a generated bind parameter when
- * `GenerateOptions.strictParams` is set. Construct via a concrete subclass
- * such as {@link Eq} rather than this class directly.
- */
+// Implementation class behind the exported `CompOperator`; the docs are on `export interface CompOperator`.
 class CompOperatorClass extends Operator {
+  /** @internal */
   _left!: SqlElement | string;
+  /** @internal */
   _right?: any | SqlElement;
+  /** @internal */
   _symbol?: string;
+  /** @internal */
   _isArray?: boolean;
 
   get _type(): SerializationType {
     return SerializationType.COMPARISON_EXPRESSION;
   }
 
-  /** Serializes as `<left> <symbol> <right>` by default (subclasses like `Between`/`In`/`Exists` override this for their own shape). */
+  /**
+   * Writes the comparison as `<left> <symbol> <right>`. `Between`, `In` and
+   * `Exists` write their own shape. Called by `generate()`; you do not call it
+   * yourself.
+   */
   _serialize(ctx: SerializeContext): string {
     const left = this.__serializeItem(ctx, this._left);
     if (this._isArray) left.isArray = true;
@@ -49,6 +50,7 @@ class CompOperatorClass extends Operator {
    *
    * @param x - The operand to serialize.
    * @param left - The already-serialized left operand, when serializing the right one (its presence is what marks `x` as the right-hand side).
+   * @internal
    */
   __serializeItem(
     ctx: SerializeContext,
@@ -102,32 +104,53 @@ class CompOperatorClass extends Operator {
     return result;
   }
 
-  /** Routes the serialized operand data through `ctx.serialize(...)` so dialects/hooks can override this comparison's output. */
+  /**
+   * Routes the serialized operand data through `ctx.serialize(...)` so dialects/hooks can override this comparison's output.
+   * @internal
+   */
   __serialize(ctx: SerializeContext, o: any): string {
     return ctx.serialize(this._type, o, (_ctx: SerializeContext, _o) =>
       this.__defaultSerialize(_ctx, _o),
     );
   }
 
-  /** Default fallback: `<left.expression> <symbol> <right.expression>`. */
+  /**
+   * Default fallback: `<left.expression> <symbol> <right.expression>`.
+   * @internal
+   */
   __defaultSerialize(ctx: SerializeContext, o: any): string {
     return o.left.expression + ' ' + o.symbol + ' ' + o.right.expression;
   }
 }
 
+/** Call and construct signatures of {@link CompOperator}. */
 export interface CompOperatorCtor {
+  /**
+   * Base constructor that comparison operators call. Use a concrete operator
+   * such as {@link Eq} instead.
+   *
+   * @param left - The left operand: a column name, optionally followed by `[]` to mark an array column, or a {@link SqlElement}.
+   * @param right - The right operand: a value or a {@link SqlElement}. Its meaning depends on the operator.
+   * @throws TypeError If `left` is a string that does not start with a column name.
+   */
   new (left: string | SqlElement, right?: any): CompOperator;
+  /**
+   * Base constructor that comparison operators call. Use a concrete operator
+   * such as {@link Eq} instead.
+   *
+   * @param left - The left operand: a column name, optionally followed by `[]` to mark an array column, or a {@link SqlElement}.
+   * @param right - The right operand: a value or a {@link SqlElement}. Its meaning depends on the operator.
+   * @throws TypeError If `left` is a string that does not start with a column name.
+   */
   (left: string | SqlElement, right?: any): CompOperator;
+  /** @internal */
   prototype: CompOperator;
 }
 
 /**
- * Abstract constructor for two-operand comparison operators. Not meant to
- * be constructed directly - use a concrete subclass such as {@link Eq}.
+ * Base of the two-operand comparison operators.
  *
- * @param left - The left-hand operand: a `field[]` expression string (`[]` suffix marks it as an array field), or a {@link SqlElement}.
- * @param right - The right-hand operand (a literal value or a {@link SqlElement}); meaning depends on the concrete operator.
- * @throws {@link TypeError} If `left` is a string that doesn't match the expected expression format.
+ * @see {@link CompOperatorCtor} for the signatures.
  */
 export const CompOperator = function (
   this: CompOperator,
@@ -149,4 +172,16 @@ export const CompOperator = function (
 CompOperator.prototype = CompOperatorClass.prototype;
 CompOperator.prototype.constructor = CompOperator;
 
+/**
+ * Base of the two-operand comparison operators: {@link Eq}, {@link Ne},
+ * {@link Gt}, {@link Gte}, {@link Lt}, {@link Lte}, {@link Between},
+ * {@link In}, {@link Like}, {@link ILike}, {@link Is}, {@link Exists},
+ * {@link Match} and their negated forms.
+ *
+ * A comparison is written as `<left> <symbol> <right>`. With
+ * `generate({ strictParams: true })` a plain right-hand value becomes a
+ * generated bind parameter (`P_1`, `P_2`, ...) instead of a literal.
+ * Serializer extensions see every comparison as
+ * {@link SerializationType.COMPARISON_EXPRESSION}.
+ */
 export interface CompOperator extends CompOperatorClass {}
