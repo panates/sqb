@@ -23,10 +23,25 @@ export type TransactionFunction = (connection: SqbConnection) => Promise<any>;
 /** Whether result rows are delivered as plain objects (`{ field: value }`) or arrays (values in column order). */
 export type RowType = 'array' | 'object';
 /**
- * Controls how database field names are mapped onto result object keys and
- * `FieldInfo.name`: one of the built-in case transforms, `'original'`
- * (no change), or a custom mapping function (returning a falsy value drops
- * the field).
+ * How database field names are mapped to row keys and `FieldInfo.name`.
+ * Set it in `QueryExecuteOptions.namingStrategy` or `ClientDefaults.fieldNaming`.
+ *
+ * - `'original'`: names are kept as the driver returns them (also the
+ *   behavior when nothing is set).
+ * - `'lowercase'` / `'uppercase'`: names are lower-cased / upper-cased.
+ * - `'camelcase'` / `'pascalcase'`: names are converted to `camelCase` /
+ *   `PascalCase`.
+ * - A function: called once per field with its name; returns the new name.
+ *   Returning a falsy value drops the field.
+ *
+ * @example
+ * ```ts
+ * const result = await client.execute(
+ *   'select customer_id, first_name from customers',
+ *   { namingStrategy: 'camelcase' },
+ * );
+ * // result.rows[0] -> { customerId: ..., firstName: ... }
+ * ```
  */
 export type FieldNaming =
   | 'original'
@@ -44,31 +59,53 @@ export type ObjectRowset = ObjectRow[];
 /** A result set of array rows. */
 export type ArrayRowset = ArrayRow[];
 
-/** Configuration passed to `new SqbClient(...)`, identifying the target database and driver plus connection-pool and default query behavior. */
+/**
+ * Configuration passed to `new SqbClient(...)`. It names the database and
+ * driver, and sets connection-pool options and default query behavior.
+ *
+ * One of `driver` or `dialect` is required. The adapter package for it must
+ * be imported first (for example `import '@sqb/postgres'`), so it registers
+ * itself.
+ *
+ * @example
+ * ```ts
+ * import '@sqb/postgres';
+ * import { SqbClient } from '@sqb/connect';
+ *
+ * const client = new SqbClient({
+ *   dialect: 'postgres',
+ *   host: 'localhost',
+ *   database: 'mydb',
+ *   pool: { max: 20 },
+ *   defaults: { fieldNaming: 'camelcase' },
+ * });
+ * ```
+ */
 export interface ClientConfiguration {
   /**
-   * Dialect to be used
+   * The SQL dialect (for example `'postgres'`). Used to find a registered
+   * adapter when `driver` is not given.
    */
   dialect?: string;
 
   /**
-   * Database connection driver to be used
+   * The driver name of a registered adapter (for example `'postgrejs'`).
+   * When given, it is used instead of `dialect` to find the adapter.
    */
   driver?: string;
 
   /**
-   * Connection name
+   * A name for this client. Not used by `@sqb/connect` itself.
    */
   name?: string;
 
   /**
-   * Database server address or url
+   * Database server address or URL.
    */
   host?: string;
 
   /**
-   * Database listener port number
-   *
+   * Database server port.
    */
   port?: number;
   /**
@@ -82,57 +119,100 @@ export interface ClientConfiguration {
   password?: string;
 
   /**
-   * Database name
+   * Database name.
    */
   database?: string;
 
   /**
-   * Database schema
+   * The schema each new connection uses.
    */
 
   schema?: string;
 
   /**
-   * Connection options to be passed to the underlying driver
+   * Extra options passed to the underlying driver as they are.
    */
   driverOptions?: any;
 
   /**
-   * Pooling options
+   * Connection pool options (`lightning-pool`). Defaults:
+   * `acquireMaxRetries` 0, `acquireRetryWait` 2000,
+   * `acquireTimeoutMillis` 0, `idleTimeoutMillis` 30000, `max` 10,
+   * `maxQueue` 1000, `min` 0, `minIdle` 0, `validation` false.
    */
   pool?: PoolConfiguration;
 
   /**
-   * Default options
+   * Default options for every query run through this client.
    */
   defaults?: ClientDefaults;
 }
 
-/** Default query-execution behavior for every connection acquired from a `SqbClient`, overridable per-call via `QueryExecuteOptions`. */
+/**
+ * Default query options for every connection acquired from a `SqbClient`.
+ * Set them in `ClientConfiguration.defaults`. A value given to `execute()`
+ * in `QueryExecuteOptions` overrides the default for that call.
+ */
 export interface ClientDefaults {
+  /**
+   * Commits each query right after it runs, when no transaction is open.
+   * Inside a transaction this is always `false`.
+   * Default: `true`.
+   */
   autoCommit?: boolean;
+  /**
+   * Returns a {@link Cursor} in `QueryResult.cursor` instead of buffered rows.
+   * Default: `false`.
+   */
   cursor?: boolean;
+  /**
+   * Returns rows as objects (`true`) or as arrays in column order (`false`).
+   * Default: `true`.
+   */
   objectRows?: boolean;
+  /**
+   * How field names are mapped to row keys and `FieldInfo.name`.
+   * Default: none, field names are kept as the driver returns them.
+   */
   fieldNaming?: FieldNaming;
+  /**
+   * Fills `QueryResult.query` with the executed request (SQL, params, options).
+   * Default: `false`.
+   */
   showSql?: boolean;
+  /**
+   * Generates indented, multi-line SQL for `@sqb/builder` queries.
+   * Default: `false`.
+   */
   prettyPrint?: boolean;
+  /**
+   * Leaves fields whose value is `null` out of object rows.
+   * Has no effect when `objectRows` is `false`.
+   * Default: `false`.
+   */
   ignoreNulls?: boolean;
 
   /**
-   * In "cursor" mode; how many rows are prefetched at a time (default = 100).
-   * In regular mode; the maximum number of rows returned. When not set (or 0),
+   * In cursor mode, how many rows are prefetched at a time (default: 100).
+   * In regular mode, the maximum number of rows returned. When not set (or 0),
    * all rows are returned.
    */
   fetchRows?: number;
 
+  /**
+   * Called for every field value of every row before the row is returned.
+   * Default: none.
+   */
   transform?: ValueTransformFunction;
 }
 
 /** Options passed to `SqbClient.acquire(...)` when obtaining a connection. */
 export interface ConnectionOptions {
   /**
-   *  If this property is true, the transaction committed at the end of query execution.
-   *  Default = false
+   * Commits each query right after it runs, when no transaction is open.
+   * Overrides `ClientDefaults.autoCommit` for this connection; a
+   * `QueryExecuteOptions.autoCommit` value overrides both.
+   * Default: `ClientDefaults.autoCommit`, else `true`.
    */
   autoCommit?: boolean;
 }
@@ -145,60 +225,79 @@ export interface QueryExecuteOptions {
   params?: Record<string, any> | any[];
 
   /**
-   *  If this property is true, the transaction committed at the end of query execution.
-   *  Default = false
+   * Commits the query right after it runs. Ignored (always `false`) while a
+   * transaction is open on the connection.
+   * Default: the connection's `autoCommit`, then `ClientDefaults.autoCommit`, else `true`.
    */
   autoCommit?: boolean;
 
   /**
-   * If this property is true, query returns a Cursor object that works
-   * in unidirectional "cursor" mode.
-   * Important! Cursor keeps connection open until cursor.close() method is called.
+   * Returns a {@link Cursor} in `QueryResult.cursor` instead of buffered rows.
+   * The cursor keeps its connection open until `cursor.close()` is called,
+   * or until it reaches the end of the rows.
+   * Default: `ClientDefaults.cursor`, else `false`.
    */
   cursor?: boolean;
 
   /**
-   * Function for converting data before returning response.
+   * Called for every field value of every row before the row is returned.
+   * Default: `ClientDefaults.transform`.
    */
   transform?: ValueTransformFunction;
 
   /**
-   * In "cursor" mode; it provides an initial suggested number of rows to prefetch.
-   * Prefetching is a tuning option to maximize data transfer efficiency and
-   * minimize round-trips to the database (default = 100). In regular mode;
-   * it provides the maximum number of rows that are fetched from Connection instance.
-   * When not set (or 0), all rows are returned.
+   * In cursor mode, how many rows are prefetched at a time (default: 100).
+   * Prefetching cuts round-trips to the database. In regular mode, the
+   * maximum number of rows returned. When not set (or 0), all rows are
+   * returned. Default: `ClientDefaults.fetchRows`.
    */
   fetchRows?: number;
 
   /**
-   * If set true, NULL fields will be ignored
-   * Default = false
+   * Leaves fields whose value is `null` out of object rows.
+   * Has no effect when `objectRows` is `false`.
+   * Default: `ClientDefaults.ignoreNulls`, else `false`.
    */
   ignoreNulls?: boolean;
 
   /**
-   * Sets the naming strategy for fields. It affects field names in object rows and metadata
+   * How field names are mapped to row keys and `FieldInfo.name`.
+   * Default: `ClientDefaults.fieldNaming`, else names are kept as returned.
    */
   namingStrategy?: FieldNaming;
 
   /**
-   * Determines whether query rows should be returned as Objects or Arrays.
-   * This property applies to ResultSet.objectRows property also.
-   * Default = driver default
+   * Returns rows as objects (`true`) or as arrays in column order (`false`).
+   * Applies to cursor rows too.
+   * Default: `ClientDefaults.objectRows`, else `true`.
    */
   objectRows?: boolean;
 
   /**
-   * If set true, result object contains executed sql and values.
-   * Default = false
+   * Fills `QueryResult.query` with the executed request (SQL, params, options).
+   * Default: `ClientDefaults.showSql`, else `false`.
    */
   showSql?: boolean;
 
+  /**
+   * Generates indented, multi-line SQL for a `@sqb/builder` query.
+   * Has no effect on a raw SQL string.
+   * Default: `ClientDefaults.prettyPrint`, else `false`.
+   */
   prettyPrint?: boolean;
 
+  /**
+   * A free-form label for the query, copied to `QueryRequest.action`.
+   * The Oracle adapter sets it as the session's action name; other
+   * adapters ignore it.
+   */
   action?: string;
 
+  /**
+   * Data types the adapter should return as strings instead of converting
+   * them (for example `DataType.DATE`). Support depends on the adapter:
+   * see its `features.fetchAsString`.
+   */
   fetchAsString?: DataType[];
 }
 
@@ -210,10 +309,14 @@ export interface QueryResult {
   fields?: FieldInfoMap;
   /** Result rows, present for a non-cursor query that produced a result set (object or array rows, per `rowType`). */
   rows?: any;
-  /** Whether `rows` are objects or arrays. */
+  /**
+   * The row shape the adapter returned (`'array'` or `'object'`), before
+   * rows were converted. The shape of `rows` follows `objectRows` instead.
+   */
   rowType?: RowType;
   /** The prepared request that was executed, present only when `QueryExecuteOptions.showSql` was set. */
   query?: QueryRequest;
+  /** Reserved for values returned by the statement. Not filled in by `@sqb/connect` today. */
   returns?: any;
   /** Number of rows affected by an INSERT/UPDATE/DELETE. */
   rowsAffected?: number;
@@ -238,6 +341,7 @@ export type FieldInfo = {
 export interface QueryRequest {
   /** The dialect this SQL was generated for. */
   dialect?: string;
+  /** The database server version, when the adapter sets it before the SQL is generated. */
   dialectVersion?: string;
   /** The SQL text to execute. */
   sql: string;
@@ -248,17 +352,33 @@ export interface QueryRequest {
   /** When true, tells the adapter to normalize `:name`-style named parameters in `sql` (set for raw SQL string queries, not `@sqb/builder` queries, which resolve their own parameters). */
   normalizeNamedParams?: boolean;
   /** The columns requested via `.returning(...)`, if any, with their optional aliases. */
-  returningFields?: { field: string; alias?: string }[];
+  returningFields?: {
+    /** The column name. */
+    field: string;
+    /** The alias the column is returned under, if any. */
+    alias?: string;
+  }[];
+  /** The resolved `QueryExecuteOptions.autoCommit`; always `false` inside a transaction. */
   autoCommit?: boolean;
+  /** The resolved `QueryExecuteOptions.cursor`. */
   cursor?: boolean;
+  /** The resolved `QueryExecuteOptions.objectRows`. */
   objectRows?: boolean;
+  /** The resolved `QueryExecuteOptions.ignoreNulls`; `false` when `objectRows` is `false`. */
   ignoreNulls?: boolean;
+  /** The resolved `QueryExecuteOptions.fetchRows`. */
   fetchRows?: number;
+  /** The resolved field naming (`QueryExecuteOptions.namingStrategy` or `ClientDefaults.fieldNaming`). */
   fieldNaming?: FieldNaming;
+  /** The resolved `QueryExecuteOptions.transform`. */
   transform?: ValueTransformFunction;
+  /** The resolved `QueryExecuteOptions.showSql`. */
   showSql?: boolean;
+  /** The resolved `QueryExecuteOptions.prettyPrint`. */
   prettyPrint?: boolean;
+  /** `QueryExecuteOptions.action`, as given. */
   action?: string;
+  /** `QueryExecuteOptions.fetchAsString`, as given. */
   fetchAsString?: DataType[];
   /** Listeners from the query's `'execute'` event (only present for a `@sqb/builder` query, not a raw SQL string). */
   executeHooks?: ExecuteHookFunction[];

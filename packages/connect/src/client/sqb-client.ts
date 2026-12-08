@@ -47,14 +47,35 @@ export interface SqbClientEvents {
 }
 
 /**
- * A pooled database client: the main entry point for connecting to a
- * database with `@sqb/connect`. Wraps a `lightning-pool` connection pool
- * around the {@link Adapter} resolved from `config.driver`/`config.dialect`,
- * and exposes both direct query execution (`execute()`) and repository-based
- * ORM access (`getRepository()`) built on top of it.
+ * A pooled database client: the main entry point of `@sqb/connect`.
+ * It finds the {@link Adapter} for `config.driver` or `config.dialect`,
+ * keeps a `lightning-pool` connection pool on top of it, and runs queries
+ * directly (`execute()`) or through repositories (`getRepository()`).
  *
- * Every connection obtained via `acquire()`/`execute()` ultimately comes
- * from this pool - closing the client (`close()`) tears the whole pool down.
+ * Every connection from `acquire()` or `execute()` comes from this pool.
+ * `close()` shuts the whole pool down.
+ *
+ * Events (see {@link SqbClientEvents}): `execute`, `error`, `closing`,
+ * `close`, `acquire`, `terminate` and `connection-return`.
+ *
+ * @example
+ * ```ts
+ * import '@sqb/postgres';
+ * import { SqbClient } from '@sqb/connect';
+ *
+ * const client = new SqbClient({
+ *   dialect: 'postgres',
+ *   host: 'localhost',
+ *   database: 'mydb',
+ * });
+ *
+ * const result = await client.execute('select * from customers where id = $1', {
+ *   params: [1],
+ * });
+ * console.log(result.rows);
+ *
+ * await client.close();
+ * ```
  */
 export class SqbClient extends TypedEventEmitterClass<SqbClientEvents>(
   AsyncEventEmitter,
@@ -67,9 +88,11 @@ export class SqbClient extends TypedEventEmitterClass<SqbClientEvents>(
   readonly config: ClientConfiguration;
 
   /**
-   * @param config - Identifies the target database/driver and configures pooling and default query behavior.
-   * @throws {@link TypeError} If `config` isn't an object.
-   * @throws {@link Error} If neither `config.driver` nor `config.dialect` resolves to a registered {@link Adapter} (the corresponding driver package must be imported first, so it registers itself), or if neither property is given at all.
+   * Creates the client and its connection pool.
+   *
+   * @param config - Names the database and driver, and sets pool options and query defaults.
+   * @throws TypeError If `config` is not an object.
+   * @throws Error If neither `config.driver` nor `config.dialect` is given, or the one given has no registered {@link Adapter}. Import the adapter package first (for example `import '@sqb/postgres'`) so it registers itself.
    */
   constructor(config: ClientConfiguration) {
     super();
@@ -158,28 +181,39 @@ export class SqbClient extends TypedEventEmitterClass<SqbClientEvents>(
     return this._pool.state === PoolState.CLOSED;
   }
 
-  /** The underlying `lightning-pool` connection pool. */
+  /** The underlying `lightning-pool` connection pool. Use it to read pool statistics. */
   get pool(): LightningPool {
     return this._pool;
   }
 
   /**
-   * Obtains a connection from the connection pool, passes it to `fn`, and
-   * releases it automatically once `fn` settles (even if it throws).
+   * Takes a connection from the pool, passes it to `fn`, and releases it
+   * when `fn` settles, also when it throws. Every `acquire` listener runs
+   * on the connection before `fn` gets it.
    *
-   * @param fn - Callback receiving the acquired connection; its return value becomes this call's result.
-   * @param options - Connection options (e.g. `autoCommit`).
+   * @param fn - Callback that receives the connection.
+   * @param options - Connection options (for example `autoCommit`).
+   * @returns What `fn` returns.
+   *
+   * @example
+   * ```ts
+   * await client.acquire(async connection => {
+   *   await connection.startTransaction();
+   *   await connection.execute('update accounts set balance = 0');
+   *   await connection.commit();
+   * });
+   * ```
    */
   async acquire(
     fn: TransactionFunction,
     options?: ConnectionOptions,
   ): Promise<any>;
   /**
-   * Obtains a connection from the connection pool. The caller is
-   * responsible for calling `connection.release()` when done - prefer the
-   * `acquire(fn)` overload where possible, which releases automatically.
+   * Takes a connection from the pool. You must call `connection.release()`
+   * when done. The `acquire(fn)` form releases it for you.
    *
-   * @param options - Connection options (e.g. `autoCommit`).
+   * @param options - Connection options (for example `autoCommit`).
+   * @returns The acquired connection.
    */
   async acquire(options?: ConnectionOptions): Promise<SqbConnection>;
   async acquire(arg0?: any, arg1?: any): Promise<any> {
@@ -208,7 +242,7 @@ export class SqbClient extends TypedEventEmitterClass<SqbClientEvents>(
   }
 
   /**
-   * Shuts down the pool and destroys all resources.
+   * Shuts down the pool and closes all its connections.
    *
    * @param terminateWait - Milliseconds to wait for in-use connections to be released before force-terminating them; omitted waits indefinitely.
    */
@@ -217,12 +251,23 @@ export class SqbClient extends TypedEventEmitterClass<SqbClientEvents>(
   }
 
   /**
-   * Acquires a connection, executes one query on it, and releases the
-   * connection - unless the query was run in cursor mode, in which case the
-   * connection is retained until the returned cursor is closed.
+   * Takes a connection from the pool, runs one query on it, and releases
+   * the connection. In cursor mode the connection stays in use until the
+   * returned cursor is closed.
    *
    * @param query - A raw SQL string, or a `@sqb/builder` query.
-   * @param options - Execution options (params, `cursor`, `autoCommit`, etc.).
+   * @param options - Execution options (params, `cursor`, `autoCommit`, and so on).
+   * @returns The query result.
+   * @throws SQBError If the driver reports an error. See {@link SqbConnection.execute}.
+   *
+   * @example
+   * ```ts
+   * import { Select } from '@sqb/builder';
+   *
+   * const result = await client.execute(
+   *   Select().from('customers').where({ id: 1 }),
+   * );
+   * ```
    */
   async execute(
     query: string | Query,
@@ -243,7 +288,8 @@ export class SqbClient extends TypedEventEmitterClass<SqbClientEvents>(
   }
 
   /**
-   * Tests the pool
+   * Takes a connection from the pool, calls its `test()` and releases it.
+   * Use it as a health check.
    */
   async test(): Promise<void> {
     const connection = await this.acquire();
@@ -255,13 +301,20 @@ export class SqbClient extends TypedEventEmitterClass<SqbClientEvents>(
   }
 
   /**
-   * Creates a {@link Repository} for the given `@Entity`-decorated class,
-   * backed by this client's connection pool (each repository call acquires
-   * and releases its own connection).
+   * Creates a {@link Repository} for an `@Entity` class. Each repository
+   * call takes its own connection from this client's pool and releases it.
+   * Use {@link SqbConnection.getRepository} to run inside a transaction.
    *
-   * @param entity - An `@Entity`-decorated class, or the name of one previously registered via {@link SqbClient.getEntity}'s backing map.
-   * @param opts - `schema` overrides the schema this repository's queries run against.
-   * @throws {@link Error} If `entity` is a name that isn't registered, or resolves to a class without `@Entity` metadata.
+   * @param entity - An `@Entity` class, or the name of an entity class registered on this client.
+   * @param opts - `schema` sets the schema the repository's queries run against.
+   * @returns A new repository.
+   * @throws Error If `entity` is a name that is not registered, or a class without `@Entity` metadata.
+   *
+   * @example
+   * ```ts
+   * const repo = client.getRepository(Customer);
+   * const customer = await repo.findById(1);
+   * ```
    */
   getRepository<T>(
     entity: Type<T> | string,
@@ -278,11 +331,15 @@ export class SqbClient extends TypedEventEmitterClass<SqbClientEvents>(
     return new Repository<T>(entityDef, this, opts?.schema);
   }
 
-  /** Looks up a previously registered named entity class, or `undefined` if none is registered under that name. */
+  /**
+   * Returns the entity class registered on this client under `name`, or
+   * `undefined` if there is none.
+   */
   getEntity<T>(name: string): Maybe<Type<T>> {
     return this._entities[name] as Type<T>;
   }
 
+  /** Returns a short description, such as `[object SqbClient(postgres)]`. */
   toString() {
     return (
       '[object ' +
@@ -293,6 +350,7 @@ export class SqbClient extends TypedEventEmitterClass<SqbClientEvents>(
     );
   }
 
+  /** Returns the same text as `toString()`, for Node's `util.inspect`. */
   [inspect]() {
     return this.toString();
   }

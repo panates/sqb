@@ -26,29 +26,33 @@ import type { IndexMetadata } from './index-metadata.js';
 /** Any of the three field-metadata kinds an entity's fields can be. */
 export type AnyFieldMetadata =
   ColumnFieldMetadata | EmbeddedFieldMetadata | AssociationFieldMetadata;
-/** Options accepted by the `@Entity(...)` decorator. */
+/**
+ * Options accepted by the `@Entity(...)` decorator: `tableName`, `schema`
+ * and `comment`. `name` is accepted but not used today: the entity name is
+ * the class name.
+ */
 export type EntityOptions = Partial<
   Pick<EntityMetadata, 'name' | 'schema' | 'comment' | 'tableName'>
 >;
 
 /**
- * The full metadata SQB tracks for one `@Entity`-decorated class: its table
- * mapping, fields (columns/embeds/associations), indexes, foreign keys, and
- * lifecycle event listeners. Stored via `Reflect.defineMetadata` under
- * {@link ENTITY_METADATA_KEY} on the class itself - obtained with
- * `EntityMetadata.get(ctor)`, never constructed directly.
+ * The metadata `@sqb/connect` keeps for an entity class: its table, fields
+ * (columns, embedded objects, associations), indexes, foreign keys and
+ * lifecycle listeners. The ORM decorators build it. Read it with
+ * `Entity.getMetadata(ctor)` or `EntityMetadata.get(ctor)`.
  */
 export interface EntityMetadata {
   /** The decorated entity class. */
   readonly ctor: Type;
-  /** The entity's name (defaults to the class name). */
+  /** The entity's name: the class name. */
   readonly name: string;
-  /** The mapped table name. */
+  /** The table name. `@Entity` sets it to the class name when none is given. */
   tableName?: string;
-  /** The mapped schema name, if any. */
+  /** The schema of the table, if any. */
   schema?: string;
+  /** A description of the table, from `@Entity({ comment })`. */
   comment?: string;
-  /** This entity's own fields, keyed by lower-cased field name. */
+  /** The entity's fields (including inherited ones), keyed by the lower-cased property name. */
   fields: Record<string, AnyFieldMetadata>;
   /** Indexes declared on this entity, including its primary key (marked with `primary: true`). */
   indexes: IndexMetadata[];
@@ -59,16 +63,16 @@ export interface EntityMetadata {
 }
 
 /**
- * Namespace of static operations on {@link EntityMetadata} - the decorators
- * (`@Entity`, `@Column`, `@Link`, ...) are all thin wrappers around these
- * functions, and `Entity.getMetadata`/`Entity.getField`/etc. re-export a
- * subset of them for direct use without importing `EntityMetadata` itself.
+ * Functions that read {@link EntityMetadata}. Most code can use the
+ * `Entity.*` helpers instead. The functions that build metadata are used by
+ * the decorators and are internal.
  */
 export namespace EntityMetadata {
   /**
-   * Gets or creates the metadata for `ctor`, inheriting fields/indexes/
-   * foreign keys/event listeners from its base class's own metadata (if
-   * any) the first time it's created for this class.
+   * Gets or creates the metadata for `ctor`, copying the base class's
+   * metadata the first time.
+   *
+   * @internal
    */
   export function define(ctor: Ctor): EntityMetadata {
     const own = getOwn(ctor);
@@ -91,17 +95,20 @@ export namespace EntityMetadata {
     return meta;
   }
 
-  /** Gets `ctor`'s metadata, inherited from a base class if `ctor` itself has none of its own. */
+  /**
+   * Returns the metadata of `ctor`, or of its nearest base class that has
+   * one, or `undefined`.
+   */
   export function get(ctor: Ctor): Maybe<EntityMetadata> {
     return Reflect.getMetadata(ENTITY_METADATA_KEY, ctor);
   }
 
-  /** Gets `ctor`'s own metadata, ignoring any inherited from a base class. */
+  /** Returns the metadata defined on `ctor` itself, ignoring base classes, or `undefined`. */
   export function getOwn(ctor: Ctor): Maybe<EntityMetadata> {
     return Reflect.getOwnMetadata(ENTITY_METADATA_KEY, ctor);
   }
 
-  /** Looks up a field by its property name (case-insensitive), regardless of kind. */
+  /** Returns a field of any kind by its property name (case-insensitive), or `undefined`. */
   export function getField(
     entity: EntityMetadata,
     fieldName: string,
@@ -110,9 +117,10 @@ export namespace EntityMetadata {
   }
 
   /**
-   * Looks up a field by name, requiring it to be a column.
+   * Returns a column field by its property name (case-insensitive), or
+   * `undefined` if there is no such field.
    *
-   * @throws {@link Error} If the field exists but isn't a column.
+   * @throws Error If the field exists but is not a column.
    */
   export function getColumnField(
     entity: EntityMetadata,
@@ -127,9 +135,10 @@ export namespace EntityMetadata {
   }
 
   /**
-   * Looks up a field by name, requiring it to be an embedded field.
+   * Returns an embedded field by its property name (case-insensitive), or
+   * `undefined` if there is no such field.
    *
-   * @throws {@link Error} If the field exists but isn't an embedded field.
+   * @throws Error If the field exists but is not an embedded field.
    */
   export function getEmbeddedField(
     entity: EntityMetadata,
@@ -144,9 +153,10 @@ export namespace EntityMetadata {
   }
 
   /**
-   * Looks up a field by name, requiring it to be an association.
+   * Returns an association field by its property name (case-insensitive),
+   * or `undefined` if there is no such field.
    *
-   * @throws {@link Error} If the field exists but isn't an association.
+   * @throws Error If the field exists but is not an association.
    */
   export function getAssociationField(
     entity: EntityMetadata,
@@ -161,7 +171,7 @@ export namespace EntityMetadata {
     return el as AssociationFieldMetadata;
   }
 
-  /** Finds the first field matching `predicate`. */
+  /** Returns the first field for which `predicate` returns true, or `undefined`. */
   export function findField(
     entity: EntityMetadata,
     predicate: (el: AnyFieldMetadata) => boolean,
@@ -169,7 +179,7 @@ export namespace EntityMetadata {
     return Object.values(entity.fields).find(predicate);
   }
 
-  /** Looks up a column field by its mapped table column name (case-insensitive) rather than its entity property name. */
+  /** Returns the column field mapped to a table column name (case-insensitive), or `undefined`. */
   export function getColumnFieldByFieldName(
     entity: EntityMetadata,
     fieldName: string,
@@ -182,10 +192,11 @@ export namespace EntityMetadata {
     }
   }
 
+  // Without a filter, the result is cached on the entity (invalidated
+  // whenever a field is added).
   /**
-   * Returns the entity's field names, optionally narrowed by `filter`. With
-   * no filter, the result is cached on the entity (invalidated whenever a
-   * field is added).
+   * Returns the property names of the entity's fields, optionally only
+   * those for which `filter` returns true.
    */
   export function getFieldNames(
     entity: EntityMetadata,
@@ -210,34 +221,34 @@ export namespace EntityMetadata {
     return (entity as any)._fieldNames as string[];
   }
 
-  /** Names of every column field. */
+  /** Returns the property names of the column fields. */
   export function getColumnFieldNames(entity: EntityMetadata): string[] {
     return getFieldNames(entity, isColumnField);
   }
 
-  /** Names of every embedded field. */
+  /** Returns the property names of the embedded fields. */
   export function getEmbeddedFieldNames(entity: EntityMetadata): string[] {
     return getFieldNames(entity, isEmbeddedField);
   }
 
-  /** Names of every association field. */
+  /** Returns the property names of the association fields. */
   export function getAssociationFieldNames(entity: EntityMetadata): string[] {
     return getFieldNames(entity, isAssociationField);
   }
 
-  /** Names of every field that isn't an association. */
+  /** Returns the property names of the fields that are not associations. */
   export function getNonAssociationFieldNames(
     entity: EntityMetadata,
   ): string[] {
     return getFieldNames(entity, x => !isAssociationField(x));
   }
 
-  /** Names of every column field usable in an `INSERT` (excludes those marked `noInsert`). */
+  /** Returns the property names of the column fields used in an INSERT (not `noInsert`). */
   export function getInsertColumnNames(entity: EntityMetadata): string[] {
     return getFieldNames(entity, x => isColumnField(x) && !x.noInsert);
   }
 
-  /** Names of every column field usable in an `UPDATE` (excludes those marked `noUpdate`). */
+  /** Returns the property names of the column fields used in an UPDATE (not `noUpdate`). */
   export function getUpdateColumnNames(entity: EntityMetadata): string[] {
     return getFieldNames(entity, x => isColumnField(x) && !x.noUpdate);
   }
@@ -250,10 +261,10 @@ export namespace EntityMetadata {
   }
 
   /**
-   * Returns the column-field metadata for each column in the entity's
-   * primary-key index, in index order.
+   * Returns the column fields of the primary key, in key order. Returns an
+   * empty array when the entity has no primary key.
    *
-   * @throws {@link Error} If a primary-key column name doesn't correspond to a real column field.
+   * @throws Error If a primary-key column is not a column field of the entity.
    */
   export function getPrimaryIndexColumns(
     entity: EntityMetadata,
@@ -273,7 +284,7 @@ export namespace EntityMetadata {
     return out;
   }
 
-  /** Finds the foreign key declared on `src` that points at `trg`, if any. */
+  /** Returns the foreign key declared on `src` that points at `trg`, or `undefined`. */
   export async function getForeignKeyFor(
     src: EntityMetadata,
     trg: EntityMetadata,
@@ -285,9 +296,10 @@ export namespace EntityMetadata {
   }
 
   /**
-   * Adds an index to the entity, normalizing `columns` to an array. Setting
-   * `index.primary` clears `primary` off any existing index (an entity has
-   * at most one primary key).
+   * Adds an index to the entity. A primary index clears `primary` from
+   * the existing indexes.
+   *
+   * @internal
    */
   export function addIndex(entity: EntityMetadata, index: IndexMetadata): void {
     entity.indexes = entity.indexes || [];
@@ -299,7 +311,11 @@ export namespace EntityMetadata {
     entity.indexes.push(index);
   }
 
-  /** Registers a foreign key from `entity.propertyKey` to `target`, as declared via `@ForeignKey`. */
+  /**
+   * Adds a foreign key from `propertyKey` to `target`. Used by `@ForeignKey`.
+   *
+   * @internal
+   */
   export function addForeignKey(
     entity: EntityMetadata,
     propertyKey: string,
@@ -317,10 +333,11 @@ export namespace EntityMetadata {
   }
 
   /**
-   * Registers a lifecycle callback (e.g. `'before-insert'`), as declared
-   * via `@BeforeInsert`/`@AfterInsert`/etc.
+   * Adds a lifecycle listener (for example `'before-insert'`). Used by the
+   * event decorators.
    *
-   * @throws {@link Error} If `fn` isn't a function.
+   * @throws Error If `fn` is not a function.
+   * @internal
    */
   export function addEventListener(
     entity: EntityMetadata,
@@ -334,10 +351,13 @@ export namespace EntityMetadata {
     entity.eventListeners[event].push(fn);
   }
 
+  // Infers `type` from `dataType` and `dataType` from `type` when one of
+  // them is missing.
   /**
-   * Defines (or merges options into an existing) column field, as declared
-   * via `@Column`. Infers `type`/`dataType` from each other (or from
-   * `Reflect`-emitted design-time type metadata) when not given explicitly.
+   * Defines a column field, or merges options into an existing one.
+   * Used by `@Column`.
+   *
+   * @internal
    */
   export function defineColumnField(
     entity: EntityMetadata,
@@ -410,7 +430,12 @@ export namespace EntityMetadata {
     return prop;
   }
 
-  /** Defines (or merges options into an existing) embedded field, as declared via `@Embedded`. */
+  /**
+   * Defines an embedded field, or merges options into an existing one.
+   * Used by `@Embedded`.
+   *
+   * @internal
+   */
   export function defineEmbeddedField(
     entity: EntityMetadata,
     name: string,
@@ -431,10 +456,12 @@ export namespace EntityMetadata {
     return prop;
   }
 
+  // Assigns each hop in the association chain a unique name
+  // (`<entity>.<propertyKey>#<hop>`).
   /**
-   * Defines an association field, as declared via `@Link`. Assigns each
-   * hop in `association`'s chain a unique name
-   * (`<entity>.<propertyKey>#<hop>`).
+   * Defines an association field. Used by `@Link`.
+   *
+   * @internal
    */
   export function defineAssociationField(
     entity: EntityMetadata,
@@ -460,7 +487,11 @@ export namespace EntityMetadata {
     return prop;
   }
 
-  /** Declares the entity's primary key, as declared via `@PrimaryKey`. Equivalent to `addIndex(entity, { ...options, columns, unique: true, primary: true })`. */
+  /**
+   * Sets the entity's primary key. Used by `@PrimaryKey`.
+   *
+   * @internal
+   */
   export function setPrimaryKeys(
     entity: EntityMetadata,
     column: string | string[],
@@ -475,13 +506,11 @@ export namespace EntityMetadata {
   }
 
   /**
-   * Copies `base`'s table mapping (if `derived` doesn't already have one),
-   * indexes, foreign keys, event listeners, and fields onto `derived` -
-   * used both for class inheritance (`EntityMetadata.define` mixes in a
-   * base class's metadata automatically) and for `Entity.mixin`/`Entity.Pick`/
-   * `Entity.Omit`/`Entity.Union`.
+   * Copies `base`'s table mapping (if `derived` has none), indexes,
+   * foreign keys, listeners and fields onto `derived`.
    *
-   * @param filter - When given, restricts which of `base`'s fields (by name) and index/foreign-key columns are copied.
+   * @param filter - When given, only the fields (and the indexes and foreign keys on them) it accepts are copied.
+   * @internal
    */
   export function mixin(
     derived: EntityMetadata,

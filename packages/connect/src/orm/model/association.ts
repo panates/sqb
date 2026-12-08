@@ -5,13 +5,19 @@ import type { ColumnFieldMetadata } from './column-field-metadata.js';
 import type { EntityMetadata } from './entity-metadata.js';
 
 /**
- * Describes a relation from one entity (`source`) to another (`target`),
- * backing both `@ForeignKey` declarations and each hop of a `@Link` chain
- * (via its {@link AssociationNode} subclass). `sourceKey`/`targetKey` are
- * declared eagerly but resolved lazily (`resolve*` methods) - if omitted,
- * resolution first tries to find a matching foreign key between the two
- * entities (in either direction) before falling back to
- * `<entityName>_<primaryKey>`-style convention.
+ * A relation from one entity (`source`) to another (`target`). It backs
+ * `@ForeignKey` and each hop of a `@Link` chain (see {@link AssociationNode}).
+ *
+ * The key columns are resolved on first use by the `resolve*` methods.
+ * A key you give is used. A key you leave out comes from a `@ForeignKey`
+ * between the two entities (either direction). Failing that, a naming
+ * convention is used: for a to-one
+ * relation, the target's single primary-key column and a source column
+ * named `<target>_<key>` (or its camelCase form); for a to-many relation,
+ * the source's primary-key column and a target column named
+ * `<source>_<key>` (or its camelCase form). The entity name starts in
+ * lower case, and `id` is used when the entity has no single-column
+ * primary key.
  */
 export class Association {
   private _resolved?: boolean;
@@ -21,14 +27,23 @@ export class Association {
   private _targetKey?: string | null; // cached value
   private _sourceProperty?: ColumnFieldMetadata;
   private _targetProperty?: ColumnFieldMetadata;
+  /** A name for the relation, used in error messages. */
   name: string;
+  /** The entity the relation starts from, or a function that returns it. */
   readonly source: TypeThunk;
+  /** The entity the relation points to, or a function that returns it. */
   readonly target: TypeThunk;
+  /** The source property that holds the key, as given. Resolved by `resolveSourceKey()` when omitted. */
   readonly sourceKey?: string;
+  /** The target property that holds the key, as given. Resolved by `resolveTargetKey()` when omitted. */
   readonly targetKey?: string;
   /** Whether this association can resolve to more than one row (a to-many relation) rather than at most one (a to-one relation). */
   readonly many: boolean;
 
+  /**
+   * @param name - A name for the relation, used in error messages.
+   * @param args - Source, target, keys and whether it is to-many.
+   */
   constructor(name: string, args: AssociationSettings) {
     this.name = name;
     this.source = args.source;
@@ -39,9 +54,9 @@ export class Association {
   }
 
   /**
-   * Resolves the source entity's metadata (following `source` if it's a lazy thunk).
+   * Resolves `source` and returns its entity metadata.
    *
-   * @throws {@link Error} If `source` doesn't resolve to an `@Entity`-decorated class.
+   * @throws Error If `source` does not resolve to a class with entity metadata.
    */
   async resolveSource(): Promise<EntityMetadata> {
     this._source = await resolveEntityMeta(this.source);
@@ -53,9 +68,9 @@ export class Association {
   }
 
   /**
-   * Resolves the target entity's metadata (following `target` if it's a lazy thunk).
+   * Resolves `target` and returns its entity metadata.
    *
-   * @throws {@link Error} If `target` doesn't resolve to an `@Entity`-decorated class.
+   * @throws Error If `target` does not resolve to a class with entity metadata.
    */
   async resolveTarget(): Promise<EntityMetadata> {
     this._target = await resolveEntityMeta(this.target);
@@ -66,28 +81,36 @@ export class Association {
     return this._target;
   }
 
-  /** Resolves the source-side key column name, applying the foreign-key/convention fallback described on the class if it wasn't given explicitly. */
+  /**
+   * Returns the source key property name, resolving it as described on the class.
+   *
+   * @throws Error If the key is not a column of the source entity.
+   */
   async resolveSourceKey(): Promise<string> {
     await this._resolveKeys();
     // @ts-ignore
     return this._sourceKey;
   }
 
-  /** Resolves the source-side key column's field metadata. */
+  /** Returns the column metadata of the source key, resolving it as described on the class. */
   async resolveSourceProperty(): Promise<ColumnFieldMetadata> {
     await this._resolveKeys();
     // @ts-ignore
     return this._sourceProperty;
   }
 
-  /** Resolves the target-side key column name, applying the foreign-key/convention fallback described on the class if it wasn't given explicitly. */
+  /**
+   * Returns the target key property name, resolving it as described on the class.
+   *
+   * @throws Error If the key is not a column of the target entity.
+   */
   async resolveTargetKey(): Promise<string> {
     await this._resolveKeys();
     // @ts-ignore
     return this._targetKey;
   }
 
-  /** Resolves the target-side key column's field metadata. */
+  /** Returns the column metadata of the target key, resolving it as described on the class. */
   async resolveTargetProperty(): Promise<ColumnFieldMetadata> {
     await this._resolveKeys();
     // @ts-ignore
@@ -108,7 +131,7 @@ export class Association {
    * camelCase if the plain snake_case form isn't a real column). A no-op if
    * already resolved.
    *
-   * @throws {@link Error} If the resolved key doesn't name a real column on the corresponding entity.
+   * @throws Error If the resolved key doesn't name a real column on the corresponding entity.
    */
   protected async _resolveKeys(): Promise<void> {
     const { EntityMetadata } = await import('../model/entity-metadata.js');

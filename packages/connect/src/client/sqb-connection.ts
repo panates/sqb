@@ -61,15 +61,37 @@ export interface SqbConnectionEvents {
 }
 
 /**
- * A logical handle on one pooled {@link Adapter.Connection}, obtained via
- * `SqbClient.acquire()`/`SqbClient.execute()`. Adds reference counting
- * (`retain()`/`release()` - a query executed in cursor mode retains the
- * connection until its cursor is closed), transaction/savepoint control, and
- * query preparation (dialect selection, parameter/default resolution) on top
- * of the raw adapter connection.
+ * One connection taken from a {@link SqbClient}'s pool, returned by
+ * `SqbClient.acquire()`. It runs queries, controls transactions and
+ * savepoints, and reads or changes the active schema.
  *
- * A connection starts with a reference count of 1; calling `release()`
- * without a matching `retain()` returns it to the pool immediately.
+ * A connection is reference counted. It starts with a count of 1.
+ * `retain()` adds one, `release()` removes one, and the connection goes
+ * back to the pool when the count reaches 0. A query run in cursor mode
+ * holds a reference until its cursor is closed.
+ *
+ * You do not create a `SqbConnection` yourself.
+ *
+ * Events (see {@link SqbConnectionEvents}): `close`, `execute`, `error`,
+ * `retain`, `release`, `start-transaction`, `set-savepoint`,
+ * `release-savepoint`, `rollback-savepoint`, `commit` and `rollback`.
+ *
+ * @example
+ * ```ts
+ * const connection = await client.acquire();
+ * try {
+ *   await connection.startTransaction();
+ *   await connection.execute('insert into logs (msg) values ($1)', {
+ *     params: ['hello'],
+ *   });
+ *   await connection.commit();
+ * } catch (e) {
+ *   await connection.rollback();
+ *   throw e;
+ * } finally {
+ *   connection.release();
+ * }
+ * ```
  */
 export class SqbConnection extends TypedEventEmitterClass<SqbConnectionEvents>(
   AsyncEventEmitter,
@@ -81,6 +103,9 @@ export class SqbConnection extends TypedEventEmitterClass<SqbConnectionEvents>(
   private _refCount = 1;
 
   /**
+   * Wraps a pooled driver connection. `SqbClient.acquire()` calls this;
+   * you do not need to.
+   *
    * @param client - The `SqbClient` this connection was acquired from.
    * @param adapterConnection - The underlying driver connection, obtained from the client's pool.
    * @param options - Per-acquisition connection options (e.g. `autoCommit`).
@@ -96,21 +121,24 @@ export class SqbConnection extends TypedEventEmitterClass<SqbConnectionEvents>(
   }
 
   /**
-   * Returns session id
+   * The session identifier the driver gives this connection, or `undefined`
+   * after the connection is released.
    */
   get sessionId(): string {
     return this._intlcon && this._intlcon.sessionId;
   }
 
   /**
-   * Returns reference counter value
+   * The current reference count. The connection goes back to the pool
+   * when it reaches 0.
    */
   get refCount(): number {
     return this._refCount;
   }
 
   /**
-   * Returns true if transaction started
+   * `true` while a transaction is open on this connection. Asks the driver
+   * when it can tell, otherwise uses the state kept by this class.
    */
   get inTransaction(): boolean {
     if (this._intlcon && typeof this._intlcon.getInTransaction === 'function') {
@@ -120,7 +148,8 @@ export class SqbConnection extends TypedEventEmitterClass<SqbConnectionEvents>(
   }
 
   /**
-   * Increases internal reference counter to keep session alive
+   * Adds one to the reference count, so the connection stays out of the
+   * pool until a matching `release()`. Emits `retain`.
    */
   retain(): void {
     this._refCount++;
@@ -129,9 +158,11 @@ export class SqbConnection extends TypedEventEmitterClass<SqbConnectionEvents>(
   }
 
   /**
-   * Decreases the internal reference counter.
-   * When reference count is 0, connection returns to the pool.
-   * Returns true if connection released.
+   * Removes one from the reference count and emits `release`. When the
+   * count reaches 0, the connection is closed and goes back to the pool.
+   *
+   * @returns `true` if the connection was returned to the pool by this call,
+   * or was already released.
    */
   release(): boolean {
     if (!this._intlcon) return true;
@@ -146,7 +177,9 @@ export class SqbConnection extends TypedEventEmitterClass<SqbConnectionEvents>(
   }
 
   /**
-   * Immediately releases the connection.
+   * Returns the connection to the pool now, whatever the reference count.
+   * Emits `close` first, which also closes any cursor still open on it.
+   * Does nothing if the connection is already released.
    */
   async close(): Promise<void> {
     if (!this._intlcon) return;
@@ -163,12 +196,23 @@ export class SqbConnection extends TypedEventEmitterClass<SqbConnectionEvents>(
   }
 
   /**
-   * Executes one query/statement on this connection.
+   * Runs one query or statement on this connection. Emits `execute`
+   * before the query is sent.
    *
    * @param query - A raw SQL string, or a `@sqb/builder` query.
-   * @param options - Execution options (params, `cursor`, `autoCommit`, etc.); unset options fall back to this connection's/the client's defaults.
-   * @throws {@link Error} If the connection has already been released.
-   * @throws {@link SQBError} If the driver reports an error - the query, options, and prepared request are attached for context.
+   * @param options - Execution options (params, `cursor`, `autoCommit`, and so on). An option you leave out comes from the connection options, then `ClientDefaults`.
+   * @returns A {@link QueryResult}. It has `rows` for a query that returns rows, `cursor` instead when `options.cursor` is true, and `rowsAffected` when the driver reports it.
+   * @throws Error If the connection has already been released.
+   * @throws SQBError If preparing or running the query fails. The query, options and prepared request are attached. An `error` event is emitted first.
+   *
+   * @example
+   * ```ts
+   * import { Select } from '@sqb/builder';
+   *
+   * const result = await connection.execute(Select().from('customers'), {
+   *   fetchRows: 200,
+   * });
+   * ```
    */
   async execute(
     query: string | Query,
@@ -199,13 +243,13 @@ export class SqbConnection extends TypedEventEmitterClass<SqbConnectionEvents>(
   }
 
   /**
-   * Creates a {@link Repository} for the given `@Entity`-decorated class,
-   * pinned to this specific connection (so its queries share this
-   * connection's transaction, if one is open).
+   * Creates a {@link Repository} for an `@Entity` class that runs every
+   * query on this connection, so it shares this connection's transaction.
    *
-   * @param entity - An `@Entity`-decorated class, or the name of one registered on `this.client`.
-   * @param opts - `schema` overrides the schema this repository's queries run against.
-   * @throws {@link Error} If `entity` is a name that isn't registered, or resolves to a class without `@Entity` metadata.
+   * @param entity - An `@Entity` class, or the name of an entity class registered on `this.client`.
+   * @param opts - `schema` sets the schema the repository's queries run against.
+   * @returns A new repository.
+   * @throws Error If `entity` is a name that is not registered, or a class without `@Entity` metadata.
    */
   getRepository<T>(
     entity: Type<T> | string,
@@ -223,9 +267,10 @@ export class SqbConnection extends TypedEventEmitterClass<SqbConnectionEvents>(
   }
 
   /**
-   * Reads the active schema/search-path for this connection.
+   * Reads the active schema (search path) of this connection.
    *
-   * @throws {@link Error} If the connection has been released, or the driver doesn't support schema switching.
+   * @returns The schema name.
+   * @throws Error If the connection has been released, or the adapter does not support schemas.
    */
   async getSchema(): Promise<string> {
     assert.ok(
@@ -240,9 +285,10 @@ export class SqbConnection extends TypedEventEmitterClass<SqbConnectionEvents>(
   }
 
   /**
-   * Sets the active schema/search-path for this connection.
+   * Changes the active schema (search path) of this connection.
    *
-   * @throws {@link Error} If the connection has been released, or the driver doesn't support schema switching.
+   * @param schema - The schema name.
+   * @throws Error If the connection has been released, or the adapter does not support schemas.
    */
   async setSchema(schema: string): Promise<void> {
     assert.ok(
@@ -350,9 +396,10 @@ export class SqbConnection extends TypedEventEmitterClass<SqbConnectionEvents>(
   }
 
   /**
-   * Begins a transaction on this connection.
+   * Starts a transaction on this connection and emits `start-transaction`.
+   * While it is open, `autoCommit` is ignored.
    *
-   * @throws {@link Error} If the connection has already been released.
+   * @throws Error If the connection has already been released.
    */
   async startTransaction(): Promise<void> {
     if (!this._intlcon)
@@ -365,9 +412,9 @@ export class SqbConnection extends TypedEventEmitterClass<SqbConnectionEvents>(
   }
 
   /**
-   * Commits the current transaction.
+   * Commits the open transaction and emits `commit`.
    *
-   * @throws {@link Error} If the connection has already been released.
+   * @throws Error If the connection has already been released.
    */
   async commit(): Promise<void> {
     if (!this._intlcon)
@@ -378,9 +425,9 @@ export class SqbConnection extends TypedEventEmitterClass<SqbConnectionEvents>(
   }
 
   /**
-   * Rolls back the current transaction.
+   * Rolls back the open transaction and emits `rollback`.
    *
-   * @throws {@link Error} If the connection has already been released.
+   * @throws Error If the connection has already been released.
    */
   async rollback(): Promise<void> {
     if (!this._intlcon)
@@ -391,10 +438,11 @@ export class SqbConnection extends TypedEventEmitterClass<SqbConnectionEvents>(
   }
 
   /**
-   * Creates a savepoint within the current transaction, starting one first
-   * if none is open yet.
+   * Creates a savepoint in the open transaction, and starts a transaction
+   * first if none is open. Emits `set-savepoint`.
    *
-   * @throws {@link Error} If the connection has already been released, or the driver doesn't support savepoints.
+   * @param savepoint - The savepoint name.
+   * @throws Error If the connection has already been released, or the adapter does not support savepoints.
    */
   async setSavepoint(savepoint: string): Promise<void> {
     if (!this._intlcon)
@@ -410,9 +458,10 @@ export class SqbConnection extends TypedEventEmitterClass<SqbConnectionEvents>(
   }
 
   /**
-   * Releases a previously created savepoint.
+   * Releases (discards) a savepoint and emits `release-savepoint`.
    *
-   * @throws {@link Error} If the connection has already been released, or the driver doesn't support savepoints.
+   * @param savepoint - The savepoint name.
+   * @throws Error If the connection has already been released, or the adapter does not support savepoints.
    */
   async releaseSavepoint(savepoint: string): Promise<void> {
     if (!this._intlcon)
@@ -429,9 +478,11 @@ export class SqbConnection extends TypedEventEmitterClass<SqbConnectionEvents>(
   }
 
   /**
-   * Rolls back to a previously created savepoint.
+   * Rolls back to a savepoint without ending the transaction, and emits
+   * `rollback-savepoint`.
    *
-   * @throws {@link Error} If the connection has already been released, or the driver doesn't support savepoints.
+   * @param savepoint - The savepoint name.
+   * @throws Error If the connection has already been released, or the adapter does not support savepoints.
    */
   async rollbackSavepoint(savepoint: string): Promise<void> {
     if (!this._intlcon)
@@ -448,9 +499,9 @@ export class SqbConnection extends TypedEventEmitterClass<SqbConnectionEvents>(
   }
 
   /**
-   * Validates that the connection is still usable.
+   * Checks that the connection still works, by calling the driver's test.
    *
-   * @throws {@link Error} If the connection has already been released.
+   * @throws Error If the connection has already been released, or the driver's test fails.
    */
   async test(): Promise<void> {
     if (!this._intlcon)
@@ -465,7 +516,7 @@ export class SqbConnection extends TypedEventEmitterClass<SqbConnectionEvents>(
    * `generate()` for the target dialect and captures its `'execute'`/
    * `'fetch'` event listeners as hooks.
    *
-   * @throws {@link Error} If the connection has already been released, or no SQL resulted from `query`/`options`.
+   * @throws Error If the connection has already been released, or no SQL resulted from `query`/`options`.
    */
   private _prepareQueryRequest(
     query: string | Query,

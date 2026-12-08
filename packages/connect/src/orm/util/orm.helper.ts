@@ -54,7 +54,7 @@ export async function resolveEntityMeta(
 /**
  * Resolves an embedded field's declared type to its {@link EntityMetadata}.
  *
- * @throws {@link Error} If `meta.type` doesn't resolve to an `@Entity`-decorated class.
+ * @throws Error If `meta.type` doesn't resolve to an `@Entity`-decorated class.
  */
 export async function resolveEntityForEmbeddedField(
   meta: EmbeddedFieldMetadata,
@@ -71,7 +71,7 @@ export async function resolveEntityForEmbeddedField(
  * No-op if `v` is `undefined`, the column has no `enum`, or `v` is `null`
  * on a nullable column.
  *
- * @throws {@link Error} If `v` isn't one of the column's allowed enum values.
+ * @throws Error If `v` isn't one of the column's allowed enum values.
  */
 export function checkEnumValue(col: ColumnFieldMetadata, v: FieldValue) {
   if (v === undefined || !col.enum || (v == null && !col.notNull)) return;

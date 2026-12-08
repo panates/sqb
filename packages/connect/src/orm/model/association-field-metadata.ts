@@ -1,7 +1,7 @@
 import { AssociationNode } from './association-node.js';
 import type { FieldMetadata } from './field-metadata.js';
 
-/** Options accepted by the `@Link(...)` decorator. */
+/** Options accepted by the `@Link(...)` decorator: `hidden` and `exclusive`. */
 export type AssociationFieldOptions = Partial<
   Omit<AssociationFieldMetadata, 'entity' | 'name' | 'kind' | 'association'>
 >;

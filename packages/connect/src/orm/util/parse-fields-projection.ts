@@ -34,7 +34,7 @@ export namespace FieldsProjection {
  * @param projection - One projection string, or an array of them.
  * @param keepCase - When true, preserves field name casing instead of lower-casing it.
  * @returns The parsed projection tree, or `undefined` if `projection` is empty.
- * @throws {@link TypeError} If a field path segment doesn't match the expected identifier format.
+ * @throws TypeError If a field path segment doesn't match the expected identifier format.
  */
 export function parseFieldsProjection(
   projection: string | readonly string[],

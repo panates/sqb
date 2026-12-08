@@ -11,9 +11,31 @@ import type { IndexMetadata } from '../model/index-metadata.js';
 import { applyMixins } from '../util/apply-mixins.js';
 
 /**
- * Marks a class as a database entity, mapping it to a table.
+ * Class decorator that marks a class as an entity mapped to a table.
  *
- * @param options - A table name string, or an options object (`tableName`, `schema`, `comment`). Defaults `tableName` to the class name.
+ * - `@Entity('table_name')` sets only the table name.
+ * - `@Entity({ tableName, schema, comment })` sets all options.
+ * - `@Entity()` uses the class name as the table name, as it is.
+ *
+ * A subclass of an entity gets the base class's fields, keys and
+ * listeners.
+ *
+ * @param options - A table name, or an options object.
+ *
+ * @example
+ * ```ts
+ * import { BaseEntity, Column, Entity, PrimaryKey } from '@sqb/connect';
+ *
+ * @Entity('countries')
+ * export class Country extends BaseEntity {
+ *   @PrimaryKey()
+ *   @Column()
+ *   declare code: string;
+ *
+ *   @Column()
+ *   declare name: string;
+ * }
+ * ```
  */
 export function Entity(options?: EntityOptions | string): ClassDecorator {
   return function (target) {
@@ -27,19 +49,35 @@ export function Entity(options?: EntityOptions | string): ClassDecorator {
 }
 
 /**
- * Convenience read-only accessors for an `@Entity`-decorated class's
- * {@link EntityMetadata}, so callers can query field/index metadata without
- * importing `EntityMetadata` (or handling the "not decorated yet" case)
- * themselves. Each function returns an empty/`undefined` result rather than
- * throwing when `ctor` isn't `@Entity`-decorated.
+ * Helpers that read an entity class's {@link EntityMetadata}, and helpers
+ * that build new entity classes from existing ones (`mixin`, `Pick`,
+ * `Omit`, `Union`).
+ *
+ * The read helpers take the class itself. They return `undefined` or an
+ * empty array when the class has no entity metadata.
  */
 export namespace Entity {
-  /** @see {@link EntityMetadata.get} */
+  /**
+   * Returns the entity metadata of a class, or of its nearest base class
+   * that has one, or `undefined`.
+   *
+   * @see {@link EntityMetadata.get}
+   */
   export const getMetadata = EntityMetadata.get;
-  /** @see {@link EntityMetadata.getOwn} */
+  /**
+   * Returns the entity metadata defined on the class itself, ignoring base
+   * classes, or `undefined`.
+   *
+   * @see {@link EntityMetadata.getOwn}
+   */
   export const getOwnMetadata = EntityMetadata.getOwn;
 
-  /** @see {@link EntityMetadata.getField} */
+  /**
+   * Returns a field of any kind (column, embedded, association) by its
+   * property name (case-insensitive), or `undefined`.
+   *
+   * @see {@link EntityMetadata.getField}
+   */
   export function getField<T>(
     ctor: Type<T>,
     key: keyof T | string,
@@ -48,7 +86,12 @@ export namespace Entity {
     return model && EntityMetadata.getField(model, key as string);
   }
 
-  /** @see {@link EntityMetadata.getColumnField} */
+  /**
+   * Returns a column field by its property name, or `undefined`.
+   *
+   * @throws Error If the field exists but is not a column.
+   * @see {@link EntityMetadata.getColumnField}
+   */
   export function getColumnField<T>(
     ctor: Type<T>,
     key: keyof T | string,
@@ -57,7 +100,12 @@ export namespace Entity {
     return model && EntityMetadata.getColumnField(model, key as string);
   }
 
-  /** @see {@link EntityMetadata.getEmbeddedField} */
+  /**
+   * Returns an embedded field by its property name, or `undefined`.
+   *
+   * @throws Error If the field exists but is not an embedded field.
+   * @see {@link EntityMetadata.getEmbeddedField}
+   */
   export function getEmbeddedField<T>(
     ctor: Type<T>,
     key: keyof T | string,
@@ -66,7 +114,12 @@ export namespace Entity {
     return model && EntityMetadata.getEmbeddedField(model, key as string);
   }
 
-  /** @see {@link EntityMetadata.getAssociationField} */
+  /**
+   * Returns an association (`@Link`) field by its property name, or `undefined`.
+   *
+   * @throws Error If the field exists but is not an association.
+   * @see {@link EntityMetadata.getAssociationField}
+   */
   export function getAssociationField<T>(
     ctor: Type<T>,
     key: keyof T | string,
@@ -75,7 +128,12 @@ export namespace Entity {
     return model && EntityMetadata.getAssociationField(model, key as string);
   }
 
-  /** @see {@link EntityMetadata.getColumnFieldByFieldName} */
+  /**
+   * Returns the column field mapped to a database column name
+   * (case-insensitive), or `undefined`.
+   *
+   * @see {@link EntityMetadata.getColumnFieldByFieldName}
+   */
   export function getColumnFieldByFieldName(
     ctor: Type,
     fieldName: string,
@@ -84,7 +142,11 @@ export namespace Entity {
     return model && EntityMetadata.getColumnFieldByFieldName(model, fieldName);
   }
 
-  /** @see {@link EntityMetadata.findField} */
+  /**
+   * Returns the first field for which `predicate` returns true, or `undefined`.
+   *
+   * @see {@link EntityMetadata.findField}
+   */
   export function find(
     ctor: Type,
     predicate: (el: AnyFieldMetadata) => boolean,
@@ -93,7 +155,12 @@ export namespace Entity {
     return model && EntityMetadata.findField(model, predicate);
   }
 
-  /** @see {@link EntityMetadata.getFieldNames} */
+  /**
+   * Returns the property names of the fields, optionally only those for
+   * which `filter` returns true.
+   *
+   * @see {@link EntityMetadata.getFieldNames}
+   */
   export function getFieldNames(
     ctor: Type,
     filter?: (el: AnyFieldMetadata) => boolean,
@@ -102,45 +169,74 @@ export namespace Entity {
     return (model && EntityMetadata.getFieldNames(model, filter)) || [];
   }
 
-  /** @see {@link EntityMetadata.getColumnFieldNames} */
+  /**
+   * Returns the property names of the column fields.
+   *
+   * @see {@link EntityMetadata.getColumnFieldNames}
+   */
   export function getColumnFieldNames(ctor: Type): string[] {
     const model = EntityMetadata.get(ctor);
     return (model && EntityMetadata.getColumnFieldNames(model)) || [];
   }
 
-  /** @see {@link EntityMetadata.getEmbeddedFieldNames} */
+  /**
+   * Returns the property names of the embedded fields.
+   *
+   * @see {@link EntityMetadata.getEmbeddedFieldNames}
+   */
   export function getEmbeddedFieldNames(ctor: Type): string[] {
     const model = EntityMetadata.get(ctor);
     return (model && EntityMetadata.getEmbeddedFieldNames(model)) || [];
   }
 
-  /** @see {@link EntityMetadata.getAssociationFieldNames} */
+  /**
+   * Returns the property names of the association fields.
+   *
+   * @see {@link EntityMetadata.getAssociationFieldNames}
+   */
   export function getAssociationFieldNames(ctor: Type): string[] {
     const model = EntityMetadata.get(ctor);
     return (model && EntityMetadata.getAssociationFieldNames(model)) || [];
   }
 
-  /** @see {@link EntityMetadata.getNonAssociationFieldNames} */
+  /**
+   * Returns the property names of the fields that are not associations.
+   *
+   * @see {@link EntityMetadata.getNonAssociationFieldNames}
+   */
   export function getNonAssociationFieldNames(ctor: Type): string[] {
     const model = EntityMetadata.get(ctor);
     return (model && EntityMetadata.getNonAssociationFieldNames(model)) || [];
   }
 
-  /** @see {@link EntityMetadata.getInsertColumnNames} */
+  /**
+   * Returns the property names of the column fields used in an INSERT
+   * (not `noInsert`).
+   *
+   * @see {@link EntityMetadata.getInsertColumnNames}
+   */
   export function getInsertColumnNames(ctor: Type): string[] {
     const model = EntityMetadata.get(ctor);
     return (model && EntityMetadata.getInsertColumnNames(model)) || [];
   }
 
-  /** @see {@link EntityMetadata.getUpdateColumnNames} */
+  /**
+   * Returns the property names of the column fields used in an UPDATE
+   * (not `noUpdate`).
+   *
+   * @see {@link EntityMetadata.getUpdateColumnNames}
+   */
   export function getUpdateColumnNames(ctor: Type): string[] {
     const model = EntityMetadata.get(ctor);
     return (model && EntityMetadata.getUpdateColumnNames(model)) || [];
   }
 
   /**
+   * Returns the primary-key index, or `undefined` if there is none.
+   * Unlike the other read helpers, this creates empty entity metadata on
+   * `ctor` if it has none.
+   *
    * @see {@link EntityMetadata.getPrimaryIndex}
-   * Unlike the other accessors here, this defines metadata for `ctor` if it doesn't have any yet (rather than returning `undefined`).
    */
   export function getPrimaryIndex(ctor: Type): Maybe<IndexMetadata> {
     const model = EntityMetadata.define(ctor);
@@ -148,8 +244,12 @@ export namespace Entity {
   }
 
   /**
+   * Returns the column fields of the primary key, in key order. Unlike the
+   * other read helpers, this creates empty entity metadata on `ctor` if it
+   * has none.
+   *
+   * @throws Error If a primary-key column is not a column field of the entity.
    * @see {@link EntityMetadata.getPrimaryIndexColumns}
-   * Unlike the other accessors here, this defines metadata for `ctor` if it doesn't have any yet (rather than returning an empty array).
    */
   export function getPrimaryIndexColumns(ctor: Type): ColumnFieldMetadata[] {
     const model = EntityMetadata.define(ctor);
@@ -157,11 +257,18 @@ export namespace Entity {
   }
 
   /**
-   * Merges one or more other entities' fields/indexes/foreign
-   * keys/lifecycle listeners into `derivedCtor`'s own prototype and entity
-   * metadata (via `applyMixins` + `EntityMetadata.mixin`) - useful when a
-   * class can't simply `extends` its source entities (e.g. combining
-   * multiple bases).
+   * Copies the prototype members and the entity metadata (fields, indexes,
+   * foreign keys, listeners) of one or more entity classes into
+   * `derivedCtor`, and returns `derivedCtor`. Use it when a class cannot
+   * `extends` all of its sources.
+   *
+   * @param derivedCtor - The class to change.
+   * @returns `derivedCtor`, typed as the combination of all classes.
+   *
+   * @example
+   * ```ts
+   * Entity.mixin(Customer, Timestamps);
+   * ```
    */
   export function mixin<A, B>(
     derivedCtor: Type<A>,
@@ -207,9 +314,18 @@ export namespace Entity {
   }
 
   /**
-   * Creates a new entity class exposing only the given properties of
-   * `classRef` (both at runtime and in its entity metadata) - the
-   * `@Entity`-decorated equivalent of TypeScript's `Pick<T, K>`.
+   * Creates a new entity class with only the given properties of
+   * `classRef`, in its prototype and its entity metadata. Like TypeScript's
+   * `Pick<T, K>`. Keys match case-insensitively.
+   *
+   * @param classRef - The source entity class.
+   * @param keys - The properties to keep.
+   * @returns The new class.
+   *
+   * @example
+   * ```ts
+   * const CustomerSummary = Entity.Pick(Customer, ['id', 'givenName']);
+   * ```
    */
   export function Pick<T, K extends keyof T>(
     classRef: Type<T>,
@@ -232,9 +348,18 @@ export namespace Entity {
   }
 
   /**
-   * Creates a new entity class excluding the given properties of
-   * `classRef` (both at runtime and in its entity metadata) - the
-   * `@Entity`-decorated equivalent of TypeScript's `Omit<T, K>`.
+   * Creates a new entity class with all properties of `classRef` except the
+   * given ones, in its prototype and its entity metadata. Like TypeScript's
+   * `Omit<T, K>`. Keys match case-insensitively.
+   *
+   * @param classRef - The source entity class.
+   * @param keys - The properties to leave out.
+   * @returns The new class.
+   *
+   * @example
+   * ```ts
+   * const CustomerInput = Entity.Omit(Customer, ['createdAt', 'updatedAt']);
+   * ```
    */
   export function Omit<T, K extends keyof T>(
     classRef: Type<T>,
@@ -256,6 +381,18 @@ export namespace Entity {
     return OmitEntityClass as Type<Omit<T, (typeof keys)[number]>>;
   }
 
+  /**
+   * Creates a new entity class that combines the properties of all given
+   * entity classes, in its prototype and its entity metadata. Like
+   * `mixin`, but it builds a new class instead of changing one.
+   *
+   * @returns The new class.
+   *
+   * @example
+   * ```ts
+   * const CustomerWithTimestamps = Entity.Union(Customer, Timestamps);
+   * ```
+   */
   export function Union<A, B>(baseA: Type<A>, baseB: Type<B>): Type<A & B>;
   export function Union<A, B, C>(
     baseA: Type<A>,
@@ -283,11 +420,6 @@ export namespace Entity {
     baseE: Type<E>,
     baseF: Type<F>,
   ): Type<A & B & C & D & E & F>;
-  /**
-   * Creates a new entity class combining the properties of all given
-   * entities (both at runtime and in its entity metadata) - the
-   * `@Entity`-decorated equivalent of TypeScript's `A & B & ...` union.
-   */
   export function Union(...bases: Type[]) {
     const UnionClass = class {
       constructor(...args: any[]) {

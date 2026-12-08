@@ -2,15 +2,23 @@ import { EntityMetadata } from '../model/entity-metadata.js';
 import type { TypeThunk } from '../orm.type.js';
 
 /**
- * Declares that the decorated column references another entity, without
- * exposing the relation as its own property (unlike `@Link`) - used purely
- * to let `@Link`/association resolution auto-detect join keys between two
- * entities instead of requiring `sourceKey`/`targetKey` to be spelled out
- * explicitly.
+ * Property decorator that declares the property as a foreign key to
+ * another entity. It does not add a field. `@Link` uses it to find the
+ * join columns between two entities.
  *
- * @param type - The referenced entity type (or a thunk resolving to one).
- * @param targetKey - The referenced entity's key column; defaults to its primary key if omitted.
- * @throws {@link Error} If applied to a symbol-keyed property.
+ * @param type - The referenced entity class, or a function that returns it.
+ * @param targetKey - The referenced property of the target. Defaults to its primary key.
+ * @throws Error If applied to a symbol-keyed property.
+ *
+ * @example
+ * ```ts
+ * @Entity('customers')
+ * class Customer {
+ *   @Column()
+ *   @ForeignKey(Country)
+ *   declare countryCode: string;
+ * }
+ * ```
  */
 export function ForeignKey(
   type: TypeThunk,

@@ -3,12 +3,32 @@ import { EntityMetadata } from '../model/entity-metadata.js';
 import type { TypeThunk } from '../orm.type.js';
 
 /**
- * Marks a property as an embedded entity: another `@Entity`-decorated
- * class's columns, mapped inline onto the parent's own table row (see
- * {@link EmbeddedFieldOptions.fieldNamePrefix}/`fieldNameSuffix`).
+ * Property decorator that maps a nested object onto columns of the same
+ * table. The nested class needs `@Column` properties; it does not need
+ * `@Entity`. Use {@link EmbeddedFieldMetadata.fieldNamePrefix} and
+ * `fieldNameSuffix` to keep its column names apart from the parent's.
+ * For rows of another table, use `@Link` instead.
  *
- * @param type - The embedded entity type (or a thunk resolving to one); inferred from the property's TS type via `reflect-metadata` if omitted.
- * @throws {@link Error} If applied to a symbol-keyed property, or if `type` can't be determined.
+ * @param type - The nested class, or a function that returns it (to avoid circular imports). Taken from the property's TypeScript type if omitted.
+ * @param options - `fieldNamePrefix`, `fieldNameSuffix`, `hidden`, `exclusive`.
+ * @throws Error If applied to a symbol-keyed property, or `type` is not given and cannot be read from the property type.
+ *
+ * @example
+ * ```ts
+ * class Address {
+ *   @Column()
+ *   declare city?: string;
+ *
+ *   @Column()
+ *   declare street?: string;
+ * }
+ *
+ * @Entity('customers')
+ * class Customer {
+ *   @Embedded(Address, { fieldNamePrefix: 'address_' })
+ *   declare address: Address;
+ * }
+ * ```
  */
 export function Embedded(
   type?: TypeThunk,

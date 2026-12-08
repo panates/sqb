@@ -22,21 +22,49 @@ import { extractKeyValues } from './util/extract-keyvalues.js';
 
 /** Options controlling which fields a `create`/`find`/`update` operation returns. */
 interface Projection<T = any> {
-  /** Fields to include (or, prefixed with `-`, exclude) in the result - see `parseFieldsProjection`. */
+  /**
+   * The fields to return. A dotted path selects inside an embedded or
+   * associated field.
+   * - If any item is a plain name, only the listed fields are returned.
+   * - If every item has a sign, the default fields are returned, plus each
+   *   `+name` (also an `exclusive` field) and minus each `-name`.
+   *
+   * Without a projection, every field that is not `exclusive` or `hidden`
+   * is returned, associations included. A `hidden` field is never returned.
+   */
   projection?: EntityProjectionField<T> | readonly EntityProjectionField<T>[];
 }
 
 /** Options controlling which rows an operation applies to. */
 interface Filtering<T = any> {
-  /** Condition(s) narrowing which rows the operation applies to: `@sqb/builder` operators, plain-object conditions (`EntityFilter`), or an array of both. */
+  /**
+   * Which rows the operation applies to: `@sqb/builder` operators,
+   * plain-object conditions ({@link EntityFilter}), or an array of both
+   * (combined with AND).
+   */
   filter?: EntityFilterInput<T>;
-  /** Bind parameter values for `filter`. */
+  /** Values for the parameters (`Param('name')`) used in `filter`. */
   params?: any;
 }
 
-/** Namespace of option types accepted by {@link Repository}'s methods. */
+/** Option types accepted by {@link Repository}'s methods. */
 export namespace Repository {
-  /** Callback invoked once per raw result row as `FindCommand` converts it into an output object, letting a caller observe (not modify) the raw row alongside the converted one. */
+  /** A SQL comment for {@link Repository.CommandOptions.comment}, optionally limited to some dialects. */
+  export type QueryComment = {
+    /** The comment text. */
+    comment: string;
+    /** The dialects to add the comment for. Omitted means all dialects. */
+    dialect?: string[];
+  };
+
+  /**
+   * Called once for each result row while a find method converts it into
+   * an entity object.
+   *
+   * @param fields - Field metadata of the result.
+   * @param row - The raw row (values in column order).
+   * @param obj - The object built from the row.
+   */
   export type TransformRowFunction = (
     fields: FieldInfoMap,
     row: object,
@@ -45,23 +73,23 @@ export namespace Repository {
 
   /** Options shared by every {@link Repository} command. */
   export interface CommandOptions {
-    /** Runs the command on this connection instead of acquiring a new one from the client (and, if given, doesn't release it afterward). */
+    /**
+     * Runs the command on this connection instead of taking one from the
+     * pool, for example to run it inside a transaction. The connection is
+     * not released afterward.
+     */
     connection?: SqbConnection;
-    /** Formats the generated SQL across multiple indented lines instead of a single compact line. */
+    /** Generates indented, multi-line SQL. Used by the find methods. */
     prettyPrint?: boolean;
-    /** SQL comment(s) to attach to the generated query. */
-    comment?:
-      | string
-      | string[]
-      | {
-          comment: string;
-          dialect?: string[];
-        }
-      | {
-          comment: string;
-          dialect?: string[];
-        }[];
-    /** Dialect-specific optimizer hint(s) to attach to the generated query's table reference. */
+    /**
+     * SQL comments to add before the generated statement. Use the object
+     * form to limit a comment to some dialects.
+     */
+    comment?: string | string[] | QueryComment | QueryComment[];
+    /**
+     * Optimizer hints for the main table of the generated statement
+     * (`TableName.OptimizerHint` from `@sqb/builder`). Not used by `create`.
+     */
     optimizerHint?:
       string | string[] | TableName.OptimizerHint | TableName.OptimizerHint[];
   }
@@ -91,7 +119,10 @@ export namespace Repository {
 
   /** Options for {@link Repository.findOne}. */
   export interface FindOneOptions<T = any> extends FindOptions<T> {
-    /** Field paths to sort by (a leading `-` sorts descending); see `Select.orderBy`. */
+    /**
+     * Field paths to sort by. A leading `-` sorts descending, `+` or no
+     * prefix ascending.
+     */
     sort?: readonly EntitySortField<T>[];
     /** Number of matching rows to skip before returning results. */
     offset?: number;
@@ -103,11 +134,17 @@ export namespace Repository {
     limit?: number;
     /** Adds `DISTINCT` to the generated query. */
     distinct?: boolean;
-    /** Caps how many rows a to-many eager-loaded association may fetch before throwing, per parent row batch (default: 100000). */
+    /**
+     * The most rows a to-many association's sub-query may return for the
+     * whole result before the call throws. Default: 100000.
+     */
     maxEagerFetch?: number;
-    /** Caps how many levels of to-many eager-loaded associations are followed (default: 5); deeper associations are simply omitted rather than erroring. */
+    /**
+     * How many levels of nested to-many associations are loaded. Deeper
+     * levels are left out, with no error. Default: 5.
+     */
     maxSubQueries?: number;
-    /** Observes each raw row alongside its converted output object. */
+    /** Called for each row with the raw row and the object built from it. */
     onTransformRow?: TransformRowFunction;
   }
 
@@ -126,28 +163,49 @@ export namespace Repository {
 
 /** Events emitted by a {@link Repository}. */
 export interface RepositoryEvents {
-  /** Emitted whenever this repository executes a query. */
+  /** Reserved for queries run by this repository. Not emitted today; listen on the client or connection instead. */
   execute: (request: QueryRequest) => void;
-  /** Emitted when a command fails. */
+  /** Reserved for failed repository calls. Not emitted today; listen on the client or connection instead. */
   error: (error: Error) => void;
-  /** Emitted whenever this repository acquires a connection (only relevant when constructed with an `SqbClient`, not a fixed `SqbConnection`). */
+  /**
+   * Emitted when the repository takes a connection from the pool for a
+   * call. Only for a repository created from a `SqbClient`, and only when
+   * no `options.connection` is given.
+   */
   acquire: (connection: SqbConnection) => Promise<void>;
 }
 
 /**
- * A high-level CRUD interface over one `@Entity`-decorated class - the
- * primary way application code reads and writes entity rows, obtained via
- * `SqbClient.getRepository(...)`/`SqbConnection.getRepository(...)` rather
- * than constructed directly.
+ * Reads and writes the rows of one `@Entity` class. It builds the SELECT,
+ * INSERT, UPDATE and DELETE statements with `@sqb/builder` and converts
+ * rows into entity objects.
  *
- * Every method here handles its own connection acquisition/release when
- * constructed with an `SqbClient` (or reuses a fixed `SqbConnection`/
- * per-call `options.connection` when given one), and translates entity-level
- * concepts (projections, filters, associations) into `@sqb/builder` queries
- * executed through `FindCommand`/`CreateCommand`/`UpdateCommand`/`DeleteCommand`/
- * `CountCommand`.
+ * Get one from `SqbClient.getRepository()` or
+ * `SqbConnection.getRepository()`. A repository from a client takes a
+ * connection from the pool for each call; one from a connection runs every
+ * call on that connection. `options.connection` overrides both for one
+ * call.
  *
- * @typeParam T - The entity class type this repository operates on.
+ * Methods take their options as a type parameter `O`. `CheckedOptions`
+ * rejects unknown field names in `projection`, `sort` and `filter`, and the
+ * result type follows the projection ({@link ProjectedResult}).
+ *
+ * @typeParam T - The entity class.
+ *
+ * @example
+ * ```ts
+ * const repo = client.getRepository(Customer);
+ *
+ * const created = await repo.create({ givenName: 'Jane', countryCode: 'US' });
+ * const customers = await repo.findMany({
+ *   filter: { countryCode: 'US' },
+ *   projection: ['id', 'givenName'],
+ *   sort: ['givenName'],
+ *   limit: 20,
+ * });
+ * await repo.update(created.id, { givenName: 'Janet' });
+ * await repo.delete(created.id);
+ * ```
  */
 export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
   AsyncEventEmitter,
@@ -157,9 +215,12 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
   private readonly _schema?: string;
 
   /**
-   * @param entityDef - The entity this repository operates on.
-   * @param executor - Either a pooled `SqbClient` (each command acquires and releases its own connection) or a fixed `SqbConnection` (every command shares it, and thus any open transaction).
-   * @param schema - Overrides the schema this repository's queries run against.
+   * Use `SqbClient.getRepository()` or `SqbConnection.getRepository()`
+   * instead of calling this.
+   *
+   * @param entityDef - The entity metadata.
+   * @param executor - A `SqbClient` (each call takes its own connection from the pool) or a `SqbConnection` (every call runs on it, inside any open transaction).
+   * @param schema - The schema to set on the connection before each call.
    */
   constructor(
     entityDef: EntityMetadata,
@@ -183,12 +244,19 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
   }
 
   /**
-   * Creates a new resource
+   * Inserts a row, then reads it back by its primary key and returns it.
+   * Use {@link Repository.createOnly} when you do not need the row back.
    *
-   * @param input - The input data
-   * @param options - The options object
-   * @returns A promise that resolves to the created resource
-   * @throws {@link Error} if an unknown error occurs while creating the resource
+   * @param input - The field values of the new row.
+   * @param options - `projection` selects the fields returned.
+   * @returns The created row, read back from the database.
+   * @throws TypeError If `input` is not given.
+   * @throws Error If no field of `input` can be inserted, a required column has no value, or the new row cannot be read back (`Unable to insert new row`).
+   *
+   * @example
+   * ```ts
+   * const customer = await repo.create({ givenName: 'Jane', countryCode: 'US' });
+   * ```
    */
   create<O extends Repository.CreateOptions<T>>(
     input: PartialDTO<T>,
@@ -212,12 +280,20 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
   }
 
   /**
-   * Creates a new resource but returns nothing
+   * Inserts a row without reading it back, which is cheaper than
+   * {@link Repository.create}.
    *
-   * @param input - The input data
-   * @param options - The options object
-   * @returns A promise that resolves key value(s) of the created record
-   * @throws {@link Error} if an unknown error occurs while creating the resource
+   * @param input - The field values of the new row.
+   * @param options - Command options.
+   * @returns The new row's primary key: a single value for a one-column key,
+   * or an object of key fields for a composite key.
+   * @throws TypeError If `input` is not given.
+   * @throws Error If no field of `input` can be inserted, a required column has no value, or the database returns no key (`Unable to insert new row`).
+   *
+   * @example
+   * ```ts
+   * const id = await repo.createOnly({ givenName: 'Jane', countryCode: 'US' });
+   * ```
    */
   createOnly(
     input: PartialDTO<T>,
@@ -236,10 +312,16 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
   }
 
   /**
-   * Returns the count of records based on the provided options
+   * Counts the rows that match `options.filter`. Without a filter it counts
+   * the whole table.
    *
-   * @param options - The options for the count operation.
-   * @returns A promise that resolves to the count of records
+   * @param options - `filter` and `params` select the rows.
+   * @returns The number of matching rows.
+   *
+   * @example
+   * ```ts
+   * const total = await repo.count({ filter: { active: true } });
+   * ```
    */
   count<O extends Repository.CountOptions<T>>(
     options?: O & CheckedOptions<T, O>,
@@ -252,11 +334,18 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
   }
 
   /**
-   * Deletes a record from the collection.
+   * Deletes the row with the given primary key. `options.filter`, if
+   * given, must also match.
    *
-   * @param keyValue - The ID of the resource to delete.
-   * @param options - Optional delete options.
-   * @returns A Promise that resolves true or false. True when resource deleted.
+   * @param keyValue - The primary key: a value, or an object of key fields for a composite key.
+   * @param options - `filter` and `params` add conditions.
+   * @returns `true` if a row was deleted.
+   * @throws Error If `keyValue` does not give every primary-key field, or the entity has no primary key.
+   *
+   * @example
+   * ```ts
+   * await repo.delete(1);
+   * ```
    */
   delete<O extends Repository.DeleteOptions<T>>(
     keyValue: any | Record<string, any>,
@@ -273,10 +362,16 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
   }
 
   /**
-   * Deletes multiple documents from the collection that meet the specified filter criteria.
+   * Deletes every row that matches `options.filter`. Without a filter it
+   * deletes every row of the table, with no error and no confirmation.
    *
-   * @param options - The options for the delete operation.
-   * @returns A promise that resolves to the number of resources deleted.
+   * @param options - `filter` and `params` select the rows.
+   * @returns The number of deleted rows.
+   *
+   * @example
+   * ```ts
+   * const deleted = await repo.deleteMany({ filter: { countryCode: 'XX' } });
+   * ```
    */
   deleteMany<O extends Repository.DeleteManyOptions<T>>(
     options?: O & CheckedOptions<T, O>,
@@ -289,11 +384,13 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
   }
 
   /**
-   * Checks if a record with the given id exists.
+   * Checks whether a row with the given primary key exists.
+   * `options.filter`, if given, must also match.
    *
-   * @param keyValue - The id of the object to check.
-   * @param options - The options for the query (optional).
-   * @returns A Promise that resolves to a boolean indicating whether the record exists or not.
+   * @param keyValue - The primary key: a value, or an object of key fields for a composite key.
+   * @param options - `filter` and `params` add conditions.
+   * @returns `true` if the row exists.
+   * @throws Error If `keyValue` does not give every primary-key field, or the entity has no primary key.
    */
   exists<O extends Repository.ExistsOptions<T>>(
     keyValue: any | Record<string, any>,
@@ -310,10 +407,16 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
   }
 
   /**
-   * Checks if a record with the given arguments exists.
+   * Checks whether any row matches `options.filter`. Without a filter it
+   * checks whether the table has any row.
    *
-   * @param options - The options for the query (optional).
-   * @returns A Promise that resolves to a boolean indicating whether the record exists or not.
+   * @param options - `filter` and `params` select the rows.
+   * @returns `true` if a matching row exists.
+   *
+   * @example
+   * ```ts
+   * await repo.existsOne({ filter: { givenName: 'Jane' } });
+   * ```
    */
   existsOne<O extends Repository.ExistsOptions<T>>(
     options?: O & CheckedOptions<T, O>,
@@ -326,11 +429,19 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
   }
 
   /**
-   * Finds a record by ID.
+   * Finds the row with the given primary key. `options.filter`, if given,
+   * must also match.
    *
-   * @param keyValue - The ID of the record.
-   * @param options - The options for the find query.
-   * @returns A promise resolving to the found document, or undefined if not found.
+   * @param keyValue - The primary key: a value, or an object of key fields for a composite key.
+   * @param options - `projection` selects the fields; `filter` and `params` add conditions.
+   * @returns The row, or `undefined` if none matches.
+   * @throws Error If `keyValue` does not give every primary-key field, or the entity has no primary key.
+   *
+   * @example
+   * ```ts
+   * const customer = await repo.findById(1);
+   * const summary = await repo.findById(1, { projection: ['id', 'givenName'] });
+   * ```
    */
   findById<O extends Repository.FindOptions<T>>(
     keyValue: any | Record<string, any>,
@@ -347,10 +458,19 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
   }
 
   /**
-   * Finds a record in the collection that matches the specified options.
+   * Finds the first row that matches `options.filter`, like
+   * {@link Repository.findMany} with `limit: 1`.
    *
-   * @param options - The options for the query.
-   * @returns A promise that resolves with the found document or undefined if no document is found.
+   * @param options - Filter, projection, sort and offset.
+   * @returns The row, or `undefined` if none matches.
+   *
+   * @example
+   * ```ts
+   * const customer = await repo.findOne({
+   *   filter: { givenName: 'Jane' },
+   *   sort: ['-id'],
+   * });
+   * ```
    */
   findOne<O extends Repository.FindOneOptions<T>>(
     options?: O & CheckedOptions<T, O>,
@@ -367,10 +487,24 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
   }
 
   /**
-   * Finds multiple records in collection.
+   * Finds the rows that match `options.filter`. Without a filter it returns
+   * every row of the table. Association fields included by the projection
+   * (by default those that are not `exclusive`) are loaded with the rows.
    *
-   * @param options - The options for the find operation.
-   * @returns A Promise that resolves to an array of partial outputs of type T.
+   * @param options - Filter, projection, sort, paging and eager-loading limits.
+   * @returns The matching rows; an empty array if none match.
+   * @throws Error If a to-many association returns more rows than `maxEagerFetch`, or a `sort` field is unknown or not a data column.
+   *
+   * @example
+   * ```ts
+   * const customers = await repo.findMany({
+   *   filter: { active: true },
+   *   projection: ['id', 'givenName', 'country'],
+   *   sort: ['givenName'],
+   *   limit: 20,
+   *   offset: 40,
+   * });
+   * ```
    */
   findMany<O extends Repository.FindManyOptions<T>>(
     options?: O & CheckedOptions<T, O>,
@@ -383,13 +517,21 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
   }
 
   /**
-   * Updates a record with the given id in the collection.
+   * Updates the row with the given primary key, then reads it back and
+   * returns it. `options.filter`, if given, must also match. Key fields in
+   * `input` are ignored, so this cannot change the primary key.
    *
-   * @param keyValue - The id of the document to update.
-   * @param input - The partial input object containing the fields to update.
-   * @param options - The options for the update operation.
-   * @returns A promise that resolves to the updated document or
-   * undefined if the document was not found.
+   * @param keyValue - The primary key: a value, or an object of key fields for a composite key.
+   * @param input - The fields to change.
+   * @param options - `projection` selects the fields returned; `filter` and `params` add conditions.
+   * @returns The updated row, or `undefined` if no row was updated.
+   * @throws TypeError If `input` is not given.
+   * @throws Error If `keyValue` does not give every primary-key field, or a `notNull` column is set to `null`.
+   *
+   * @example
+   * ```ts
+   * const updated = await repo.update(1, { givenName: 'Janet' });
+   * ```
    */
   update<O extends Repository.UpdateOptions<T>>(
     keyValue: any | Record<string, any>,
@@ -409,12 +551,16 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
   }
 
   /**
-   * Updates a record in the collection with the specified ID and returns updated record count
+   * Updates the row with the given primary key without reading it back.
+   * `options.filter`, if given, must also match. Key fields in `input` are
+   * ignored.
    *
-   * @param keyValue - The ID of the document to update.
-   * @param input - The partial input data to update the document with.
-   * @param options - The options for updating the document.
-   * @returns A Promise that resolves true or false. True when resource updated.
+   * @param keyValue - The primary key: a value, or an object of key fields for a composite key.
+   * @param input - The fields to change.
+   * @param options - `filter` and `params` add conditions.
+   * @returns `true` if a row was updated.
+   * @throws TypeError If `input` is not given.
+   * @throws Error If `keyValue` does not give every primary-key field, or a `notNull` column is set to `null`.
    */
   updateOnly<O extends Repository.UpdateOnlyOptions<T>>(
     keyValue: any | Record<string, any>,
@@ -434,11 +580,21 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
   }
 
   /**
-   * Updates multiple records in the collection based on the specified input and options.
+   * Updates every row that matches `options.filter`. Without a filter it
+   * updates every row of the table, with no error and no confirmation.
    *
-   * @param input - The partial input to update the documents with.
-   * @param options - The options for updating the documents.
-   * @returns A promise that resolves to the number of documents matched and modified.
+   * @param input - The fields to change.
+   * @param options - `filter` and `params` select the rows.
+   * @returns The number of updated rows.
+   * @throws TypeError If `input` is not given.
+   *
+   * @example
+   * ```ts
+   * const count = await repo.updateMany(
+   *   { active: false },
+   *   { filter: { countryCode: 'XX' } },
+   * );
+   * ```
    */
   updateMany<O extends Repository.UpdateManyOptions<T>>(
     input: PartialDTO<T>,
@@ -516,7 +672,7 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
     });
   }
 
-  /** Checks whether any row matching `options.filter` exists, via `FindCommand` (limited to one row). */
+  /** Checks whether any row matching `options.filter` exists, via `FindCommand`. */
   protected async _existsOne(
     options: Repository.ExistsOptions<T> & {
       connection: SqbConnection;

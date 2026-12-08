@@ -1,4 +1,4 @@
-/**
+/*
  * The one rule for reading a date out of a driver that hands it over as
  * text instead of a `Date`, so every dialect answers the same way.
  *

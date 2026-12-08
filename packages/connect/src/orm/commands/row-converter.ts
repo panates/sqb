@@ -214,7 +214,7 @@ export class RowConverter {
    * converters, keeping their (filtered) `rows`/`result` arrays aligned by
    * index throughout.
    *
-   * @throws {@link Error} If a to-many association's row count exceeds its `findCommand`'s `maxEagerFetch`.
+   * @throws Error If a to-many association's row count exceeds its `findCommand`'s `maxEagerFetch`.
    */
   private async _iterateForNested(
     node: RowConverter,
@@ -319,7 +319,7 @@ export class RowConverter {
    * Guards against an infinite projection loop (e.g. entity A embeds B
    * which embeds A again) by walking up `parent` links.
    *
-   * @throws {@link Error} If `t` already appears as an ancestor converter's `resultType`.
+   * @throws Error If `t` already appears as an ancestor converter's `resultType`.
    */
   private _checkCircularDep(t: Type): void {
     if (this.resultType === t) throw new Error('Circular fields requested');

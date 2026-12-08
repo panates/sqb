@@ -3,22 +3,21 @@ import type { TypeResolver, TypeThunk } from '../orm.type.js';
 import { AssociationNode } from './association-node.js';
 
 /**
- * Builder used internally by the `@Link(...)` decorator's
- * `.toOne(...)`/`.toMany(...)` chain to assemble a linked list of
- * {@link AssociationNode}s - one per hop - culminating in the
- * `AssociationFieldMetadata` attached to the decorated property.
+ * Builds the list of {@link AssociationNode}s, one per hop, for a `@Link`
+ * declaration. `@Link().toOne()` and `.toMany()` use it; you do not need it
+ * directly.
  */
 export class LinkChain<T> {
   /** The first hop in the chain. */
   first: AssociationNode;
-  /** The most recently added hop (where `.where(...)`/the next `.linkToOne()`/`.linkToMany()` call applies). */
+  /** The last hop added. `where()` applies to it, and the next hop is added after it. */
   current: AssociationNode;
 
   /**
-   * @param target - The entity this (first hop of the) chain points to.
-   * @param targetKey - The target-side key column for this hop; auto-resolved if omitted.
-   * @param sourceKey - The source-side key column for this hop; auto-resolved if omitted.
-   * @param many - Whether this hop is a to-many relation.
+   * @param target - The entity the first hop points to.
+   * @param targetKey - The target key property of the first hop. Resolved if omitted.
+   * @param sourceKey - The source key property of the first hop. Resolved if omitted.
+   * @param many - Whether the first hop is a to-many relation.
    */
   constructor(
     public target: TypeThunk<T>,
@@ -35,7 +34,12 @@ export class LinkChain<T> {
     });
   }
 
-  /** Adds extra filter condition(s) to the current (most recently added) hop. */
+  /**
+   * Adds conditions to the last hop.
+   *
+   * @param conditions - A condition or an array of conditions, in `Repository` filter syntax.
+   * @returns This chain.
+   */
   where(conditions: object | object[]): this {
     this.current.conditions = this.current.conditions || [];
     if (Array.isArray(conditions)) this.current.conditions.push(...conditions);
@@ -43,7 +47,14 @@ export class LinkChain<T> {
     return this;
   }
 
-  /** Chains a to-one hop onto the current end of the chain. */
+  /**
+   * Adds a to-one hop after the last hop.
+   *
+   * @param target - The entity the hop points to, or a function that returns it.
+   * @param targetColumn - The target key property. Resolved if omitted.
+   * @param parentColumn - The key property on the previous hop's target. Resolved if omitted.
+   * @returns This chain, typed for the new target.
+   */
   linkToOne<K>(
     target: Type<K> | TypeResolver<K>,
     targetColumn?: keyof K,
@@ -52,7 +63,14 @@ export class LinkChain<T> {
     return this._newNode(target, targetColumn, parentColumn);
   }
 
-  /** Chains a to-many hop onto the current end of the chain. */
+  /**
+   * Adds a to-many hop after the last hop.
+   *
+   * @param target - The entity the hop points to, or a function that returns it.
+   * @param targetColumn - The target key property. Resolved if omitted.
+   * @param parentColumn - The key property on the previous hop's target. Resolved if omitted.
+   * @returns This chain, typed for the new target.
+   */
   linkToMany<K>(
     target: Type<K> | TypeResolver<K>,
     targetColumn?: keyof K,

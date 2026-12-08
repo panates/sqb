@@ -66,6 +66,7 @@ export class FieldInfoMap {
     return [...this._arr];
   }
 
+  /** Returns a plain object of the fields, keyed by the upper-cased field name. */
   toJSON(): Record<string, FieldInfo> {
     return { ...this._obj };
   }
