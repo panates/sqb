@@ -1,8 +1,8 @@
 import _debug from 'debug';
 import DoublyLinked from 'doublylinked';
+import { AsyncEventEmitter } from 'node-events-async';
 import { TaskQueue } from 'power-tasks';
 import { coerceToInt } from 'putil-varhelpers';
-import { AsyncEventEmitter, TypedEventEmitterClass } from 'strict-typed-events';
 import type { Adapter } from './adapter.js';
 import { CursorStream, type CursorStreamOptions } from './cursor-stream.js';
 import type { FieldInfoMap } from './field-info-map.js';
@@ -64,11 +64,7 @@ export interface CursorEvents {
  * }
  * ```
  */
-export class Cursor extends TypedEventEmitterClass<
-  CursorEvents,
-  CursorEvents,
-  AsyncEventEmitter
->(AsyncEventEmitter as unknown as AsyncEventEmitter) {
+export class Cursor extends AsyncEventEmitter<CursorEvents> {
   private readonly _connection: SqbConnection;
   private readonly _fields: FieldInfoMap;
   private readonly _prefetchRows: number;

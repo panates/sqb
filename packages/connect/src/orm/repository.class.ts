@@ -1,5 +1,5 @@
 import type { TableName } from '@sqb/builder';
-import { AsyncEventEmitter, TypedEventEmitterClass } from 'strict-typed-events';
+import { AsyncEventEmitter } from 'node-events-async';
 import type { PartialDTO, PatchDTO, StrictOmit, Type } from 'ts-gems';
 import { FieldInfoMap } from '../client/field-info-map.js';
 import type { SqbClient } from '../client/sqb-client.js';
@@ -219,11 +219,7 @@ export interface RepositoryEvents {
  * await repo.delete(created.id);
  * ```
  */
-export class Repository<T> extends TypedEventEmitterClass<
-  RepositoryEvents,
-  RepositoryEvents,
-  AsyncEventEmitter
->(AsyncEventEmitter as unknown as AsyncEventEmitter) {
+export class Repository<T> extends AsyncEventEmitter<RepositoryEvents> {
   private readonly _executor: SqbClient | SqbConnection;
   private readonly _entity: EntityMetadata;
   private readonly _schema?: string;

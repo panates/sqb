@@ -1,6 +1,6 @@
 import type { ClientConfiguration } from '@sqb/connect';
+import { AsyncEventEmitter } from 'node-events-async';
 import path from 'path';
-import { AsyncEventEmitter } from 'strict-typed-events';
 import { MariadbMigrationAdapter } from './adapters/mariadb-migration-adapter.js';
 import { MssqlMigrationAdapter } from './adapters/mssql-migration-adapter.js';
 import { MysqlMigrationAdapter } from './adapters/mysql-migration-adapter.js';
@@ -114,7 +114,7 @@ export interface DbMigratorOptions {
 /**
  * Applies a {@link MigrationPackage} to a database.
  *
- * `DbMigrator` is an `AsyncEventEmitter` from `strict-typed-events`.
+ * `DbMigrator` is an `AsyncEventEmitter` from `node-events-async`.
  * Register listeners with `on()`. A listener may be `async`. When
  * `execute()` emits an event, it calls the listeners in the order they
  * were registered, then waits until all the promises they returned have

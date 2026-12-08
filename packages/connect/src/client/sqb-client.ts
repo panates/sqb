@@ -7,8 +7,8 @@ import {
   type PoolFactory,
   PoolState,
 } from 'lightning-pool';
+import { AsyncEventEmitter } from 'node-events-async';
 import { coerceToBoolean, coerceToInt } from 'putil-varhelpers';
-import { AsyncEventEmitter, TypedEventEmitterClass } from 'strict-typed-events';
 import type { Maybe, Type } from 'ts-gems';
 import { EntityMetadata } from '../orm/model/entity-metadata.js';
 import { Repository } from '../orm/repository.class.js';
@@ -77,11 +77,7 @@ export interface SqbClientEvents {
  * await client.close();
  * ```
  */
-export class SqbClient extends TypedEventEmitterClass<
-  SqbClientEvents,
-  SqbClientEvents,
-  AsyncEventEmitter
->(AsyncEventEmitter as unknown as AsyncEventEmitter) {
+export class SqbClient extends AsyncEventEmitter<SqbClientEvents> {
   private readonly _adapter: Adapter;
   private readonly _pool: LightningPool<Adapter.Connection>;
   private readonly _defaults: ClientDefaults;

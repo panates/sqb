@@ -12,7 +12,7 @@
   "dependencies": {
     "cross-dirname": "^0.1.0",
     "fast-glob": "^3.3.3",
-    "strict-typed-events": "^2.8.0",
+    "node-events-async": "^1.5.2",
     "ts-gems": "^4.0.6",
     "tslib": "^2.9.1"
   },

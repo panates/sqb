@@ -1,6 +1,7 @@
 import { isQuery, Query } from '@sqb/builder';
 import assert from 'assert';
 import _debug from 'debug';
+import { AsyncEventEmitter } from 'node-events-async';
 import { TaskQueue } from 'power-tasks';
 import {
   coalesce,
@@ -8,7 +9,6 @@ import {
   coerceToInt,
   coerceToString,
 } from 'putil-varhelpers';
-import { AsyncEventEmitter, TypedEventEmitterClass } from 'strict-typed-events';
 import type { Type } from 'ts-gems';
 import { EntityMetadata } from '../orm/model/entity-metadata.js';
 import { Repository } from '../orm/repository.class.js';
@@ -93,11 +93,7 @@ export interface SqbConnectionEvents {
  * }
  * ```
  */
-export class SqbConnection extends TypedEventEmitterClass<
-  SqbConnectionEvents,
-  SqbConnectionEvents,
-  AsyncEventEmitter
->(AsyncEventEmitter as unknown as AsyncEventEmitter) {
+export class SqbConnection extends AsyncEventEmitter<SqbConnectionEvents> {
   private _intlcon?: Adapter.Connection;
   private readonly _tasks = new TaskQueue();
   private readonly _options?: ConnectionOptions;
