@@ -1,4 +1,5 @@
 import type { ClientConfiguration } from '@sqb/connect';
+import path from 'path';
 import { AsyncEventEmitter } from 'strict-typed-events';
 import { MariadbMigrationAdapter } from './adapters/mariadb-migration-adapter.js';
 import { MssqlMigrationAdapter } from './adapters/mssql-migration-adapter.js';
@@ -16,6 +17,7 @@ import {
   type MigrationTask,
 } from './migration-package.js';
 import { MigrationStatus } from './types.js';
+import { getCallingFilename } from './utils/get-calling-filename.js';
 
 /**
  * How {@link DbMigrator.execute} wraps a run in transactions. See
@@ -38,6 +40,12 @@ export interface DbMigratorOptions {
    * The migrations to apply: a loaded {@link MigrationPackage}, or a
    * {@link MigrationPackageConfig} that `execute()` loads with
    * {@link MigrationPackage.load}.
+   *
+   * A config without `baseDir` has its glob patterns resolved against the
+   * directory of the file that called `execute()`, or against
+   * `process.cwd()` when that file cannot be found (for example when
+   * `execute()` is called from a bundled or `eval`ed script). Set `baseDir`
+   * (for example to `import.meta.dirname`) to be sure.
    */
   migrationPackage: MigrationPackage | MigrationPackageConfig;
   /**
@@ -61,7 +69,8 @@ export interface DbMigratorOptions {
    * replaced with the value of `name`. The adapter provides `$(schema)`,
    * `$(tablespace)` and `$(owner)` with dialect-specific values;
    * `connection.schema` overrides `$(schema)`, and the values given here
-   * override both.
+   * override both. A variable set to `''` is replaced with nothing; a
+   * `$(name)` with no variable of that name is left in the script as it is.
    */
   scriptVariables?: Record<string, string>;
   /**
@@ -168,6 +177,9 @@ export class DbMigrator extends AsyncEventEmitter {
    * The steps:
    *
    * 1. Loads the package if a {@link MigrationPackageConfig} was given.
+   *    Without `baseDir`, its glob patterns are resolved against the
+   *    directory of the file that called `execute()` (see
+   *    {@link DbMigratorOptions.migrationPackage}).
    * 2. Connects through the adapter for `connection.dialect`, creates the
    *    bookkeeping tables if they are missing, and reads the version the
    *    database is at.
@@ -207,9 +219,17 @@ export class DbMigrator extends AsyncEventEmitter {
     if (!options.connection.dialect)
       throw new TypeError(`You must provide connection.dialect`);
 
-    const migrationPackage = await MigrationPackage.load(
-      options.migrationPackage,
-    );
+    let packageConfig = options.migrationPackage;
+    if (!packageConfig.baseDir) {
+      // Must run before the first `await`: the caller's frame is only on the
+      // stack while execute() runs synchronously.
+      const callerFile = getCallingFilename(1);
+      packageConfig = {
+        ...packageConfig,
+        baseDir: callerFile ? path.dirname(callerFile) : process.cwd(),
+      };
+    }
+    const migrationPackage = await MigrationPackage.load(packageConfig);
 
     let minVersion = migrationPackage.migrations.reduce(
       (a, m) => Math.min(a, m.version),

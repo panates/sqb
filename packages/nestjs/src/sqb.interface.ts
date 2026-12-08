@@ -41,8 +41,9 @@ interface BaseModuleOptions {
    */
   envPrefix?: string;
   /**
-   * The logger for connection messages, as a NestJS `LoggerService`
-   * instance. Defaults to a NestJS `Logger` with the context `'SQB'`.
+   * The logger for connection messages: a NestJS `LoggerService`
+   * instance, or a string, which creates a NestJS `Logger` with that string
+   * as its context. Defaults to a NestJS `Logger` with the context `'SQB'`.
    */
   logger?: LoggerService | string;
   /**

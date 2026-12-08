@@ -175,9 +175,12 @@ export interface MigrationPackageConfig extends PartialSome<
    * - an inline {@link MigrationConfig};
    * - a function, which may be `async`, that returns one;
    * - a glob pattern, relative to `baseDir`. Every matched file named
-   *   `migration.json`, `migration.js`, `migration.ts`, `migration.cjs` or
-   *   `migration.mjs` is loaded. A `.json` file is parsed; the others are
-   *   imported. A file is used when it has a `version` and a `tasks` array.
+   *   `migration.json`, `migration.js`, `migration.ts`, `migration.cjs`,
+   *   `migration.mjs`, `migration.mts` or `migration.cts` is loaded. A
+   *   `.json` file is parsed; the others are imported, and the migration can
+   *   be the default export, `module.exports` or the named exports
+   *   `version` and `tasks`. A file is used when it has a `version` and a
+   *   `tasks` array.
    *
    * The order does not matter: the migrations are sorted by version.
    */
@@ -207,11 +210,14 @@ export interface MigrationConfig extends StrictOmit<
    * The tasks of the migration, in order. Each entry is one of:
    *
    * - an inline {@link MigrationTask};
+   * - a function, which may be `async`, that returns one. It is called once,
+   *   with no arguments, when the package is loaded;
    * - a glob pattern, relative to the directory of the migration. Matched
    *   files whose name ends in `.task.sql`, `.task.json`, `.task.js`,
    *   `.task.ts`, `.task.cjs` or `.task.mjs` become tasks, sorted by path.
    *   A `.task.sql` file is a SQL script task. The other files hold a task
-   *   object.
+   *   object: the default export, `module.exports`, or named exports such
+   *   as `script`.
    */
   tasks: (
     | string
@@ -229,7 +235,8 @@ export namespace MigrationPackage {
    * when you pass a config.
    *
    * Without `baseDir`, glob patterns are resolved against the directory of
-   * the file that called this function.
+   * the file that called this function. ({@link DbMigrator.execute} fills
+   * in the directory of its own caller before it calls this function.)
    *
    * @param asyncConfig - The package to load.
    * @returns The loaded package.
@@ -289,7 +296,8 @@ export namespace MigrationPackage {
         trgMigrations.push(trgMigration);
         const srcTasks = migration.tasks;
         trgMigration.tasks = [];
-        for (const t of srcTasks) {
+        for (const src of srcTasks) {
+          const t = typeof src === 'function' ? await src() : src;
           if (typeof t === 'object') {
             trgMigration.tasks.push(t);
           } else if (typeof t === 'string') {
@@ -316,12 +324,11 @@ export namespace MigrationPackage {
                 ['.json', '.js', '.ts', '.cjs', '.mjs'].includes(ext)
               ) {
                 try {
-                  let json: any =
+                  const json: any =
                     ext === '.json'
                       ? JSON.parse(await fs.readFile(filename, 'utf-8'))
-                      : await import(filename);
-                  if (typeof json !== 'object') continue;
-                  if (json.__esModule) json = json.default;
+                      : moduleToObject(await import(filename), isTaskLike);
+                  if (!json || typeof json !== 'object') continue;
                   if (json.script) {
                     json.title = json.title || 'Run sql script';
                     json.filename = filename;
@@ -383,9 +390,8 @@ async function loadMigrations(
     const ext = path.extname(filename).toLowerCase();
     if (path.basename(filename, ext) !== 'migration') continue;
     let json: any;
-    if (['.js', '.ts', '.cjs', '.mjs', 'mts', 'cts'].includes(ext)) {
-      json = await import(filename);
-      if (json.default?.version) json = json.default;
+    if (['.js', '.ts', '.cjs', '.mjs', '.mts', '.cts'].includes(ext)) {
+      json = moduleToObject(await import(filename), isMigrationLike);
     } else if (ext === '.json') {
       try {
         json = JSON.parse(await fs.readFile(filename, 'utf-8'));
@@ -404,5 +410,42 @@ async function loadMigrations(
       out.push(json);
     }
   }
+  return out;
+}
+
+/** Whether `x` has the fields of a task object. */
+function isTaskLike(x: any): boolean {
+  return (
+    x.script != null ||
+    (x.tableName != null && x.rows != null) ||
+    typeof x.fn === 'function'
+  );
+}
+
+/** Whether `x` has the fields of a {@link MigrationConfig}. */
+function isMigrationLike(x: any): boolean {
+  return x.version != null && x.tasks != null;
+}
+
+/**
+ * Returns a plain, writable copy of the object an imported task or
+ * migration module holds. The object can be the module's named exports
+ * (`export const script = ...`), its default export (ESM
+ * `export default {...}` or CommonJS `module.exports = {...}`), or the
+ * `default` of a transpiled CommonJS module (`exports.default = {...}`).
+ * A module namespace object cannot be written to, so the result is always a
+ * copy.
+ */
+function moduleToObject(mod: any, matches: (x: any) => boolean): any {
+  let x = mod;
+  for (let i = 0; i < 2; i++) {
+    if (!x || typeof x !== 'object' || matches(x)) break;
+    if (x.default && typeof x.default === 'object') x = x.default;
+    else break;
+  }
+  if (!x || typeof x !== 'object') return x;
+  const out = { ...x };
+  if (x === mod) delete out.default;
+  delete out.__esModule;
   return out;
 }

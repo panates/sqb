@@ -175,14 +175,14 @@ export abstract class MigrationAdapter {
     );
   }
 
-  /** Substitutes every `$(name)` reference in `text` with `variables[name]`, leaving a reference with no matching variable untouched. */
+  /** Substitutes every `$(name)` reference in `text` with `variables[name]` (an empty string too), leaving a reference with no matching variable untouched. */
   protected replaceVariables(
     text: string,
     variables: Record<string, string>,
   ): string {
     return text.replace(
       /(\$\((\w+)\))/g,
-      (s, ...args: string[]) => variables[args[1]] || s,
+      (s, ...args: string[]) => variables[args[1]] ?? s,
     );
   }
 }

@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'url';
+
 /** Strips a `file://` prefix (present when the stack trace reports an ESM module URL) off a stack frame's filename. */
 const PATH_PATTERN = /^(?:file:\/\/)?(.+)$/;
 
@@ -33,6 +35,7 @@ export function getCallingFilename(position = 0): string {
     const s = stack[position]
       ? (stack[position] as any).getFileName()
       : undefined;
+    if (s && s.startsWith('file://')) return fileURLToPath(s);
     const m = s ? PATH_PATTERN.exec(s) : undefined;
     return m ? m[1] : '';
   }
