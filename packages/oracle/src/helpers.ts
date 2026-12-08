@@ -3,7 +3,7 @@ import type { ConnectionAttributes } from 'oracledb';
 import url from 'url';
 
 /**
- * Converts a `@sqb/connect` {@link ClientConfiguration} into `oracledb`'s
+ * Converts a `@sqb/connect` `ClientConfiguration` into `oracledb`'s
  * `ConnectionAttributes`, building the driver's single `connectString`
  * (`host:port/database`) from the separate `host`/`port`/`database`
  * fields - `config.host` is parsed as a URL (defaulting to an `oracle://`

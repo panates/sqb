@@ -2,12 +2,10 @@ import type { Adapter, RowType } from '@sqb/connect';
 import type { Request } from 'mssql';
 
 /**
- * `@sqb/connect` {@link Adapter.Cursor} bridging the `mssql` driver's
- * event-based streaming (`request.stream = true`, `'row'`/`'done'`/
- * `'error'` events) into the pull-based `Adapter.Cursor` interface: rows
- * are buffered as they arrive (with basic backpressure, pausing the
- * request once the buffer grows too large) and handed out on demand by
- * `fetch(n)`.
+ * The {@link Adapter.Cursor} a cursor-mode query returns on SQL Server. It
+ * buffers the rows of a streaming `mssql` request and hands them out
+ * `nRows` at a time. The request is paused while 100 or more rows wait in
+ * the buffer.
  */
 export class MssqlCursor implements Adapter.Cursor {
   private readonly _rowType: RowType;
@@ -17,6 +15,7 @@ export class MssqlCursor implements Adapter.Cursor {
   private _error?: Error;
   private _waiter?: () => void;
 
+  /** @internal */
   constructor(
     request: Request,
     opts: {
@@ -42,15 +41,17 @@ export class MssqlCursor implements Adapter.Cursor {
     });
   }
 
+  /** Whether the cursor is closed. It closes itself when the rows run out or an error occurs. */
   get isClosed() {
     return !this._request;
   }
 
+  /** Whether rows come as arrays or as objects. */
   get rowType(): RowType {
     return this._rowType;
   }
 
-  /** Cancels the underlying streaming request, stopping further rows from being pulled. */
+  /** Closes the cursor and cancels the streaming request. A no-op if already closed. */
   async close(): Promise<void> {
     if (!this._request) return;
     const request = this._request;
@@ -59,10 +60,12 @@ export class MssqlCursor implements Adapter.Cursor {
   }
 
   /**
-   * Waits until at least `nRows` are buffered, the stream is done, or it
-   * errored, then returns up to `nRows` buffered rows (or `undefined` once
-   * exhausted). Resumes the request if pausing had kicked in for
-   * backpressure and the buffer has drained back below the threshold.
+   * Waits until `nRows` rows are buffered or the stream ends, then returns up
+   * to `nRows` of them.
+   *
+   * @param nRows - The most rows to return.
+   * @returns The rows, or `undefined` when no rows are left or the cursor is closed.
+   * @throws Error The error the request reported. The cursor is closed then.
    */
   async fetch(nRows: number): Promise<any[] | undefined> {
     if (!this._request) return undefined;

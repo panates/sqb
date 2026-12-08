@@ -4,30 +4,51 @@ import { type ConnectionConfig, createConnection } from 'mariadb';
 import { MariadbConnection } from './mariadb-connection.js';
 
 /**
- * `@sqb/connect` {@link Adapter} for MariaDB, wrapping the `mariadb` npm
- * package. Registered automatically as a side effect of importing this
- * package - see `index.ts`.
+ * The `@sqb/connect` {@link Adapter} for MariaDB, built on the `mariadb`
+ * driver. Importing `@sqb/mariadb` registers one instance with
+ * `AdapterRegistry`, so you do not create it yourself.
  */
 export class MariadbAdapter implements Adapter {
+  /** The driver name, `'mariadb'`. Matches `ClientConfiguration.driver`. */
   driver = 'mariadb';
+  /** The dialect name, `'mariadb'`. Matches `ClientConfiguration.dialect`. */
   dialect = 'mariadb';
+  /** Cursor-mode queries are supported. Parameters are sent by name (`:name`). */
+  // `positionalParams` is set, but nothing in @sqb/connect reads it.
   features: Adapter.Features = {
     cursor: true,
     positionalParams: true,
   };
 
   /**
-   * Opens a new `mariadb` driver connection, configured for named
-   * placeholders and JS-`number` results for decimal/bigint/insert-id
-   * values (rather than the driver's default of strings/`BigInt`, for
-   * result-shape parity with `@sqb/mysql`).
+   * Opens one `mariadb` connection and sets the session time zone.
    *
-   * The session's `time_zone` is set to the process's own UTC offset, unless
-   * `driverOptions.sessionTimeZone` says otherwise - see
-   * {@link MariadbConnection.applySessionTimeZone} for what that fixes. Pass
-   * `false` to leave the server's session alone, or a string (`'+00:00'`,
-   * `'SYSTEM'`, or a named zone if the server has its time-zone tables
-   * loaded) to pin it.
+   * `config.driverOptions` is copied into the driver's connection options
+   * first. Then `host`, `port`, `user`, `password` and `database` from
+   * `config` are set on it, when they are given, and win over the same keys
+   * in `driverOptions`. `config.schema` is not used.
+   * `namedPlaceholders`, `decimalAsNumber`, `bigIntAsNumber` and
+   * `insertIdAsNumber` are always set to `true`, so named parameters work and
+   * `DECIMAL`, `BIGINT` and insert ID values come back as numbers.
+   *
+   * `driverOptions.sessionTimeZone` is read by this adapter and not passed
+   * to the driver. It sets the session's `time_zone`:
+   *
+   * - Not set: the process's time zone name from `Intl` (for example
+   *   `Europe/Berlin`). If the server rejects the name because its time-zone
+   *   tables are not loaded, the current UTC offset of the process (for
+   *   example `+02:00`) is used instead.
+   * - A string, such as `'+00:00'`, `'SYSTEM'` or a zone name: sent as
+   *   given. If the server rejects it, `connect` throws.
+   * - `false`: the session's time zone is not changed.
+   *
+   * This keeps `TIMESTAMP` columns storing the moment a `Date` names.
+   * `DATETIME`, `DATE` and `TIME` columns are not affected.
+   *
+   * @param config - The client configuration.
+   * @returns The opened connection, wrapped in a {@link MariadbConnection}.
+   * @throws Error Whatever the driver throws when it cannot connect or
+   *   cannot set the time zone.
    */
   async connect(config: ClientConfiguration): Promise<Adapter.Connection> {
     const { sessionTimeZone, ...driverOptions } = (config.driverOptions ||

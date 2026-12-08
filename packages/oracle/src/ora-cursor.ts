@@ -2,12 +2,9 @@ import type { Adapter, RowType } from '@sqb/connect';
 import type { ResultSet } from 'oracledb';
 
 /**
- * `@sqb/connect` {@link Adapter.Cursor} wrapping an `oracledb`
- * `ResultSet`: `fetch(n)` pulls up to `n` rows via the result set's
- * callback-based `getRows()`, and - when the query was rewritten for
- * `ROWNUM`-based pagination (see {@link OraConnection.onGenerateQuery}) -
- * strips the synthetic `row$number` column from each row before returning
- * it.
+ * The {@link Adapter.Cursor} a cursor-mode query returns on Oracle. It reads
+ * an `oracledb` `ResultSet`, `nRows` at a time, and removes the `row$number`
+ * column that the dialect's `ROWNUM` pagination adds.
  */
 export class OraCursor implements Adapter.Cursor {
   private _resultSet?: ResultSet<any>;
@@ -15,6 +12,7 @@ export class OraCursor implements Adapter.Cursor {
   private readonly _rowNumberIdx?: number;
   private readonly _rowNumberName?: string;
 
+  /** @internal */
   constructor(
     resultSet: ResultSet<any>,
     opts: {
@@ -29,10 +27,12 @@ export class OraCursor implements Adapter.Cursor {
     this._rowNumberName = opts.rowNumberName;
   }
 
+  /** Whether {@link close} has been called. */
   get isClosed() {
     return !this._resultSet;
   }
 
+  /** Whether rows come as arrays or as objects. */
   get rowType(): RowType {
     return this._rowType;
   }
@@ -50,7 +50,12 @@ export class OraCursor implements Adapter.Cursor {
     });
   }
 
-  /** Pulls up to `nRows` more rows from the result set, or `undefined` once it's exhausted or already closed. */
+  /**
+   * Reads up to `nRows` more rows.
+   *
+   * @param nRows - The most rows to return.
+   * @returns The rows, or `undefined` when no rows are left or the cursor is closed.
+   */
   fetch(nRows: number): Promise<any[] | undefined> {
     return new Promise((resolve, reject) => {
       if (!this._resultSet) return resolve(undefined);

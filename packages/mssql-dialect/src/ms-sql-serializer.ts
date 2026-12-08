@@ -309,8 +309,8 @@ export class MSSqlSerializer implements SerializerExtension {
   }
 
   /**
-   * Rewrites a parameter reference bound to an array (only meaningful for
-   * a `SELECT`/`DELETE` query) into an inline SQL list via
+   * Rewrites a parameter reference bound to an array, while it is the
+   * right-hand operand of a comparison, into an inline SQL list via
    * {@link SerializeContext.anyToSQL}, since T-SQL has no array parameter
    * binding; the parameter is then removed from `ctx.params` so it isn't
    * also sent as a bind value. Any other parameter serializes as the usual

@@ -85,20 +85,6 @@ const reservedWords = new Set([
 ]);
 
 /**
- * `@sqb/builder` {@link SerializerExtension} for Oracle Database, handling
- * the Oracle-specific quirks the base serializer can't cover: `/*+ ... *\/`
- * optimizer hints, version-dependent pagination (native `OFFSET`/`FETCH`
- * on 12c+, a `ROWNUM`-based rewrite on older versions), a `FROM`-less
- * `SELECT` needing `FROM dual`, date/timestamp string and `Date` literals
- * rendered through `TO_DATE`/`TO_TIMESTAMP_TZ` (with a `TO_DATE`-over-
- * `TO_TIMESTAMP` bind-parameter rewrite for query performance), boolean-
- * as-number literals, array-valued equality/inequality parameters
- * rewritten as `IN`/`NOT IN`, `= NULL`/`<> NULL` rewritten as
- * `IS`/`IS NOT NULL`, and `LISTAGG`/sequence-getter syntax for
- * `@sqb/builder`'s portable
- * string-aggregation and sequence-value SQL elements.
- */
-/**
  * The Oracle constructor and format mask a date literal's own shape calls for:
  * a bare date, a date and time, one carrying milliseconds - which needs
  * TO_TIMESTAMP, since Oracle's DATE holds no fraction of a second - or one
@@ -120,6 +106,20 @@ function oracleDateForm(text: string): { fn: string; mask: string } {
     : { fn: 'to_date', mask: 'yyyy-mm-dd hh24:mi:ss' };
 }
 
+/**
+ * `@sqb/builder` {@link SerializerExtension} for Oracle Database, handling
+ * the Oracle-specific quirks the base serializer can't cover: `/*+ ... *\/`
+ * optimizer hints, version-dependent pagination (native `OFFSET`/`FETCH`
+ * on 12c+, a `ROWNUM`-based rewrite on older versions), a `FROM`-less
+ * `SELECT` needing `FROM dual`, date strings, `Date` and Temporal values
+ * rendered through `TO_DATE`/`TO_TIMESTAMP`/`TO_TIMESTAMP_TZ` (the same
+ * constructor and mask for a literal and a bound parameter), boolean-as-number
+ * literals, array-valued parameters inlined as a list and equality/inequality
+ * against an array rewritten as `IN`/`NOT IN`, `= NULL`/`<> NULL` rewritten
+ * as `IS`/`IS NOT NULL`, and `LISTAGG`/sequence-getter syntax for
+ * `@sqb/builder`'s portable string-aggregation and sequence-value SQL
+ * elements.
+ */
 export class OracleSerializer implements SerializerExtension {
   dialect = 'oracle';
   reservedWords = reservedWords;
@@ -343,7 +343,13 @@ export class OracleSerializer implements SerializerExtension {
     return defFn(ctx, o);
   }
 
-  /** Wraps a `Date` value's base-serialized literal in `TO_DATE`, using a date-only or date-and-time format mask depending on whether the serialized string carries a time component. */
+  /**
+   * Writes a `Date` or Temporal literal through the constructor its text
+   * needs (see `oracleDateForm`): `to_date` for a bare date or a time without
+   * a fraction, `to_timestamp(... .ff3)` with milliseconds, and
+   * `to_timestamp_tz(... tzh:tzm)` when the text carries an offset (an
+   * `Instant` or a `ZonedDateTime`; a `Date` never does).
+   */
   private _serializeDateValue(
     ctx: SerializeContext,
     o: any,
@@ -403,9 +409,8 @@ export class OracleSerializer implements SerializerExtension {
 
   /**
    * Suppresses the base serializer's `RETURNING` clause entirely. Oracle's
-   * own `RETURNING ... INTO` needs out-bind variables that must be
-   * declared and read at the connection layer, not composed as plain SQL
-   * text, so it's produced there instead (see `@sqb/oracle`).
+   * own `RETURNING ... INTO` needs out-bind variables, so `@sqb/oracle`
+   * emulates it instead, reading the row back with a follow-up `SELECT`.
    */
   private _serializeReturning(): string {
     return '';
@@ -418,13 +423,13 @@ export class OracleSerializer implements SerializerExtension {
    *   parameter binding in any statement type. This applies to every query
    *   type: binding an array raises `ORA-01484`, so an `UPDATE`/`INSERT`
    *   needs the list inlined just as much as a `SELECT` does.
-   * - A `Date`-valued parameter is rebound as a formatted string and
-   *   wrapped in `TO_DATE(...)` rather than left for the driver's default
-   *   `TO_TIMESTAMP`-based binding, since date-typed columns compared via
-   *   `TO_TIMESTAMP` run substantially slower in Oracle - sub-second
-   *   precision is deliberately dropped, which is fine for date/timestamp
-   *   equality comparisons at this precision. Unlike the array case this is
-   *   a read-path optimization, so it stays limited to `SELECT`/`DELETE`.
+   * - A Temporal parameter, in any statement, is bound as its text and the
+   *   placeholder is wrapped in the constructor that text needs (see
+   *   `oracleDateForm`), since `oracledb` cannot bind a Temporal object.
+   * - A `Date` parameter in a `SELECT`/`DELETE` is bound as its wall-time
+   *   text (`dateToText`, milliseconds kept) and wrapped the same way:
+   *   `to_date` or `to_timestamp(... .ff3)`. In other statements it goes to
+   *   the driver unchanged.
    *
    * Any other parameter falls through to the base serializer's
    * placeholder.

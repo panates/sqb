@@ -5,42 +5,55 @@ import { openDatabase } from './drivers/index.js';
 import type { NativeDatabase } from './drivers/types.js';
 import { SqliteConnection } from './sqlite-connection.js';
 
-/** A {@link NativeDatabase} plus a count of the SQB connections currently sharing it, used by {@link dbCache} to close a shared database once its last connection releases it. */
+/** A `NativeDatabase` plus a count of the SQB connections currently sharing it, used by `dbCache` to close a shared database once its last connection releases it. */
 type CachedDatabase = NativeDatabase & { _refCount: number };
 
-/**
+/*
  * Open native databases keyed by resolved file path, shared across
  * concurrent SQB connections opened against the same file - SQLite has no
  * connection pooling of its own, so a second `connect()` call for a file
  * already open reuses the same native handle (refcounted) rather than
  * opening it twice. An in-memory database (`:memory:` or `:memory:name`)
  * is cached too (so multiple connections can see the same in-memory data)
- * but is never refcount-closed by {@link SqliteAdapter.connect}'s closer -
- * only {@link closeMemoryDatabase} closes one, since closing it on the
+ * but is never refcount-closed by `SqliteAdapter.connect`'s closer -
+ * only `closeMemoryDatabase` closes one, since closing it on the
  * last connection's `close()` would silently discard that in-memory data
  * for any code still expecting to reopen it by name.
  */
 const dbCache = new Map<string, CachedDatabase>();
 
 /**
- * `@sqb/connect` {@link Adapter} for SQLite, wrapping either Node's
- * built-in `node:sqlite` or, when running under Bun, `bun:sqlite` (see
- * `./drivers/index.ts`). Registered automatically as a side effect of
- * importing this package - see `index.ts`.
+ * The `@sqb/connect` {@link Adapter} for SQLite, built on `node:sqlite` on
+ * Node.js or `bun:sqlite` on Bun. Importing `@sqb/sqlite` registers one
+ * instance with `AdapterRegistry`, so you do not create it yourself.
  */
 export class SqliteAdapter implements Adapter {
+  /** The driver name, `'sqlite'`. Matches `ClientConfiguration.driver`. */
   driver = 'sqlite';
+  /** The dialect name, `'sqlite'`. Matches `ClientConfiguration.dialect`. */
   dialect = 'sqlite';
+  /** Cursor-mode queries are supported. */
   features: Adapter.Features = {
     cursor: true,
   };
 
   /**
-   * Opens (or reuses, via {@link dbCache}) the native SQLite database at
-   * `config.database` - a `:memory:`/`:memory:name` in-memory database, or
-   * a file path resolved relative to the current working directory.
+   * Opens the SQLite database named by `config.database`, or reuses it when
+   * it is already open. Only `database` is read from `config`;
+   * `driverOptions` is not used.
    *
-   * @throws {@link Error} if `config.database` isn't given
+   * - A file path is resolved against the current working directory.
+   *   Connections to the same file share one database handle, and the file
+   *   is closed when the last of them closes.
+   * - `':memory:'` or `':memory:name'` opens an in-memory database. Each name
+   *   is a separate database, and connections with the same name share it.
+   *   It stays open when its connections close; call
+   *   {@link closeMemoryDatabase} to close it.
+   *
+   * @param config - The client configuration.
+   * @returns The connection, a {@link SqliteConnection}.
+   * @throws Error If `config.database` is not set, or the database cannot be
+   *   opened.
    */
   async connect(config: ClientConfiguration): Promise<Adapter.Connection> {
     if (!config.database)
@@ -76,11 +89,14 @@ export class SqliteAdapter implements Adapter {
 }
 
 /**
- * Closes and evicts an in-memory database from {@link dbCache} by name
- * (defaulting to the unnamed `:memory:` database). In-memory databases are
- * never closed automatically by a connection's `close()` (unlike file
- * databases, which are refcounted), so this is the only way to release one
- * once no longer needed - primarily useful for test teardown.
+ * Closes an in-memory database that {@link SqliteAdapter.connect} opened.
+ * Closing its connections does not close an in-memory database, so this is
+ * the way to free it, for example after tests. The next connection to the
+ * same name starts with an empty database.
+ *
+ * @param name - The `config.database` value it was opened with, such as
+ *   `':memory:'` or `':memory:name'`. Defaults to `':memory:'`. Nothing
+ *   happens if no such database is open.
  */
 export async function closeMemoryDatabase(name?: string): Promise<void> {
   const memoryDbName = name || ':memory:';

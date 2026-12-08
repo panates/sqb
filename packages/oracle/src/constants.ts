@@ -1,10 +1,15 @@
 import oracledb from 'oracledb';
 
-/** This package's own version, kept in step with its `package.json` by `rman version`
- *  (see `.rmanrc` `version.stamp`) - never edit it by hand. */
+/** The version of this package, the same as the `version` in its `package.json`. */
+// Kept in step with package.json by `rman version` (see `.rmanrc` `version.stamp`).
+// Never edit it by hand.
 export const version = '6.8.2';
 
-/** Maps the `oracledb` driver's `DB_TYPE_*` names to SQB's portable Oracle data type name strings. */
+/**
+ * Maps the `oracledb` driver's `DB_TYPE_*` names to SQB's Oracle data type names.
+ *
+ * @internal
+ */
 export const dataTypeNames = {
   [oracledb.DB_TYPE_BFILE.name]: 'BFILE',
   [oracledb.DB_TYPE_BINARY_DOUBLE.name]: 'BINARY_DOUBLE',
@@ -33,7 +38,14 @@ export const dataTypeNames = {
   [oracledb.DB_TYPE_VARCHAR.name]: 'VARCHAR',
 };
 
-/** Maps the `oracledb` driver's `DB_TYPE_*` names to the portable JS type name a fetched column value of that type should be reported as. */
+/**
+ * Maps the `oracledb` driver's `DB_TYPE_*` names to the JS type name reported
+ * for a fetched column of that type.
+ *
+ * @internal
+ */
+// Keyed by DB_TYPE name, but `OraConnection.execute` looks it up by the
+// numeric fetch type, so `jsType` is always undefined today (known bug).
 export const fetchTypeMap = {
   [oracledb.DB_TYPE_BFILE.name]: 'object',
   [oracledb.DB_TYPE_BINARY_DOUBLE.name]: 'number',

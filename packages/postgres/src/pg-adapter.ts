@@ -4,13 +4,19 @@ import { Connection, type ConnectionConfiguration } from 'postgrejs';
 import { PgConnection } from './pg-connection.js';
 
 /**
- * `@sqb/connect` {@link Adapter} for PostgreSQL, wrapping the `postgrejs`
- * npm package. Registered automatically as a side effect of importing
- * this package - see `index.ts`.
+ * The `@sqb/connect` {@link Adapter} for PostgreSQL, built on the `postgrejs`
+ * driver. Importing `@sqb/postgres` registers one instance with
+ * `AdapterRegistry`, so you do not create it yourself.
  */
 export class PgAdapter implements Adapter {
+  /** The driver name, `'postgrejs'`. Matches `ClientConfiguration.driver`. */
   driver = 'postgrejs';
+  /** The dialect name, `'postgres'`. Matches `ClientConfiguration.dialect`. */
   dialect = 'postgres';
+  /**
+   * Cursors and schemas are supported, parameters are positional (`$1`), and
+   * `DATE`, `TIMESTAMP` and `TIMESTAMPTZ` can be fetched as strings.
+   */
   features: Adapter.Features = {
     cursor: true,
     schema: true,
@@ -19,9 +25,17 @@ export class PgAdapter implements Adapter {
   };
 
   /**
-   * Opens a new `postgrejs` connection.
+   * Opens one `postgrejs` connection.
    *
-   * @throws {@link Error} whatever the driver throws for a failed connection - the connection is closed first if already open
+   * `config.driverOptions` is copied into the driver's
+   * `ConnectionConfiguration` first. Then `host`, `port`, `user`,
+   * `password`, `database` and `schema` from `config` are set on it, when
+   * they are given, and win over the same keys in `driverOptions`.
+   *
+   * @param config - The client configuration.
+   * @returns The opened connection, wrapped in a {@link PgConnection}.
+   * @throws Error Whatever the driver throws when it cannot connect. The
+   *   connection is closed before the error is rethrown.
    */
   async connect(config: ClientConfiguration): Promise<Adapter.Connection> {
     const cfg: ConnectionConfiguration = { ...config.driverOptions };

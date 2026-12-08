@@ -39,11 +39,12 @@ const typeMap: Record<string, { dataType: string; jsType: string }> = {
 };
 
 /**
- * `@sqb/connect` {@link Adapter.Connection} wrapping a raw `mariadb` driver
- * connection: translates `QueryRequest`s into driver calls (including
- * cursor-mode streaming and `RETURNING`-on-`UPDATE` emulation, since
- * MariaDB doesn't support that natively) and normalizes results/column
- * metadata back into SQB's portable shape.
+ * The {@link Adapter.Connection} that {@link MariadbAdapter.connect} returns.
+ * It wraps one `mariadb` connection, runs SQB's query requests on it and
+ * returns the results in SQB's shape. MariaDB has no `RETURNING` on `UPDATE`,
+ * so for an `UPDATE` that asks for returned fields, it reads the row back
+ * with a second `SELECT`. You get it from `SqbClient`; you do not create it
+ * yourself.
  */
 export class MariadbConnection implements Adapter.Connection {
   private intlcon?: MariadbDriverConnection;
@@ -52,6 +53,7 @@ export class MariadbConnection implements Adapter.Connection {
   private _appliedTimeZone?: string;
   private _noNamedZones = false;
 
+  /** @internal */
   constructor(
     conn: MariadbDriverConnection,
     sessionTimeZone?: string | false | undefined,
@@ -61,45 +63,38 @@ export class MariadbConnection implements Adapter.Connection {
   }
 
   /**
-   * Points the session's `time_zone` at the process's own zone, so that a
-   * `TIMESTAMP` column stores the moment a `Date` actually names.
+   * Sets the session's `time_zone` as `driverOptions.sessionTimeZone` asks.
+   * {@link MariadbAdapter.connect} calls it once, and {@link reset} calls it
+   * again. See {@link MariadbAdapter.connect} for the accepted values.
    *
-   * A `Date` in SQB is a wall time, and that is what both paths write: the
-   * dialect's literal and the driver's own formatting of a bound parameter
-   * both produce a bare `'YYYY-MM-DD HH:mm:ss'` with no offset. MariaDB reads
-   * such a value in the session's `time_zone` when it converts it for a
-   * `TIMESTAMP` column, so with the session anywhere other than the process's
-   * zone the stored instant moved by the difference - measured on MariaDB 11
-   * with `time_zone='+00:00'` and a `+02:00` process, a `Date` of
-   * `2026-07-15T09:05:22Z` was stored as epoch 1784113522 instead of
-   * 1784106322, two hours out. Both paths were wrong in the same direction, so
-   * reading the column back through the driver returned the original `Date`
-   * and nothing inside the application noticed; what saw the wrong moment was
-   * everything that compares by instant - `NOW()` in SQL, another service, a
-   * report, a replica.
+   * Nothing is sent when the zone to set is the one already set. When the
+   * server rejected the process's zone name, the current UTC offset is set
+   * instead, and a later call sets it again if the offset has changed, for
+   * example after a daylight-saving change.
    *
-   * Aligning the session is the whole fix, and it is the only one available:
-   * putting the offset in the literal (what `@sqb/postgres-dialect` does)
-   * cannot work here, because an offset-carrying literal is *converted* into
-   * the session zone rather than having its offset dropped, so a `DATETIME`
-   * column - which must keep the wall time - would start moving instead.
-   * `DATETIME`, `DATE` and `TIME` are unaffected either way: no zone
-   * conversion is applied to them.
-   *
-   * The zone is sent by **name** (`Europe/Berlin`), not as a fixed offset,
-   * because a zone's offset depends on the date: a session pinned to `+02:00`
-   * would store a January value an hour out. A server with no time-zone tables
-   * loaded rejects a name, and only then does this fall back to the offset in
-   * force now - which carries exactly that one-hour error for values on the
-   * other side of a daylight-saving boundary. Load the tables
-   * (`mysql_tzinfo_to_sql`) to avoid it, or pin `sessionTimeZone` yourself.
-   *
-   * @param sessionTimeZone - What to set, from `driverOptions`: `false` leaves
-   *   the server's session untouched (the behaviour before this existed, for
-   *   data written under it), a string is used as given and its failure is not
-   *   swallowed, and `undefined` means the process's own zone as described.
+   * @throws Error If the connection is closed, or the server rejects a
+   *   `sessionTimeZone` that was set explicitly.
    */
   async applySessionTimeZone(): Promise<void> {
+    /* Why: a `Date` in SQB is a wall time, and both the dialect's literal and
+       the driver's formatting of a bound parameter write a bare
+       'YYYY-MM-DD HH:mm:ss' with no offset. MariaDB reads such a value in the
+       session's `time_zone` when it converts it for a `TIMESTAMP` column, so
+       with the session anywhere other than the process's zone the stored
+       instant moved by the difference - measured on MariaDB 11 with
+       `time_zone='+00:00'` and a `+02:00` process, a `Date` of
+       `2026-07-15T09:05:22Z` was stored as epoch 1784113522 instead of
+       1784106322. Reading back through the driver returned the original
+       `Date`, so only things that compare by instant (`NOW()`, another
+       service, a replica) saw it.
+
+       Putting the offset in the literal (what @sqb/postgres-dialect does)
+       cannot work here: an offset-carrying literal is *converted* into the
+       session zone, so a `DATETIME` column would start moving instead.
+
+       The zone is sent by name because a fixed offset is wrong for dates on
+       the other side of a daylight-saving boundary. Only a server without
+       time-zone tables (`mysql_tzinfo_to_sql`) gets the current offset. */
     if (this._sessionTimeZone === false) return;
     const named =
       this._sessionTimeZone ??
@@ -125,11 +120,12 @@ export class MariadbConnection implements Adapter.Connection {
     this._appliedTimeZone = offset;
   }
 
+  /** The server's thread ID for this connection, or `undefined` once closed. */
   get sessionId(): any {
     return this.intlcon?.threadId;
   }
 
-  /** Forcibly destroys the underlying connection - see the inline comment for why not a graceful `end()`. */
+  /** Closes the connection at once, without waiting for running commands. A no-op if already closed. */
   async close() {
     if (!this.intlcon) return;
     const conn = this.intlcon;
@@ -141,11 +137,9 @@ export class MariadbConnection implements Adapter.Connection {
   }
 
   /**
-   * Rolls back any open transaction, readying the connection to be
-   * pooled/reused, and re-applies the session's time zone if the process's
-   * offset has changed since it was set - a pooled connection can outlive a
-   * daylight-saving transition. The common case costs a string comparison, so
-   * the extra statement is issued twice a year at most.
+   * Rolls back any open transaction so the pool can reuse the connection,
+   * then calls {@link applySessionTimeZone}. That sends a statement only when
+   * the connection uses the UTC offset fallback and the offset has changed.
    */
   async reset() {
     await this.rollback();
@@ -176,24 +170,29 @@ export class MariadbConnection implements Adapter.Connection {
     this._inTransaction = false;
   }
 
+  /** Whether this connection has started a transaction that is not yet committed or rolled back. */
   getInTransaction(): boolean {
     return this._inTransaction;
   }
 
-  /** Validates the connection with a trivial `SELECT 1`. */
+  /** Checks the connection by running `select 1`. */
   async test(): Promise<void> {
     assertDefined(this.intlcon);
     await this.intlcon.query('select 1');
   }
 
   /**
-   * Executes one query: in cursor mode, wraps the driver's row stream in a
-   * {@link MariadbCursor}; for an `UPDATE ... RETURNING`, executes the
-   * update then runs a synthesized follow-up `SELECT` (MariaDB has no
-   * native `RETURNING` on `UPDATE`); otherwise executes directly, reading
-   * result rows/metadata off the driver's response (which carries a result
-   * set for any statement with a `RETURNING` clause or a plain `SELECT`,
-   * and just an affected-row count otherwise).
+   * Runs one query. Starts a transaction first when `autoCommit` is off and
+   * none is open.
+   *
+   * In cursor mode the result holds a {@link MariadbCursor}. An `INSERT` or
+   * `DELETE` with a `RETURNING` clause returns its rows from the server. For
+   * an `UPDATE` with `returningFields` that changed exactly one row, a second
+   * `SELECT` with the same `WHERE` clause reads the fields back.
+   *
+   * @param query - The query request.
+   * @returns The rows, fields, cursor or affected row count.
+   * @throws Error If the connection is closed, or whatever the driver throws.
    */
   async execute(query: QueryRequest): Promise<Adapter.Response> {
     assertDefined(this.intlcon);
@@ -295,7 +294,7 @@ export class MariadbConnection implements Adapter.Connection {
     out.rows = result;
   }
 
-  /** Converts the driver's column metadata into SQB's portable {@link Adapter.Field} shape via {@link typeMap}. */
+  /** Converts the driver's column metadata into SQB's portable {@link Adapter.Field} shape via `typeMap`. */
   private _convertFields(fields: any[]) {
     const result: Adapter.Field[] = [];
     for (const f of fields) {

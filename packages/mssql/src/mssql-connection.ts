@@ -40,31 +40,33 @@ const typeNameMap: Record<string, { dataType: string; jsType: string }> = {
   Image: { dataType: 'IMAGE', jsType: 'Buffer' },
 };
 
-/** Matches a whole tokenized `:name` parameter reference (with any leading whitespace preserved), used by {@link MssqlConnection._normalizeNamedParams}. */
+/* Matches a whole tokenized `:name` parameter reference (with any leading
+   whitespace preserved), used by `MssqlConnection._normalizeNamedParams`. */
 const NAMED_PARAM_PATTERN = /^( *):([a-zA-Z_]\w*)$/;
 
 /**
- * `@sqb/connect` {@link Adapter.Connection} wrapping an `mssql`
- * `ConnectionPool`: translates `QueryRequest`s into driver calls (including
- * cursor-mode streaming and `RETURNING`-via-`OUTPUT`-clause rewriting,
- * since T-SQL has no `RETURNING`) and normalizes results/column metadata
- * back into SQB's portable shape.
+ * The {@link Adapter.Connection} that {@link MssqlAdapter.connect} returns.
+ * It wraps one `mssql` `ConnectionPool`, runs SQB's query requests on it and
+ * returns the results in SQB's shape. T-SQL has no `RETURNING`, so returned
+ * fields are read with an `OUTPUT` clause. You get it from `SqbClient`; you
+ * do not create it yourself.
  */
 export class MssqlConnection implements Adapter.Connection {
   private intlcon?: ConnectionPool;
   private _transaction?: Transaction;
   private _openCursor?: MssqlCursor;
 
+  /** @internal */
   constructor(pool: ConnectionPool) {
     this.intlcon = pool;
   }
 
-  /** Unsupported by the `mssql` driver at the pool level - always `undefined`. */
+  /** Always `undefined`: the `mssql` pool does not expose a session ID. */
   get sessionId(): any {
     return undefined;
   }
 
-  /** Closes any open cursor/transaction first (both would otherwise make the pool hang), then closes the underlying connection pool. */
+  /** Closes an open cursor and rolls back an open transaction, then closes the pool. A no-op if already closed. */
   async close() {
     if (!this.intlcon) return;
     const pool = this.intlcon;
@@ -115,11 +117,12 @@ export class MssqlConnection implements Adapter.Connection {
     await transaction.rollback();
   }
 
+  /** Whether this connection has an open transaction. */
   getInTransaction(): boolean {
     return !!this._transaction;
   }
 
-  /** Validates the connection with a trivial `SELECT 1`. */
+  /** Checks the connection by running `select 1`. */
   async test(): Promise<void> {
     assertDefined(this.intlcon);
     await this.intlcon.request().query('select 1');
@@ -134,14 +137,18 @@ export class MssqlConnection implements Adapter.Connection {
   }
 
   /**
-   * Executes one query. For an `INSERT`/`UPDATE`/`DELETE` with
-   * `returningFields`, rewrites the SQL to inject T-SQL's `OUTPUT` clause
-   * (referencing the `INSERTED`/`DELETED` pseudo-tables) right before
-   * `VALUES`/`WHERE` - `@sqb/mssql-dialect` deliberately produces no
-   * `RETURNING` clause of its own, since `OUTPUT` can't be appended at the
-   * statement's end the way `RETURNING` can. In cursor mode, streams the
-   * request and wraps it in an {@link MssqlCursor}. Otherwise executes
-   * directly, reading result rows/metadata off `result.recordset`.
+   * Runs one query. Starts a transaction first when `autoCommit` is off and
+   * none is open. Rewrites `:name` placeholders to `@name` when
+   * `query.normalizeNamedParams` is set.
+   *
+   * For an `INSERT`, `UPDATE` or `DELETE` with `returningFields`, an
+   * `OUTPUT INSERTED.<field>` (or `DELETED.<field>` for `DELETE`) clause is
+   * added before `VALUES` or `WHERE`. In cursor mode the result holds an
+   * {@link MssqlCursor}.
+   *
+   * @param query - The query request.
+   * @returns The rows, fields, cursor or affected row count.
+   * @throws Error If the connection is closed, or whatever the driver throws.
    */
   async execute(query: QueryRequest): Promise<Adapter.Response> {
     assertDefined(this.intlcon);
@@ -226,7 +233,7 @@ export class MssqlConnection implements Adapter.Connection {
     for (const k of Object.keys(params)) request.input(k, params[k]);
   }
 
-  /** Converts the driver's column metadata (unordered by column index) into SQB's portable, index-ordered {@link Adapter.Field} shape via {@link typeNameMap}. */
+  /** Converts the driver's column metadata (unordered by column index) into SQB's portable, index-ordered {@link Adapter.Field} shape via `typeNameMap`. */
   private _convertFields(columns: IColumnMetadata) {
     const result: Adapter.Field[] = [];
     const entries = Object.values(columns).sort((a, b) => a.index - b.index);
@@ -246,13 +253,14 @@ export class MssqlConnection implements Adapter.Connection {
   }
 
   /**
-   * Rewrites `:name` parameter placeholders to `mssql`'s native `@name`
-   * syntax in place, via a bracket/quote-aware tokenizer (rather than a
-   * plain regex replace) so a `:name`-shaped substring inside a string
-   * literal or a T-SQL `[bracketed identifier]` isn't mistaken for a
-   * parameter - see the inline comments for why each is handled
-   * differently.
+   * Rewrites `:name` placeholders in `query.sql` to `@name`, in place. Text
+   * inside quotes or `[brackets]` is left alone.
+   *
+   * @param query - The request to rewrite.
+   * @internal
    */
+  /* Tokenizer rather than a regex; see the inline comments for why quotes and
+     brackets are handled differently. */
   _normalizeNamedParams(query: QueryRequest) {
     const tokenizer = tokenize(query.sql, {
       brackets: false,

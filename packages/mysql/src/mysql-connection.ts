@@ -32,20 +32,21 @@ const typeCodeMap: Record<number, { dataType: string; jsType: string }> = {
   255: { dataType: 'GEOMETRY', jsType: 'Buffer' },
 };
 
-/**
+/*
  * Cache of table name to `AUTO_INCREMENT` column name, used to emulate
  * `INSERT ... RETURNING` (MySQL has no `ROWID`/rowid equivalent, so the PK
  * column name must be known to re-select the row that was just inserted).
- * Populated by {@link MysqlConnection._getAutoIncrementColumn}.
+ * Populated by `MysqlConnection._getAutoIncrementColumn`.
  */
 const autoIncrementColumnCache = new Map<string, string>();
 
 /**
- * `@sqb/connect` {@link Adapter.Connection} wrapping a raw `mysql2` driver
- * connection: translates `QueryRequest`s into driver calls (including
- * cursor-mode streaming and `RETURNING`-on-`INSERT`/`UPDATE` emulation,
- * since MySQL supports neither natively) and normalizes results/column
- * metadata back into SQB's portable shape.
+ * The {@link Adapter.Connection} that {@link MysqlAdapter.connect} returns.
+ * It wraps one `mysql2` connection, runs SQB's query requests on it and
+ * returns the results in SQB's shape. MySQL has no `RETURNING`, so for an
+ * `INSERT` or `UPDATE` that asks for returned fields, it reads the row back
+ * with a second `SELECT`. You get it from `SqbClient`; you do not create it
+ * yourself.
  */
 export class MysqlConnection implements Adapter.Connection {
   private intlcon?: MysqlDriverConnection;
@@ -54,6 +55,7 @@ export class MysqlConnection implements Adapter.Connection {
   private _appliedTimeZone?: string;
   private _noNamedZones = false;
 
+  /** @internal */
   constructor(
     conn: MysqlDriverConnection,
     sessionTimeZone?: string | false | undefined,
@@ -63,45 +65,38 @@ export class MysqlConnection implements Adapter.Connection {
   }
 
   /**
-   * Points the session's `time_zone` at the process's own zone, so that a
-   * `TIMESTAMP` column stores the moment a `Date` actually names.
+   * Sets the session's `time_zone` as `driverOptions.sessionTimeZone` asks.
+   * {@link MysqlAdapter.connect} calls it once, and {@link reset} calls it
+   * again. See {@link MysqlAdapter.connect} for the accepted values.
    *
-   * A `Date` in SQB is a wall time, and that is what both paths write: the
-   * dialect's literal and the driver's own formatting of a bound parameter
-   * both produce a bare `'YYYY-MM-DD HH:mm:ss'` with no offset. MySQL reads
-   * such a value in the session's `time_zone` when it converts it for a
-   * `TIMESTAMP` column, so with the session anywhere other than the process's
-   * zone the stored instant moved by the difference - measured on MySQL 8.4
-   * with `time_zone='+00:00'` and a `+02:00` process, a `Date` of
-   * `2026-07-15T09:05:22Z` was stored as epoch 1784113522 instead of
-   * 1784106322, two hours out. Both paths were wrong in the same direction, so
-   * reading the column back through the driver returned the original `Date`
-   * and nothing inside the application noticed; what saw the wrong moment was
-   * everything that compares by instant - `NOW()` in SQL, another service, a
-   * report, a replica.
+   * Nothing is sent when the zone to set is the one already set. When the
+   * server rejected the process's zone name, the current UTC offset is set
+   * instead, and a later call sets it again if the offset has changed, for
+   * example after a daylight-saving change.
    *
-   * Aligning the session is the whole fix, and it is the only one available:
-   * putting the offset in the literal (what `@sqb/postgres-dialect` does)
-   * cannot work here, because an offset-carrying literal is *converted* into
-   * the session zone rather than having its offset dropped, so a `DATETIME`
-   * column - which must keep the wall time - would start moving instead.
-   * `DATETIME`, `DATE` and `TIME` are unaffected either way: no zone
-   * conversion is applied to them.
-   *
-   * The zone is sent by **name** (`Europe/Berlin`), not as a fixed offset,
-   * because a zone's offset depends on the date: a session pinned to `+02:00`
-   * would store a January value an hour out. A server with no time-zone tables
-   * loaded rejects a name, and only then does this fall back to the offset in
-   * force now - which carries exactly that one-hour error for values on the
-   * other side of a daylight-saving boundary. Load the tables
-   * (`mysql_tzinfo_to_sql`) to avoid it, or pin `sessionTimeZone` yourself.
-   *
-   * @param sessionTimeZone - What to set, from `driverOptions`: `false` leaves
-   *   the server's session untouched (the behaviour before this existed, for
-   *   data written under it), a string is used as given and its failure is not
-   *   swallowed, and `undefined` means the process's own zone as described.
+   * @throws Error If the connection is closed, or the server rejects a
+   *   `sessionTimeZone` that was set explicitly.
    */
   async applySessionTimeZone(): Promise<void> {
+    /* Why: a `Date` in SQB is a wall time, and both the dialect's literal and
+       the driver's formatting of a bound parameter write a bare
+       'YYYY-MM-DD HH:mm:ss' with no offset. MySQL reads such a value in the
+       session's `time_zone` when it converts it for a `TIMESTAMP` column, so
+       with the session anywhere other than the process's zone the stored
+       instant moved by the difference - measured on MySQL 8.4 with
+       `time_zone='+00:00'` and a `+02:00` process, a `Date` of
+       `2026-07-15T09:05:22Z` was stored as epoch 1784113522 instead of
+       1784106322. Reading back through the driver returned the original
+       `Date`, so only things that compare by instant (`NOW()`, another
+       service, a replica) saw it.
+
+       Putting the offset in the literal (what @sqb/postgres-dialect does)
+       cannot work here: an offset-carrying literal is *converted* into the
+       session zone, so a `DATETIME` column would start moving instead.
+
+       The zone is sent by name because a fixed offset is wrong for dates on
+       the other side of a daylight-saving boundary. Only a server without
+       time-zone tables (`mysql_tzinfo_to_sql`) gets the current offset. */
     if (this._sessionTimeZone === false) return;
     const named =
       this._sessionTimeZone ??
@@ -127,11 +122,12 @@ export class MysqlConnection implements Adapter.Connection {
     this._appliedTimeZone = offset;
   }
 
+  /** The server's thread ID for this connection, or `undefined` once closed. */
   get sessionId(): any {
     return (this.intlcon as any)?.connection?.threadId;
   }
 
-  /** Forcibly destroys the underlying connection - see the inline comment for why not a graceful `end()`. */
+  /** Closes the connection at once, without waiting for running commands. A no-op if already closed. */
   async close() {
     if (!this.intlcon) return;
     const conn = this.intlcon;
@@ -143,11 +139,9 @@ export class MysqlConnection implements Adapter.Connection {
   }
 
   /**
-   * Rolls back any open transaction, readying the connection to be
-   * pooled/reused, and re-applies the session's time zone if the process's
-   * offset has changed since it was set - a pooled connection can outlive a
-   * daylight-saving transition. The common case costs a string comparison, so
-   * the extra statement is issued twice a year at most.
+   * Rolls back any open transaction so the pool can reuse the connection,
+   * then calls {@link applySessionTimeZone}. That sends a statement only when
+   * the connection uses the UTC offset fallback and the offset has changed.
    */
   async reset() {
     await this.rollback();
@@ -178,27 +172,30 @@ export class MysqlConnection implements Adapter.Connection {
     this._inTransaction = false;
   }
 
+  /** Whether this connection has started a transaction that is not yet committed or rolled back. */
   getInTransaction(): boolean {
     return this._inTransaction;
   }
 
-  /** Validates the connection with a trivial `SELECT 1`. */
+  /** Checks the connection by running `select 1`. */
   async test(): Promise<void> {
     assertDefined(this.intlcon);
     await this.intlcon.query('select 1');
   }
 
   /**
-   * Executes one query. For an `INSERT`/`UPDATE` with `returningFields`,
-   * runs the statement then a synthesized follow-up `SELECT` to emulate
-   * `RETURNING` (MySQL has none): an `INSERT` is matched back by its
-   * `AUTO_INCREMENT` id (looked up once per table via
-   * {@link _getAutoIncrementColumn} and cached), an `UPDATE` by reusing
-   * the original `WHERE` clause - `DELETE` isn't emulated here since
-   * there's nothing left to re-select afterward. In cursor mode, wraps
-   * the driver's streaming query in a {@link MysqlCursor}. Otherwise
-   * executes directly, reading result rows/metadata off the driver's
-   * response.
+   * Runs one query. Starts a transaction first when `autoCommit` is off and
+   * none is open.
+   *
+   * For an `INSERT` or `UPDATE` with `returningFields` that changed exactly
+   * one row, a second `SELECT` reads the fields back: an `INSERT` by the
+   * table's `AUTO_INCREMENT` column, an `UPDATE` by its `WHERE` clause.
+   * `DELETE` returns no rows. In cursor mode the result holds a
+   * {@link MysqlCursor}.
+   *
+   * @param query - The query request.
+   * @returns The rows, fields, cursor or affected row count.
+   * @throws Error If the connection is closed, or whatever the driver throws.
    */
   async execute(query: QueryRequest): Promise<Adapter.Response> {
     assertDefined(this.intlcon);
@@ -281,7 +278,7 @@ export class MysqlConnection implements Adapter.Connection {
     return out;
   }
 
-  /** Looks up (and caches, in {@link autoIncrementColumnCache}) the `AUTO_INCREMENT` column name for `table`, used to re-select a just-inserted row when emulating `RETURNING`. */
+  /** Looks up (and caches, in `autoIncrementColumnCache`) the `AUTO_INCREMENT` column name for `table`, used to re-select a just-inserted row when emulating `RETURNING`. */
   private async _getAutoIncrementColumn(
     table: string,
   ): Promise<string | undefined> {
@@ -317,7 +314,7 @@ export class MysqlConnection implements Adapter.Connection {
     out.rows = rows;
   }
 
-  /** Converts the driver's column metadata into SQB's portable {@link Adapter.Field} shape via {@link typeCodeMap}. */
+  /** Converts the driver's column metadata into SQB's portable {@link Adapter.Field} shape via `typeCodeMap`. */
   private _convertFields(fields: any[]) {
     const result: Adapter.Field[] = [];
     for (const f of fields) {

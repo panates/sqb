@@ -5,18 +5,27 @@ import { fetchTypeMap } from './constants.js';
 import { OraCursor } from './ora-cursor.js';
 
 /**
- * `@sqb/connect` {@link Adapter.Connection} wrapping a raw `oracledb`
- * driver connection: translates `QueryRequest`s into driver calls
- * (including cursor-mode result sets and `RETURNING`-on-`INSERT`/`UPDATE`
- * emulation, since Oracle's own `RETURNING ... INTO` needs out-bind
- * variables this layer doesn't set up) and normalizes results/column
- * metadata back into SQB's portable shape.
+ * The {@link Adapter.Connection} that {@link OraAdapter.connect} returns. It
+ * wraps one `oracledb` connection, runs SQB's query requests on it and
+ * returns the results in SQB's shape. Oracle's `RETURNING ... INTO` needs
+ * out-binds, so for an `INSERT` or `UPDATE` that asks for returned fields,
+ * it reads the row back with a second `SELECT`. You get it from
+ * `SqbClient`; you do not create it yourself.
  */
 export class OraConnection implements Adapter.Connection {
   private intlcon?: oracledb.Connection;
+  /**
+   * The server version as a dotted string, for example `'19.3.0.0.0'`. It is
+   * passed to the dialect as `dialectVersion`.
+   */
   public serverVersion: string;
   private _inTransaction = false;
 
+  /**
+   * @param conn - The driver connection.
+   * @param sessionId - The Oracle session ID (`SID`) of the connection.
+   * @internal
+   */
   constructor(
     conn: oracledb.Connection,
     public sessionId: string,
@@ -43,11 +52,11 @@ export class OraConnection implements Adapter.Connection {
   }
 
   /**
-   * Marks a transaction as open. Oracle has no explicit `BEGIN`
-   * statement - every DML implicitly starts a transaction - so this only
-   * flips {@link getInTransaction}'s internal flag rather than issuing SQL.
+   * Marks a transaction as open. Oracle has no `BEGIN`: the first DML
+   * statement starts a transaction. So no SQL is sent; only
+   * {@link getInTransaction} changes.
    *
-   * @throws {@link Error} if the connection is already closed
+   * @throws Error If the connection is closed.
    */
   async startTransaction(): Promise<void> {
     assert.ok(
@@ -60,7 +69,7 @@ export class OraConnection implements Adapter.Connection {
   /**
    * Commits the current transaction.
    *
-   * @throws {@link Error} if the connection is already closed
+   * @throws Error If the connection is closed.
    */
   async commit(): Promise<void> {
     assert.ok(
@@ -79,9 +88,9 @@ export class OraConnection implements Adapter.Connection {
   }
 
   /**
-   * Validates the connection with a trivial `SELECT 1 FROM dual`.
+   * Checks the connection by running `select 1 from dual`.
    *
-   * @throws {@link Error} if the connection is already closed
+   * @throws Error If the connection is closed.
    */
   async test(): Promise<void> {
     assert.ok(this.intlcon, 'DB session is closed');
@@ -89,10 +98,11 @@ export class OraConnection implements Adapter.Connection {
   }
 
   /**
-   * Reads the session's current schema via
+   * Reads the session's current schema from
    * `SYS_CONTEXT('userenv', 'current_schema')`.
    *
-   * @throws {@link Error} if the connection is already closed
+   * @returns The schema name, or an empty string if the server returns none.
+   * @throws Error If the connection is closed.
    */
   async getSchema(): Promise<string> {
     assert.ok(this.intlcon, 'DB session is closed');
@@ -108,10 +118,11 @@ export class OraConnection implements Adapter.Connection {
   }
 
   /**
-   * Switches the session's current schema via
+   * Sets the session's current schema with
    * `ALTER SESSION SET CURRENT_SCHEMA`.
    *
-   * @throws {@link Error} if the connection is already closed
+   * @param schema - The schema name. It is written into the SQL as given.
+   * @throws Error If the connection is closed.
    */
   async setSchema(schema: string): Promise<void> {
     assert.ok(this.intlcon, 'Can not set schema of a closed db session');
@@ -122,29 +133,33 @@ export class OraConnection implements Adapter.Connection {
     );
   }
 
+  /**
+   * Whether {@link startTransaction} was called and no commit or rollback has
+   * followed. Statements run with `autoCommit` off do not change it.
+   */
   getInTransaction(): boolean {
     return this._inTransaction;
   }
 
-  /** Stamps the outgoing `QueryRequest` with `dialect: 'oracle'` and this connection's `serverVersion`, so `@sqb/oracle-dialect` can pick the right pagination syntax for the server's Oracle version. */
+  /** Sets `dialect: 'oracle'` and `dialectVersion` (the {@link serverVersion}) on the request, so the dialect picks the pagination form the server supports. */
   onGenerateQuery(prepared: QueryRequest): void {
     prepared.dialect = 'oracle';
     prepared.dialectVersion = this.serverVersion;
   }
 
   /**
-   * Executes one query. For an `INSERT`/`UPDATE` with `returningFields`,
-   * runs a synthesized follow-up `SELECT` to emulate `RETURNING` (an
-   * `INSERT` is matched back by the row's `ROWID`, an `UPDATE` by reusing
-   * the original `WHERE` clause) - `DELETE` isn't emulated here since
-   * there's nothing left to re-select afterward. Reads result rows or, in
-   * cursor mode, wraps the driver's `ResultSet` in an {@link OraCursor}.
-   * A synthetic `row$number` column injected by `@sqb/oracle-dialect`'s
-   * `ROWNUM`-based pagination rewrite (used on Oracle versions without
-   * native `OFFSET`/`FETCH`) is stripped from both the field list and
-   * every row before the response is returned.
+   * Runs one query.
    *
-   * @throws {@link Error} if the connection is already closed
+   * For an `INSERT` or `UPDATE` with `returningFields` that changed exactly
+   * one row, a second `SELECT` reads the fields back: an `INSERT` by the
+   * row's `ROWID`, an `UPDATE` by its `WHERE` clause. `DELETE` returns no
+   * rows. In cursor mode the result holds an {@link OraCursor}. The
+   * `row$number` column that the dialect's `ROWNUM` pagination adds is
+   * removed from the fields and the rows.
+   *
+   * @param request - The query request.
+   * @returns The rows, fields, cursor or affected row count.
+   * @throws Error If the connection is closed, or whatever the driver throws.
    */
   async execute(request: QueryRequest): Promise<Adapter.Response> {
     assert.ok(this.intlcon, 'Can not execute query with a closed db session');
