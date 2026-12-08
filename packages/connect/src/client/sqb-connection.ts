@@ -93,9 +93,11 @@ export interface SqbConnectionEvents {
  * }
  * ```
  */
-export class SqbConnection extends TypedEventEmitterClass<SqbConnectionEvents>(
-  AsyncEventEmitter,
-) {
+export class SqbConnection extends TypedEventEmitterClass<
+  SqbConnectionEvents,
+  SqbConnectionEvents,
+  AsyncEventEmitter
+>(AsyncEventEmitter as unknown as AsyncEventEmitter) {
   private _intlcon?: Adapter.Connection;
   private readonly _tasks = new TaskQueue();
   private readonly _options?: ConnectionOptions;

@@ -64,9 +64,11 @@ export interface CursorEvents {
  * }
  * ```
  */
-export class Cursor extends TypedEventEmitterClass<CursorEvents>(
-  AsyncEventEmitter,
-) {
+export class Cursor extends TypedEventEmitterClass<
+  CursorEvents,
+  CursorEvents,
+  AsyncEventEmitter
+>(AsyncEventEmitter as unknown as AsyncEventEmitter) {
   private readonly _connection: SqbConnection;
   private readonly _fields: FieldInfoMap;
   private readonly _prefetchRows: number;

@@ -77,9 +77,11 @@ export interface SqbClientEvents {
  * await client.close();
  * ```
  */
-export class SqbClient extends TypedEventEmitterClass<SqbClientEvents>(
-  AsyncEventEmitter,
-) {
+export class SqbClient extends TypedEventEmitterClass<
+  SqbClientEvents,
+  SqbClientEvents,
+  AsyncEventEmitter
+>(AsyncEventEmitter as unknown as AsyncEventEmitter) {
   private readonly _adapter: Adapter;
   private readonly _pool: LightningPool<Adapter.Connection>;
   private readonly _defaults: ClientDefaults;

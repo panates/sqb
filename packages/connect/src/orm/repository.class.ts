@@ -219,9 +219,11 @@ export interface RepositoryEvents {
  * await repo.delete(created.id);
  * ```
  */
-export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
-  AsyncEventEmitter,
-) {
+export class Repository<T> extends TypedEventEmitterClass<
+  RepositoryEvents,
+  RepositoryEvents,
+  AsyncEventEmitter
+>(AsyncEventEmitter as unknown as AsyncEventEmitter) {
   private readonly _executor: SqbClient | SqbConnection;
   private readonly _entity: EntityMetadata;
   private readonly _schema?: string;
