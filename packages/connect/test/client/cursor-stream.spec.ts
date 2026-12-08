@@ -52,7 +52,7 @@ describe('connect:CursorStream', () => {
   it('should stream string buffer', async () => {
     await client.acquire(async (session: SqbConnection) => {
       const result = await session.execute(Select().from('customers'));
-      cursor = result && result.cursor;
+      cursor = result.cursor!;
       const stream = cursor.toStream();
       const buf = await readStream(stream);
       expect(typeof buf).toStrictEqual('string');
@@ -65,7 +65,7 @@ describe('connect:CursorStream', () => {
   it('should stream row object if objectMode enabled', async () => {
     await client.acquire(async (session: SqbConnection) => {
       const result = await session.execute(Select().from('customers'));
-      cursor = result && result.cursor;
+      cursor = result.cursor!;
       const stream = cursor.toStream({ objectMode: true });
       const arr = await readObjectStream(stream);
       expect(Array.isArray(arr)).toStrictEqual(true);
@@ -77,7 +77,7 @@ describe('connect:CursorStream', () => {
     client
       .acquire(async (session: SqbConnection) => {
         const result = await session.execute(Select().from('customers'));
-        cursor = result && result.cursor;
+        cursor = result.cursor!;
         const stream = cursor.toStream();
         stream.on('close', () => done());
         await cursor.close();
@@ -89,12 +89,12 @@ describe('connect:CursorStream', () => {
     client
       .acquire(async (session: SqbConnection) => {
         const result = await session.execute(Select().from('customers'));
-        cursor = result && result.cursor;
+        cursor = result.cursor!;
         (cursor as any)._intlcur.close = () =>
           Promise.reject(new Error('Any error'));
         const stream = cursor.toStream();
         stream.once('error', () => {
-          delete result.cursor._intlcur.close;
+          delete (cursor as any)._intlcur.close;
           stream.close().then(done).catch(done);
         });
         stream.close().catch(() => 0);

@@ -42,6 +42,7 @@ export class CountCommand {
       params,
       objectRows: false,
       cursor: false,
+      prettyPrint: args.prettyPrint,
     });
     return (resp && resp.rows && resp.rows[0][0]) || 0;
   }

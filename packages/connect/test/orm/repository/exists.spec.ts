@@ -25,4 +25,18 @@ describe('connect:Repository.exists()', () => {
     const c = await repo.exists('TR', { filter: { continentCode: 'None' } });
     expect(c).toStrictEqual(false);
   });
+  it('should read at most one row', async () => {
+    const repo = client.getRepository<Country>(Country);
+    const sqls: string[] = [];
+    const listener = req => sqls.push(req.sql);
+    client.on('execute', listener);
+    try {
+      expect(await repo.exists('TR')).toStrictEqual(true);
+      expect(await repo.existsOne()).toStrictEqual(true);
+    } finally {
+      client.off('execute', listener);
+    }
+    expect(sqls.length).toStrictEqual(2);
+    for (const sql of sqls) expect(sql).toMatch(/limit 1\b/i);
+  });
 });

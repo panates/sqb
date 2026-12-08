@@ -124,12 +124,12 @@ export class Association {
 
   /**
    * Resolves and caches `_sourceKey`/`_targetKey` (and their column
-   * metadata): reuses an explicit `sourceKey`/`targetKey` if both were
-   * given, otherwise looks for a matching foreign key between the source
-   * and target entities (checked in both directions), and failing that,
-   * falls back to `<entityName>_<primaryKeyColumn>`-style convention (in
-   * camelCase if the plain snake_case form isn't a real column). A no-op if
-   * already resolved.
+   * metadata): keeps an explicit `sourceKey`/`targetKey`, takes a missing
+   * one from a matching foreign key between the source and target entities
+   * (checked in both directions), and failing that, falls back to the
+   * `<entityName>_<primaryKeyColumn>`-style convention (in camelCase if the
+   * plain snake_case form isn't a real column). A no-op if already
+   * resolved.
    *
    * @throws Error If the resolved key doesn't name a real column on the corresponding entity.
    */
@@ -142,29 +142,25 @@ export class Association {
     let targetKey = this.targetKey || '';
 
     if (!(sourceKey && targetKey)) {
-      // Try to determine key fields from foreign key from source to target
+      // Take the missing key(s) from a foreign key between the two entities,
+      // source to target first, then target to source. A key given
+      // explicitly is kept.
       let foreign = await EntityMetadata.getForeignKeyFor(source, target);
+      let reversed = false;
+      if (!foreign || foreign === this) {
+        foreign = await EntityMetadata.getForeignKeyFor(target, source);
+        reversed = true;
+      }
       if (foreign && foreign !== this) {
         await foreign._resolveKeys();
-        this._sourceKey = foreign._sourceKey;
-        this._sourceProperty = foreign._sourceProperty;
-        this._targetKey = foreign._targetKey;
-        this._targetProperty = foreign._targetProperty;
-        this._resolved = true;
-        return;
+        const fkSourceKey = reversed ? foreign._targetKey : foreign._sourceKey;
+        const fkTargetKey = reversed ? foreign._sourceKey : foreign._targetKey;
+        sourceKey = sourceKey || fkSourceKey || '';
+        targetKey = targetKey || fkTargetKey || '';
       }
-      // Try to determine key fields from foreign key from target to source
-      foreign = await EntityMetadata.getForeignKeyFor(target, source);
-      if (foreign && foreign !== this) {
-        await foreign._resolveKeys();
-        this._sourceKey = foreign._targetKey;
-        this._sourceProperty = foreign._targetProperty;
-        this._targetKey = foreign._sourceKey;
-        this._targetProperty = foreign._sourceProperty;
-        this._resolved = true;
-        return;
-      }
+    }
 
+    if (!(sourceKey && targetKey)) {
       if (this.many) {
         if (!sourceKey) {
           const primaryIndexColumns =

@@ -60,7 +60,7 @@ export function PrimaryKey(
       );
     if (typeof propertyKey !== 'string')
       throw new Error(
-        'Index() decorator can be used for string property keys only',
+        'PrimaryKey() decorator can be used for string property keys only',
       );
     const meta = EntityMetadata.define(target.constructor);
     Column({ notNull: true })(target, propertyKey);

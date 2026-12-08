@@ -180,4 +180,22 @@ describe('connect:Model / Entity', () => {
 
     expect(Entity.getUpdateColumnNames(Customer)).toStrictEqual(['id', 'code']);
   });
+  it(`should BaseEntity.destroy() and exists() wait for the repository`, async () => {
+    class MyEntity extends BaseEntity {}
+    const entity = new MyEntity();
+    expect(await entity.destroy()).toStrictEqual(false);
+    expect(await entity.exists()).toStrictEqual(false);
+    entity[Symbol.for('SQB_REPOSITORY')] = {
+      delete: async () => false,
+      exists: async () => false,
+    };
+    expect(await entity.destroy()).toStrictEqual(false);
+    expect(await entity.exists()).toStrictEqual(false);
+    entity[Symbol.for('SQB_REPOSITORY')] = {
+      delete: async () => true,
+      exists: async () => true,
+    };
+    expect(await entity.destroy()).toStrictEqual(true);
+    expect(await entity.exists()).toStrictEqual(true);
+  });
 });

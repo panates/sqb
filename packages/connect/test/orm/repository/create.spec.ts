@@ -209,6 +209,55 @@ describe('connect:Repository.create()', () => {
       expect(c2).toStrictEqual(c);
     });
   });
+  it('should apply prettyPrint', async () => {
+    const repo = client.getRepository(Customer);
+    const sqls: string[] = [];
+    const listener = req => sqls.push(req.sql);
+    client.on('execute', listener);
+    try {
+      await repo.createOnly(
+        { givenName: 'Abc', familyName: 'Def', countryCode: 'DE' },
+        { prettyPrint: true },
+      );
+    } finally {
+      client.off('execute', listener);
+    }
+    expect(sqls[0]).toContain('\n');
+  });
+
+  describe('on an entity without a primary key', () => {
+    @Entity('customers')
+    class CustomerNoKey {
+      @Column({ fieldName: 'given_name' })
+      declare givenName?: string;
+
+      @Column({ fieldName: 'family_name' })
+      declare familyName?: string;
+
+      @Column({ fieldName: 'country_code' })
+      declare countryCode?: string;
+    }
+
+    const values = {
+      givenName: 'NoKey',
+      familyName: 'NoKey',
+      countryCode: 'DE',
+    };
+
+    it('should create() throw without inserting a row', async () => {
+      const repo = client.getRepository(CustomerNoKey);
+      const c = await repo.count();
+      await expect(repo.create(values)).rejects.toThrow('has no primary key');
+      expect(await repo.count()).toStrictEqual(c);
+    });
+
+    it('should createOnly() insert the row and return undefined', async () => {
+      const repo = client.getRepository(CustomerNoKey);
+      const c = await repo.count();
+      expect(await repo.createOnly(values)).toBeUndefined();
+      expect(await repo.count()).toStrictEqual(c + 1);
+    });
+  });
 });
 
 describe('connect:createOnly()', () => {

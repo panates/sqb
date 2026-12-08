@@ -79,7 +79,11 @@ export namespace Repository {
      * not released afterward.
      */
     connection?: SqbConnection;
-    /** Generates indented, multi-line SQL. Used by the find methods. */
+    /**
+     * Generates indented, multi-line SQL for the statement this call runs.
+     * The extra queries that load to-many associations for the find
+     * methods use `ClientDefaults.prettyPrint` instead.
+     */
     prettyPrint?: boolean;
     /**
      * SQL comments to add before the generated statement. Use the object
@@ -163,9 +167,17 @@ export namespace Repository {
 
 /** Events emitted by a {@link Repository}. */
 export interface RepositoryEvents {
-  /** Reserved for queries run by this repository. Not emitted today; listen on the client or connection instead. */
+  /**
+   * Never emitted.
+   *
+   * @deprecated Listen for `execute` on the `SqbClient` or `SqbConnection` instead. Will be removed in 7.0.0.
+   */
   execute: (request: QueryRequest) => void;
-  /** Reserved for failed repository calls. Not emitted today; listen on the client or connection instead. */
+  /**
+   * Never emitted.
+   *
+   * @deprecated Catch the rejected promise of the repository call, or listen for `error` on the `SqbClient` or `SqbConnection` instead. Will be removed in 7.0.0.
+   */
   error: (error: Error) => void;
   /**
    * Emitted when the repository takes a connection from the pool for a
@@ -251,7 +263,7 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
    * @param options - `projection` selects the fields returned.
    * @returns The created row, read back from the database.
    * @throws TypeError If `input` is not given.
-   * @throws Error If no field of `input` can be inserted, a required column has no value, or the new row cannot be read back (`Unable to insert new row`).
+   * @throws Error If the entity has no primary key (nothing is inserted; use {@link Repository.createOnly}), no field of `input` can be inserted, a required column has no value, or the new row cannot be read back (`Unable to insert new row`).
    *
    * @example
    * ```ts
@@ -267,6 +279,12 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
     options?: Repository.CreateOptions<T>,
   ): Promise<any> {
     return this._execute(async connection => {
+      // Without a primary key the new row cannot be read back: fail before
+      // inserting it
+      if (!EntityMetadata.getPrimaryIndexColumns(this._entity).length)
+        throw new Error(
+          `${this._entity.name} has no primary key, so create() cannot read the new row back. Use createOnly()`,
+        );
       const keyValue = await this._create(input, {
         ...options,
         connection,
@@ -286,9 +304,10 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
    * @param input - The field values of the new row.
    * @param options - Command options.
    * @returns The new row's primary key: a single value for a one-column key,
-   * or an object of key fields for a composite key.
+   * or an object of key fields for a composite key. `undefined` if the
+   * entity has no primary key.
    * @throws TypeError If `input` is not given.
-   * @throws Error If no field of `input` can be inserted, a required column has no value, or the database returns no key (`Unable to insert new row`).
+   * @throws Error If no field of `input` can be inserted, a required column has no value, or the database returns no key for an entity with a primary key (`Unable to insert new row`).
    *
    * @example
    * ```ts
@@ -300,12 +319,13 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
     options?: StrictOmit<Repository.CreateOptions<T>, keyof Projection<T>>,
   ): Promise<any> {
     return this._execute(async connection => {
+      const primaryIndex = EntityMetadata.getPrimaryIndex(this.entity);
       const r = await this._create(input, {
         ...options,
         connection,
-        returning: true,
+        // Without a primary key there is no key to return
+        returning: !!primaryIndex?.columns.length,
       });
-      const primaryIndex = EntityMetadata.getPrimaryIndex(this.entity);
       if (!primaryIndex || primaryIndex.columns.length > 1) return r;
       return r[primaryIndex.columns[0]];
     }, options);
@@ -604,8 +624,9 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
     input: PartialDTO<T>,
     options?: Repository.UpdateManyOptions<T>,
   ): Promise<number> {
-    return this._execute(async connection =>
-      this._updateMany(input, { ...options, connection }),
+    return this._execute(
+      async connection => this._updateMany(input, { ...options, connection }),
+      options,
     );
   }
 
@@ -687,6 +708,7 @@ export class Repository<T> extends TypedEventEmitterClass<RepositoryEvents>(
       ...options,
       filter,
       entity: this._entity,
+      limit: 1,
     });
     return resp.length > 0;
   }

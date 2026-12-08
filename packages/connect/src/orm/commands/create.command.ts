@@ -73,6 +73,7 @@ export class CreateCommand {
       params: ctx.queryParams,
       objectRows: false,
       cursor: false,
+      prettyPrint: args.prettyPrint,
     });
 
     if (args.returning && qr.fields && qr.rows?.length) {

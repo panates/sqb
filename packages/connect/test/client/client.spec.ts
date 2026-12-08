@@ -55,6 +55,20 @@ describe('connect:Client', () => {
     expect(opts.validation).toStrictEqual(false);
   });
 
+  it('should apply pool.fifo, pool.houseKeepInterval and pool.maxUses', async () => {
+    const _client = new SqbClient({
+      dialect,
+      pool: { fifo: false, houseKeepInterval: 5000, maxUses: 7 },
+    });
+    try {
+      expect(_client.pool.options.fifo).toStrictEqual(false);
+      expect(_client.pool.options.houseKeepInterval).toStrictEqual(5000);
+      expect(_client.pool.options.maxUses).toStrictEqual(7);
+    } finally {
+      await _client.close(0);
+    }
+  });
+
   it('should make a connection test', async () => {
     await client.test();
   });
@@ -364,5 +378,23 @@ describe('connect:Client', () => {
   it('should emit `connection-return` event when connection returns to the pool', done => {
     client.once('connection-return', () => done());
     client.execute('select 1').catch(done);
+  });
+  it('should drop a field the FieldNaming function maps to no name', async () => {
+    const namingStrategy = (name: string) =>
+      name === 'a' ? undefined : name.toUpperCase();
+    const sql = 'select 1 as a, 2 as b, 3 as c';
+    let result = await client.execute(sql, { namingStrategy });
+    expect(result.fields!.values().map(f => f.name)).toStrictEqual(['B', 'C']);
+    expect(result.rows![0]).toStrictEqual({ B: 2, C: 3 });
+    result = await client.execute(sql, { namingStrategy, objectRows: false });
+    expect(result.rows![0]).toStrictEqual([2, 3]);
+  });
+
+  it('should report a released connection in getSchema()', async () => {
+    const connection = await client.acquire();
+    connection.release();
+    await expect(connection.getSchema()).rejects.toThrow(
+      "Can't get schema, because connection is released",
+    );
   });
 });

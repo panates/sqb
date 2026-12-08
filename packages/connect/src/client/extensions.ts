@@ -78,10 +78,10 @@ export class AdapterRegistry {
    * Returns the first registered adapter for the given driver name, or
    * `undefined` if none is registered.
    *
-   * @param dialect - The driver name to look for (compared with `Adapter.driver`), for example `'postgrejs'`.
+   * @param driver - The driver name to look for (compared with `Adapter.driver`), for example `'postgrejs'`.
    */
-  static findDriver(dialect: string): Adapter | undefined {
-    return this.adapters.find(x => x.driver === dialect);
+  static findDriver(driver: string): Adapter | undefined {
+    return this.adapters.find(x => x.driver === driver);
   }
 
   /** Checks whether the given adapter instance is currently registered. */

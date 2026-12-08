@@ -58,8 +58,8 @@ Column[DECORATOR_FACTORY] = function (arg0: any): PropertyDecorator {
   return (target: Object, propertyKey: string | symbol): void => {
     if (typeof propertyKey !== 'string')
       throw new Error('Symbol properties are not accepted');
-    const options =
-      (typeof arg0 === 'string' ? { dataType: arg0 } : arg0) || {};
+    // Copy, so the caller's options object is not changed
+    const options = typeof arg0 === 'string' ? { dataType: arg0 } : { ...arg0 };
     const entity = EntityMetadata.define(target.constructor);
 
     if (!options.type) {

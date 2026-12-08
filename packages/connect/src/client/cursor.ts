@@ -196,18 +196,20 @@ export class Cursor extends TypedEventEmitterClass<CursorEvents>(
 
   /**
    * Fetches all remaining rows into the cache, then moves back to the row
-   * the cursor was on. Needs the cache (see {@link Cursor.cached}).
+   * the cursor was on. Needs the cache (see {@link Cursor.cached}). The
+   * driver cursor is closed afterward, but the cursor keeps moving in both
+   * directions over the cached rows.
    *
-   * @returns The number of rows fetched.
+   * @returns The total number of rows in the result, which are now all in the cache.
    * @throws Error If the cache was not enabled with {@link Cursor.cached}.
    */
   async fetchAll(): Promise<number> {
     if (!this._cache)
       throw new Error('fetchAll() method needs cache to be enabled');
     const n = this.rowNum;
-    const v = await this._seek(Number.MAX_SAFE_INTEGER, true);
+    await this._seek(Number.MAX_SAFE_INTEGER, true);
     await this._seek(n - this.rowNum, true);
-    return v;
+    return this._fetchedRows;
   }
 
   /**
@@ -264,6 +266,7 @@ export class Cursor extends TypedEventEmitterClass<CursorEvents>(
       throw new Error('reset() method needs cache to be enabled');
     this._cache.reset();
     this._rowNum = 0;
+    this._row = undefined;
     this.emit('reset');
   }
 
@@ -317,7 +320,9 @@ export class Cursor extends TypedEventEmitterClass<CursorEvents>(
    */
   async _seek(step: number, silent?: boolean): Promise<number> {
     step = coerceToInt(step, 0);
-    if (!step || (step > 0 && this.isClosed)) return this.rowNum;
+    // A closed cursor can still move forward over its cached rows
+    if (!step || (step > 0 && this.isClosed && !this._cache))
+      return this.rowNum;
 
     if (step < 0 && !this._cache)
       throw new Error('To move cursor back, it needs cache to be enabled');
@@ -353,13 +358,14 @@ export class Cursor extends TypedEventEmitterClass<CursorEvents>(
             _this._rowNum++;
             step--;
           }
+          if (!step) return;
           if (_this._fetchedAll) {
             _this._rowNum++;
             _this.emit('eof');
             return;
           }
-
-          if (!step || _this._fetchedAll) return;
+          // Closed with close() before the end: nothing more to read
+          if (_this.isClosed) return;
 
           await _this._fetchRows();
         }

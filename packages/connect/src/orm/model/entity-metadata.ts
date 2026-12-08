@@ -28,12 +28,18 @@ export type AnyFieldMetadata =
   ColumnFieldMetadata | EmbeddedFieldMetadata | AssociationFieldMetadata;
 /**
  * Options accepted by the `@Entity(...)` decorator: `tableName`, `schema`
- * and `comment`. `name` is accepted but not used today: the entity name is
- * the class name.
+ * and `comment`.
  */
 export type EntityOptions = Partial<
-  Pick<EntityMetadata, 'name' | 'schema' | 'comment' | 'tableName'>
->;
+  Pick<EntityMetadata, 'schema' | 'comment' | 'tableName'>
+> & {
+  /**
+   * Ignored: the entity name is always the class name.
+   *
+   * @deprecated Remove it; set `tableName` for the table. Will be removed in 7.0.0.
+   */
+  name?: string;
+};
 
 /**
  * The metadata `@sqb/connect` keeps for an entity class: its table, fields

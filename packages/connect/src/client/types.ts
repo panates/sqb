@@ -137,8 +137,9 @@ export interface ClientConfiguration {
   /**
    * Connection pool options (`lightning-pool`). Defaults:
    * `acquireMaxRetries` 0, `acquireRetryWait` 2000,
-   * `acquireTimeoutMillis` 0, `idleTimeoutMillis` 30000, `max` 10,
-   * `maxQueue` 1000, `min` 0, `minIdle` 0, `validation` false.
+   * `acquireTimeoutMillis` 0, `fifo` true, `houseKeepInterval` 1000,
+   * `idleTimeoutMillis` 30000, `max` 10, `maxQueue` 1000, `min` 0,
+   * `minIdle` 0, `validation` false.
    */
   pool?: PoolConfiguration;
 
@@ -316,7 +317,11 @@ export interface QueryResult {
   rowType?: RowType;
   /** The prepared request that was executed, present only when `QueryExecuteOptions.showSql` was set. */
   query?: QueryRequest;
-  /** Reserved for values returned by the statement. Not filled in by `@sqb/connect` today. */
+  /**
+   * Never filled in.
+   *
+   * @deprecated Read returned values from `rows`. Will be removed in 7.0.0.
+   */
   returns?: any;
   /** Number of rows affected by an INSERT/UPDATE/DELETE. */
   rowsAffected?: number;

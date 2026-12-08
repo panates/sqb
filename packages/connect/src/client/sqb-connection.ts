@@ -217,7 +217,7 @@ export class SqbConnection extends TypedEventEmitterClass<SqbConnectionEvents>(
   async execute(
     query: string | Query,
     options?: QueryExecuteOptions,
-  ): Promise<any> {
+  ): Promise<QueryResult> {
     if (!this._intlcon)
       throw new Error(`Can't execute query, because connection is released`);
     try {
@@ -246,11 +246,30 @@ export class SqbConnection extends TypedEventEmitterClass<SqbConnectionEvents>(
    * Creates a {@link Repository} for an `@Entity` class that runs every
    * query on this connection, so it shares this connection's transaction.
    *
-   * @param entity - An `@Entity` class, or the name of an entity class registered on `this.client`.
+   * @param entity - An `@Entity` class.
    * @param opts - `schema` sets the schema the repository's queries run against.
    * @returns A new repository.
-   * @throws Error If `entity` is a name that is not registered, or a class without `@Entity` metadata.
+   * @throws Error If `entity` is a class without `@Entity` metadata.
    */
+  getRepository<T>(entity: Type<T>, opts?: { schema?: string }): Repository<T>;
+  /**
+   * Nothing registers entity names, so this form always throws.
+   *
+   * @param entity - The name of an entity class.
+   * @param opts - `schema` sets the schema the repository's queries run against.
+   * @throws Error Always: `Repository "<name>" is not registered`.
+   * @deprecated Pass the entity class instead. Will be removed in 7.0.0.
+   */
+  getRepository<T>(entity: string, opts?: { schema?: string }): Repository<T>;
+  /**
+   * Accepts either form. A string always throws.
+   *
+   * @deprecated Pass the entity class instead. The string form will be removed in 7.0.0.
+   */
+  getRepository<T>(
+    entity: Type<T> | string,
+    opts?: { schema?: string },
+  ): Repository<T>;
   getRepository<T>(
     entity: Type<T> | string,
     opts?: { schema?: string },
@@ -275,11 +294,11 @@ export class SqbConnection extends TypedEventEmitterClass<SqbConnectionEvents>(
   async getSchema(): Promise<string> {
     assert.ok(
       this._intlcon,
-      `Can't set schema, because connection is released`,
+      `Can't get schema, because connection is released`,
     );
     assert.ok(
       this._intlcon.getSchema,
-      `${this.client.dialect} adapter does have Schema support`,
+      `${this.client.dialect} adapter does not have schema support`,
     );
     return await this._intlcon.getSchema();
   }
@@ -297,7 +316,7 @@ export class SqbConnection extends TypedEventEmitterClass<SqbConnectionEvents>(
     );
     assert.ok(
       this._intlcon.setSchema,
-      `${this.client.dialect} adapter does have Schema support`,
+      `${this.client.dialect} adapter does not have schema support`,
     );
     await this._intlcon.setSchema(schema);
   }

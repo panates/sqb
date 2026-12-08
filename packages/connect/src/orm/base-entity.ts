@@ -4,10 +4,8 @@ import type { Repository } from './repository.class.js';
 
 /**
  * An optional base class for entity classes. It adds a constructor that
- * copies column values from an object, and the instance methods
- * `destroy()` and `exists()`, which use the repository the instance was
- * loaded through. A plain `@Entity` class works with repositories just as
- * well.
+ * copies column values from an object. A plain `@Entity` class works with
+ * repositories just as well.
  *
  * @example
  * ```ts
@@ -41,24 +39,29 @@ export class BaseEntity {
   }
 
   /**
-   * Deletes this row through the repository the instance was loaded through.
+   * Meant to delete this row through the repository the instance was loaded
+   * through. Repositories do not attach themselves to the objects they
+   * return, so this always resolves to `false`.
    *
    * @returns `true` if the row was deleted; `false` if it was not, or the instance has no repository.
+   * @deprecated Use `Repository.delete()` with the primary key instead. Will be removed in 7.0.0.
    */
   async destroy(): Promise<boolean> {
     const repo = this[REPOSITORY_KEY];
-    return !!(repo && repo.delete(this));
+    return !!(repo && (await repo.delete(this)));
   }
 
   /**
-   * Checks through the repository the instance was loaded through whether
-   * this row still exists.
+   * Meant to check through the repository the instance was loaded through
+   * whether this row still exists. Repositories do not attach themselves to
+   * the objects they return, so this always resolves to `false`.
    *
    * @returns `true` if the row exists; `false` if it does not, or the instance has no repository.
+   * @deprecated Use `Repository.exists()` with the primary key instead. Will be removed in 7.0.0.
    */
   async exists(): Promise<boolean> {
     const repo = this[REPOSITORY_KEY];
-    return !!(repo && repo.exists(this));
+    return !!(repo && (await repo.exists(this)));
   }
 
   /** Returns the value `JSON.stringify` uses for this instance: the instance itself. */

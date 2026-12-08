@@ -132,9 +132,11 @@ export class SqbClient extends TypedEventEmitterClass<SqbClientEvents>(
       0,
     );
     poolOptions.idleTimeoutMillis = coerceToInt(popts.idleTimeoutMillis, 30000);
+    poolOptions.fifo = coerceToBoolean(popts.fifo, true);
+    poolOptions.houseKeepInterval = coerceToInt(popts.houseKeepInterval, 1000);
     poolOptions.max = coerceToInt(popts.max, 10);
     poolOptions.maxQueue = coerceToInt(popts.maxQueue, 1000);
-    poolOptions.max = coerceToInt(popts.max, 10);
+    poolOptions.maxUses = coerceToInt(popts.maxUses, 0);
     poolOptions.min = coerceToInt(popts.min, 0);
     poolOptions.minIdle = coerceToInt(popts.minIdle, 0);
     poolOptions.validation = coerceToBoolean(popts.validation, false);
@@ -305,10 +307,10 @@ export class SqbClient extends TypedEventEmitterClass<SqbClientEvents>(
    * call takes its own connection from this client's pool and releases it.
    * Use {@link SqbConnection.getRepository} to run inside a transaction.
    *
-   * @param entity - An `@Entity` class, or the name of an entity class registered on this client.
+   * @param entity - An `@Entity` class.
    * @param opts - `schema` sets the schema the repository's queries run against.
    * @returns A new repository.
-   * @throws Error If `entity` is a name that is not registered, or a class without `@Entity` metadata.
+   * @throws Error If `entity` is a class without `@Entity` metadata.
    *
    * @example
    * ```ts
@@ -316,6 +318,25 @@ export class SqbClient extends TypedEventEmitterClass<SqbClientEvents>(
    * const customer = await repo.findById(1);
    * ```
    */
+  getRepository<T>(entity: Type<T>, opts?: { schema?: string }): Repository<T>;
+  /**
+   * Nothing registers entity names, so this form always throws.
+   *
+   * @param entity - The name of an entity class.
+   * @param opts - `schema` sets the schema the repository's queries run against.
+   * @throws Error Always: `Repository "<name>" is not registered`.
+   * @deprecated Pass the entity class instead. Will be removed in 7.0.0.
+   */
+  getRepository<T>(entity: string, opts?: { schema?: string }): Repository<T>;
+  /**
+   * Accepts either form. A string always throws.
+   *
+   * @deprecated Pass the entity class instead. The string form will be removed in 7.0.0.
+   */
+  getRepository<T>(
+    entity: Type<T> | string,
+    opts?: { schema?: string },
+  ): Repository<T>;
   getRepository<T>(
     entity: Type<T> | string,
     opts?: { schema?: string },
@@ -332,8 +353,9 @@ export class SqbClient extends TypedEventEmitterClass<SqbClientEvents>(
   }
 
   /**
-   * Returns the entity class registered on this client under `name`, or
-   * `undefined` if there is none.
+   * Nothing registers entity names, so this always returns `undefined`.
+   *
+   * @deprecated Use the entity class directly. Will be removed in 7.0.0.
    */
   getEntity<T>(name: string): Maybe<Type<T>> {
     return this._entities[name] as Type<T>;

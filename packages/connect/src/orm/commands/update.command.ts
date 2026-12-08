@@ -74,9 +74,12 @@ export class UpdateCommand {
       else query.comment(args.comment as any);
     }
     const qr = await args.connection.execute(query, {
-      params: args.params ? [...args.params, ctx.queryParams] : ctx.queryParams,
+      // The values to set are bound as named "I$_..." params, next to the
+      // filter's params
+      params: { ...args.params, ...ctx.queryParams },
       objectRows: false,
       cursor: false,
+      prettyPrint: args.prettyPrint,
     });
     return qr.rowsAffected || 0;
   }

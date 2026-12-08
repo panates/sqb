@@ -172,4 +172,42 @@ describe('connect:Model / Association', () => {
     });
     expect(await association.resolveTargetKey()).toStrictEqual('code');
   });
+  it(`should keep an explicit sourceKey and take only targetKey from the foreign key`, async () => {
+    @Entity()
+    class Customer2 {
+      @Column()
+      @ForeignKey(Country)
+      declare countryCode: string;
+
+      @Column()
+      declare billingCountry: string;
+    }
+
+    const association = new Association('', {
+      source: Customer2,
+      target: Country,
+      sourceKey: 'billingCountry',
+    });
+    expect(await association.resolveSourceKey()).toStrictEqual(
+      'billingCountry',
+    );
+    expect(await association.resolveTargetKey()).toStrictEqual('code');
+  });
+
+  it(`should keep an explicit targetKey and take only sourceKey from the foreign key`, async () => {
+    @Entity()
+    class Customer2 {
+      @Column()
+      @ForeignKey(Country)
+      declare countryCode: string;
+    }
+
+    const association = new Association('', {
+      source: Customer2,
+      target: Country,
+      targetKey: 'name',
+    });
+    expect(await association.resolveSourceKey()).toStrictEqual('countryCode');
+    expect(await association.resolveTargetKey()).toStrictEqual('name');
+  });
 });
