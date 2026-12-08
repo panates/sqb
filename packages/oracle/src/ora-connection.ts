@@ -202,7 +202,7 @@ export class OraConnection implements Adapter.Connection {
         }
         // Emulate update ... returning
         else if (m[1].toLowerCase() === 'update') {
-          const m2 = request.sql.match(/where (.+)/);
+          const m2 = request.sql.match(/\bwhere\b([\s\S]+)$/i);
           sql += m2 ? ' where ' + m2[1] : '';
           response = await this.intlcon.execute(
             sql,
@@ -224,13 +224,16 @@ export class OraConnection implements Adapter.Connection {
           rowNumberName = v.name;
           continue;
         }
-        const fetchType =
-          typeof v.fetchType === 'object' ? v.fetchType.num : v.fetchType;
+        // `fetchType` (or `dbType` when no fetch type is set) is a DbType
+        // object; the map is keyed by its name.
+        const fetchType = v.fetchType || v.dbType;
+        const fetchTypeName =
+          typeof fetchType === 'object' ? fetchType.name : undefined;
         const fieldInfo: Adapter.Field = {
           _inf: v,
           fieldName: v.name,
           dataType: v.dbTypeName || 'UNKNOWN',
-          jsType: fetchTypeMap[fetchType || 2001],
+          jsType: fetchTypeMap[fetchTypeName || oracledb.DB_TYPE_VARCHAR.name],
         };
         if (v.dbTypeName === 'CHAR') fieldInfo.fixedLength = true;
         // others

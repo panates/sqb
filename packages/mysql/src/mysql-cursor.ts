@@ -1,3 +1,4 @@
+import type { Readable } from 'node:stream';
 import type { Adapter, RowType } from '@sqb/connect';
 import type { Query as RawQuery } from 'mysql2';
 
@@ -8,6 +9,7 @@ import type { Query as RawQuery } from 'mysql2';
 export class MysqlCursor implements Adapter.Cursor {
   private _iterator?: AsyncIterableIterator<any>;
   private readonly _rowType: RowType;
+  private readonly _stream: Readable;
 
   /** @internal */
   constructor(
@@ -17,7 +19,8 @@ export class MysqlCursor implements Adapter.Cursor {
     },
   ) {
     this._rowType = opts.rowType;
-    this._iterator = rawQuery.stream()[Symbol.asyncIterator]();
+    this._stream = rawQuery.stream();
+    this._iterator = this._stream[Symbol.asyncIterator]();
   }
 
   /** Whether the cursor is closed. It closes itself when the rows run out. */
@@ -30,11 +33,13 @@ export class MysqlCursor implements Adapter.Cursor {
     return this._rowType;
   }
 
-  /** Marks the cursor closed. Later {@link fetch} calls return `undefined`. */
-  // Only drops the iterator; the underlying stream is not closed (suspected
-  // bug, compare MariadbCursor.close).
+  /** Closes the cursor and stops the driver's stream. Later {@link fetch} calls return `undefined`. */
   async close(): Promise<void> {
     this._iterator = undefined;
+    // Destroying the stream resumes the paused connection, so mysql2 reads
+    // and drops the remaining rows; otherwise the next query on the
+    // connection waits forever.
+    this._stream.destroy();
   }
 
   /**

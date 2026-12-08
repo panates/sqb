@@ -10,6 +10,10 @@
  * What the dialect changes:
  *
  * - Pagination is `LIMIT n` and `OFFSET n`, each written only when set.
+ * - `ILike` / `NotILike` are written as `lower(left) like lower(right)` /
+ *   `lower(left) not like lower(right)`, because SQLite has no `ILIKE`. An
+ *   `escape` option is kept.
+ *   `lower()` folds only ASCII letters, as SQLite's `LIKE` does.
  * - `RETURNING` is not written. `@sqb/sqlite` reads the row back with a
  *   second `SELECT`.
  * - `Match` becomes an FTS5 full-text search. The right side is an FTS5

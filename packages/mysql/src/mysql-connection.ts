@@ -235,7 +235,7 @@ export class MysqlConnection implements Adapter.Connection {
           return out;
         }
         if (stmtType === 'update') {
-          const m2 = query.sql.match(/where (.+)/i);
+          const m2 = query.sql.match(/\bwhere\b([\s\S]+)$/i);
           sql += m2 ? ' where ' + m2[1] : '';
           await this._fillSelectResult(out, sql, params, query);
           return out;

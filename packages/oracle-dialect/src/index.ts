@@ -37,6 +37,9 @@
  * - A string literal `'yyyy-mm-dd'` is written with `to_date`, and an ISO
  *   string with a `T` with `to_timestamp`, or `to_timestamp_tz` when it has
  *   an offset.
+ * - `ILike` / `NotILike` are written as `lower(left) like lower(right)` /
+ *   `lower(left) not like lower(right)`, because Oracle has no `ILIKE`. An
+ *   `escape` option is kept.
  * - `RETURNING` is not written. `@sqb/oracle` reads the row back with a
  *   second `SELECT`.
  * - String aggregation is written as `listagg(...) within group (...)`, and

@@ -1,7 +1,9 @@
 import {
   Eq,
+  ILike,
   In,
   Ne,
+  NotILike,
   NotIn,
   Param,
   Select,
@@ -530,5 +532,18 @@ describe('oracle-dialect:OracleSerializer', () => {
         'select * from table1\nOFFSET 4 ROWS FETCH NEXT 10 ROWS ONLY',
       );
     });
+  });
+  it('should write ILike as lower() like lower(), as oracle has no ILIKE', () => {
+    const query = Select()
+      .from('table1')
+      .where(
+        ILike('name', Param('p')),
+        NotILike('code', 'a!%', { escape: '!' }),
+      );
+    const result = query.generate({ dialect: 'oracle', params: { p: 'Ab%' } });
+    expect(result.sql).toStrictEqual(
+      'select * from table1 where lower(name) like lower(:p) and ' +
+        "lower(code) not like lower('a!%') escape '!'",
+    );
   });
 });

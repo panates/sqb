@@ -132,10 +132,34 @@ export class SqliteSerializer implements SerializerExtension {
       case SerializationType.COMPARISON_EXPRESSION:
         if (o.operatorType === OperatorType.match)
           return this._serializeMatch(o);
+        if (
+          o.operatorType === OperatorType.iLike ||
+          o.operatorType === OperatorType.notILike
+        )
+          return this._serializeILike(ctx, o, defFn);
         break;
       default:
         break;
     }
+  }
+
+  /**
+   * SQLite has no `ILIKE`, so `ILike` / `NotILike` are written as
+   * `lower(left) like lower(right)` / `lower(left) not like lower(right)`.
+   * `defFn` is the `Like` operator's own serializer, so an `escape` clause is
+   * still appended.
+   */
+  private _serializeILike(
+    ctx: SerializeContext,
+    o: any,
+    defFn: DefaultSerializeFunction,
+  ): string {
+    return defFn(ctx, {
+      ...o,
+      left: { ...o.left, expression: 'lower(' + o.left.expression + ')' },
+      right: { ...o.right, expression: 'lower(' + o.right.expression + ')' },
+      symbol: o.operatorType === OperatorType.notILike ? 'not like' : 'like',
+    });
   }
 
   /** Appends SQLite's `LIMIT`/`OFFSET` pagination clause when the query has a `limit`/`offset` - both are supported independently, so no extra rewriting is needed for an offset-only query. */

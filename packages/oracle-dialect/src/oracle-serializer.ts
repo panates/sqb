@@ -142,6 +142,11 @@ export class OracleSerializer implements SerializerExtension {
       case SerializationType.SELECT_QUERY_FROM:
         return this._serializeFrom(ctx, o, defFn);
       case SerializationType.COMPARISON_EXPRESSION:
+        if (
+          o.operatorType === OperatorType.iLike ||
+          o.operatorType === OperatorType.notILike
+        )
+          return this._serializeILike(ctx, o, defFn);
         return this._serializeComparison(ctx, o, defFn);
       case SerializationType.STRING_VALUE:
         return this._serializeStringValue(ctx, o, defFn);
@@ -160,6 +165,25 @@ export class OracleSerializer implements SerializerExtension {
       default:
         break;
     }
+  }
+
+  /**
+   * Oracle has no `ILIKE`, so `ILike` / `NotILike` are written as
+   * `lower(left) like lower(right)` / `lower(left) not like lower(right)`.
+   * `defFn` is the `Like` operator's own serializer, so an `escape` clause is
+   * still appended.
+   */
+  private _serializeILike(
+    ctx: SerializeContext,
+    o: any,
+    defFn: DefaultSerializeFunction,
+  ): string {
+    return defFn(ctx, {
+      ...o,
+      left: { ...o.left, expression: 'lower(' + o.left.expression + ')' },
+      right: { ...o.right, expression: 'lower(' + o.right.expression + ')' },
+      symbol: o.operatorType === OperatorType.notILike ? 'not like' : 'like',
+    });
   }
 
   /**

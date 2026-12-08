@@ -145,7 +145,9 @@ export class PostgresSerializer implements SerializerExtension {
    * - `MATCH` is rewritten to full-text search via the `@@` operator and
    *   `plainto_tsquery(config, ...)`, `config` coming from the operator's
    *   custom args (defaulting to the `'simple'` text search
-   *   configuration).
+   *   configuration). An object as custom args throws a `TypeError`.
+   *
+   * @throws TypeError If a `Match` has an object as its third argument.
    */
   private _serializeComparison(
     ctx: SerializeContext,
@@ -239,13 +241,14 @@ export class PostgresSerializer implements SerializerExtension {
         }
       }
       if (o.operatorType === OperatorType.match) {
-        const config = o.customArgs
-          ? typeof o.customArgs === 'object'
-            ? o.customArgs
-            : String(o.customArgs)
-          : undefined;
+        if (o.customArgs != null && typeof o.customArgs === 'object')
+          throw new TypeError(
+            'Match on PostgreSQL takes the text search configuration name ' +
+              '(a string) as its third argument, got an object',
+          );
+        const config = o.customArgs ? String(o.customArgs) : 'simple';
         o.symbol = '@@';
-        o.right.expression = `plainto_tsquery('${(config || 'simple').replace(/'/g, '"')}', ${o.right.expression})`;
+        o.right.expression = `plainto_tsquery('${config.replace(/'/g, '"')}', ${o.right.expression})`;
         return defFn(ctx, o);
       }
     }

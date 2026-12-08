@@ -44,8 +44,6 @@ export const dataTypeNames = {
  *
  * @internal
  */
-// Keyed by DB_TYPE name, but `OraConnection.execute` looks it up by the
-// numeric fetch type, so `jsType` is always undefined today (known bug).
 export const fetchTypeMap = {
   [oracledb.DB_TYPE_BFILE.name]: 'object',
   [oracledb.DB_TYPE_BINARY_DOUBLE.name]: 'number',
@@ -59,7 +57,7 @@ export const fetchTypeMap = {
   [oracledb.DB_TYPE_DATE.name]: 'Date',
   [oracledb.DB_TYPE_INTERVAL_DS.name]: 'string',
   [oracledb.DB_TYPE_INTERVAL_YM.name]: 'string',
-  [oracledb.DB_TYPE_LONG.name]: 'number',
+  [oracledb.DB_TYPE_LONG.name]: 'string',
   [oracledb.DB_TYPE_LONG_RAW.name]: 'Buffer',
   [oracledb.DB_TYPE_NCHAR.name]: 'string',
   [oracledb.DB_TYPE_NCLOB.name]: 'object',
@@ -67,7 +65,7 @@ export const fetchTypeMap = {
   [oracledb.DB_TYPE_NVARCHAR.name]: 'string',
   [oracledb.DB_TYPE_OBJECT.name]: 'object',
   [oracledb.DB_TYPE_RAW.name]: 'Buffer',
-  [oracledb.DB_TYPE_ROWID.name]: 'number',
+  [oracledb.DB_TYPE_ROWID.name]: 'string',
   [oracledb.DB_TYPE_TIMESTAMP.name]: 'Date',
   [oracledb.DB_TYPE_TIMESTAMP_LTZ.name]: 'Date',
   [oracledb.DB_TYPE_TIMESTAMP_TZ.name]: 'Date',

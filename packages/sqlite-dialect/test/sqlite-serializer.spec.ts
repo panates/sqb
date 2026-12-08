@@ -1,4 +1,11 @@
-import { Match, Param, Select, SerializerRegistry } from '@sqb/builder';
+import {
+  ILike,
+  Match,
+  NotILike,
+  Param,
+  Select,
+  SerializerRegistry,
+} from '@sqb/builder';
 import { expect } from 'expect';
 import { toFtsQuery } from '../src/fts.js';
 import { SqliteSerializer } from '../src/sqlite-serializer.js';
@@ -125,5 +132,18 @@ describe('sqlite-dialect:SqliteSerializer', () => {
       expect(toFtsQuery('say "hi" -x')).toStrictEqual('"say" """hi""" "-x"');
       expect(toFtsQuery('  ')).toStrictEqual('');
     });
+  });
+  it('should write ILike as lower() like lower(), as sqlite has no ILIKE', () => {
+    const query = Select()
+      .from('table1')
+      .where(
+        ILike('name', Param('p')),
+        NotILike('code', 'a!%', { escape: '!' }),
+      );
+    const result = query.generate({ dialect: 'sqlite', params: { p: 'Ab%' } });
+    expect(result.sql).toStrictEqual(
+      'select * from table1 where lower(name) like lower(:p) and ' +
+        "lower(code) not like lower('a!%') escape '!'",
+    );
   });
 });

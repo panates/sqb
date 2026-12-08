@@ -5,8 +5,16 @@ import { openDatabase } from './drivers/index.js';
 import type { NativeDatabase } from './drivers/types.js';
 import { SqliteConnection } from './sqlite-connection.js';
 
-/** A `NativeDatabase` plus a count of the SQB connections currently sharing it, used by `dbCache` to close a shared database once its last connection releases it. */
-type CachedDatabase = NativeDatabase & { _refCount: number };
+/**
+ * An open (or opening) native database plus a count of the SQB connections
+ * currently sharing it, used by `dbCache` to close a shared database once its
+ * last connection releases it. The open promise is cached, not the handle,
+ * so connects that start before the open finishes share one handle too.
+ */
+interface CachedDatabase {
+  db: Promise<NativeDatabase>;
+  refCount: number;
+}
 
 /*
  * Open native databases keyed by resolved file path, shared across
@@ -63,26 +71,36 @@ export class SqliteAdapter implements Adapter {
     const isMemory = /^:memory:(\w+)?$/.test(config.database);
     dbName = isMemory ? config.database : path.resolve(config.database);
 
-    let intlDb = dbCache.get(dbName);
-    if (intlDb) {
-      intlDb._refCount++;
-    } else {
+    let entry = dbCache.get(dbName);
+    if (!entry) {
       // SQLite only knows the bare `:memory:`; a `:memory:name` passed
       // through as-is would open a file of that name. Every name gets its
       // own `:memory:` handle, kept apart by the cache key.
-      intlDb = (await openDatabase(
-        isMemory ? ':memory:' : dbName,
-      )) as CachedDatabase;
-      intlDb._refCount = isMemory ? 0 : 1;
-      dbCache.set(dbName, intlDb);
+      entry = {
+        db: openDatabase(isMemory ? ':memory:' : dbName),
+        refCount: 0,
+      };
+      dbCache.set(dbName, entry);
+    }
+    // Counted before the await, so a connection that closes meanwhile does
+    // not close the handle this one is about to get.
+    if (!isMemory) entry.refCount++;
+
+    const _entry = entry;
+    let intlDb: NativeDatabase;
+    try {
+      intlDb = await _entry.db;
+    } catch (e) {
+      // Let the next connect try to open it again.
+      if (dbCache.get(dbName) === _entry) dbCache.delete(dbName);
+      throw e;
     }
 
-    const _intlDb = intlDb;
-    return new SqliteConnection(_intlDb, () => {
+    return new SqliteConnection(intlDb, () => {
       if (isMemory) return;
-      if (--_intlDb._refCount <= 0) {
-        _intlDb.close();
-        dbCache.delete(dbName);
+      if (--_entry.refCount <= 0) {
+        intlDb.close();
+        if (dbCache.get(dbName) === _entry) dbCache.delete(dbName);
       }
     });
   }
@@ -100,9 +118,10 @@ export class SqliteAdapter implements Adapter {
  */
 export async function closeMemoryDatabase(name?: string): Promise<void> {
   const memoryDbName = name || ':memory:';
-  const memDb = dbCache.get(memoryDbName);
-  if (memDb) {
+  const entry = dbCache.get(memoryDbName);
+  if (entry) {
     dbCache.delete(memoryDbName);
-    memDb.close();
+    const memDb = await entry.db.catch(() => undefined);
+    memDb?.close();
   }
 }

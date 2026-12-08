@@ -48,7 +48,8 @@ export class MariadbAdapter implements Adapter {
    * @param config - The client configuration.
    * @returns The opened connection, wrapped in a {@link MariadbConnection}.
    * @throws Error Whatever the driver throws when it cannot connect or
-   *   cannot set the time zone.
+   *   cannot set the time zone. In the second case the driver connection is
+   *   closed before the error is thrown.
    */
   async connect(config: ClientConfiguration): Promise<Adapter.Connection> {
     const { sessionTimeZone, ...driverOptions } = (config.driverOptions ||
@@ -69,7 +70,13 @@ export class MariadbAdapter implements Adapter {
 
     const connection = await createConnection(cfg);
     const out = new MariadbConnection(connection, sessionTimeZone);
-    await out.applySessionTimeZone();
+    try {
+      await out.applySessionTimeZone();
+    } catch (e) {
+      // Do not leave the driver connection open when connect fails.
+      await out.close().catch(() => undefined);
+      throw e;
+    }
     return out;
   }
 }

@@ -30,6 +30,9 @@
  * - A Temporal value is written as text: `PlainDate` and `PlainDateTime`
  *   without an offset, `Instant` and `ZonedDateTime` with one. As a
  *   parameter it is bound as the same text.
+ * - `ILike` / `NotILike` are written as `lower(left) like lower(right)` /
+ *   `lower(left) not like lower(right)`, because MySQL has no `ILIKE`. An
+ *   `escape` option is kept.
  * - `RETURNING` is not written. `@sqb/mysql` reads the rows back with a
  *   second `SELECT`.
  *

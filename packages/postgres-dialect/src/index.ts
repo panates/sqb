@@ -16,7 +16,8 @@
  * - `In` / `NotIn` against an array column becomes `= ANY(...)` /
  *   `!= ANY(...)`, or the `&&` overlap operator when both sides are arrays.
  * - `Match` becomes full-text search: `col @@ plainto_tsquery('simple', ...)`.
- *   The third argument of `Match` names another text search configuration.
+ *   The third argument of `Match` names another text search configuration;
+ *   it must be a string, and an object throws a `TypeError`.
  * - A `Date` literal is written with the process's UTC offset, for example
  *   `'2026-12-04 14:05:22+03:00'`, so a `timestamptz` column stores the
  *   right moment. A `timestamp`, `date` or `time` column ignores the offset.

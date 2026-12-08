@@ -42,9 +42,11 @@ export class MssqlAdapter implements Adapter {
    * @throws Error Whatever the driver throws when it cannot connect.
    */
   async connect(config: ClientConfiguration): Promise<Adapter.Connection> {
-    const driverOptions: Record<string, any> = { ...config.driverOptions };
+    const { options: driverConnOptions, ...driverOptions } =
+      (config.driverOptions || {}) as Record<string, any>;
     const cfg: sql.config = {
       server: config.host || 'localhost',
+      ...driverOptions,
       options: {
         encrypt: driverOptions.encrypt ?? false,
         trustServerCertificate: driverOptions.trustServerCertificate ?? true,
@@ -54,9 +56,8 @@ export class MssqlAdapter implements Adapter {
            local wall time, and that is what `@sqb/builder` writes back, so
            this brings SQL Server in line. */
         useUTC: driverOptions.useUTC ?? false,
-        ...driverOptions.options,
+        ...driverConnOptions,
       },
-      ...driverOptions,
     };
     if (config.port) cfg.port = config.port;
     if (config.user) cfg.user = config.user;
