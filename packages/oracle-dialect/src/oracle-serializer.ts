@@ -7,6 +7,10 @@ import {
   type SerializerExtension,
 } from '@sqb/builder';
 
+/* `[schema.]name`, each part a plain identifier or a double-quoted one. */
+const ORACLE_SEQUENCE_NAME_PATTERN =
+  /^(?:[A-Za-z][\w$#]*|"[^"]+")(?:\.(?:[A-Za-z][\w$#]*|"[^"]+"))?$/;
+
 /**
  * Oracle reserved words (Oracle Database SQL Language Reference, "Oracle
  * SQL Reserved Words") that are not already covered by
@@ -395,7 +399,7 @@ export class OracleSerializer implements SerializerExtension {
     return o == null ? 'null' : o ? '1' : '0';
   }
 
-  /** Renders `@sqb/builder`'s portable string-aggregation element as Oracle's `LISTAGG(...) WITHIN GROUP (...)`. */
+  /** Renders `@sqb/builder`'s portable string-aggregation element as Oracle's `LISTAGG(...) WITHIN GROUP (...)`. The delimiter is written as an escaped string literal. */
   // noinspection JSUnusedLocalSymbols
   private _serializeStringAGG(
     ctx: SerializeContext,
@@ -406,16 +410,21 @@ export class OracleSerializer implements SerializerExtension {
     return (
       'listagg(' +
       o.field +
-      ",'" +
-      o.delimiter +
-      "') within group (" +
+      ',' +
+      ctx.anyToSQL(String(o.delimiter)) +
+      ') within group (' +
       (o.orderBy ? o.orderBy : 'order by null') +
       ')' +
       (o.alias ? ' ' + o.alias : '')
     );
   }
 
-  /** Renders `@sqb/builder`'s portable sequence-value element as Oracle's `SEQUENCE.NEXTVAL`/`SEQUENCE.CURRVAL` syntax. */
+  /**
+   * Renders `@sqb/builder`'s portable sequence-value element as Oracle's
+   * `SEQUENCE.NEXTVAL`/`SEQUENCE.CURRVAL` syntax.
+   *
+   * @throws TypeError If the sequence name is not a `[schema.]name` identifier, plain or in double quotes.
+   */
   // noinspection JSUnusedLocalSymbols
   private _serializeSequenceGetter(
     ctx: SerializeContext,
@@ -423,8 +432,16 @@ export class OracleSerializer implements SerializerExtension {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     defFn: DefaultSerializeFunction,
   ): string {
+    /* The name is an identifier here (`seq.nextval`), not a literal, so it
+       cannot be quoted as a string: it must be a plain or double-quoted
+       Oracle identifier, optionally schema-qualified. */
+    const genName = String(o.genName);
+    if (!ORACLE_SEQUENCE_NAME_PATTERN.test(genName))
+      throw new TypeError(
+        `"${genName}" is not a valid Oracle sequence name; use [schema.]name`,
+      );
     return (
-      o.genName +
+      genName +
       '.' +
       (o.next ? 'nextval' : 'currval') +
       (o.alias ? ' ' + o.alias : '')

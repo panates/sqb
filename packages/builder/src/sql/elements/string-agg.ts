@@ -91,9 +91,8 @@ class StringAggClass extends SqlElement {
     return (
       'string_agg(' +
       o.field +
-      ",'" +
-      o.delimiter +
-      "'" +
+      ',' +
+      ctx.anyToSQL(String(o.delimiter)) +
       (o.orderBy ? ' ' + o.orderBy : '') +
       ')' +
       (o.alias ? ' ' + o.alias : '')
@@ -107,7 +106,7 @@ export interface StringAggCtor {
    * Creates a `STRING_AGG` aggregate.
    *
    * @param field - The column. A string is parsed as a {@link Field}.
-   * @param delimiter - The text put between the values. Default: `,`.
+   * @param delimiter - The text put between the values, written as a quoted string literal. Default: `,`.
    * @throws TypeError If `field` is a string that is not a column.
    */
   new (field: string | SqlElement, delimiter?: string): StringAgg;
@@ -115,7 +114,7 @@ export interface StringAggCtor {
    * Creates a `STRING_AGG` aggregate.
    *
    * @param field - The column. A string is parsed as a {@link Field}.
-   * @param delimiter - The text put between the values. Default: `,`.
+   * @param delimiter - The text put between the values, written as a quoted string literal. Default: `,`.
    * @throws TypeError If `field` is a string that is not a column.
    */
   (field: string | SqlElement, delimiter?: string): StringAgg;

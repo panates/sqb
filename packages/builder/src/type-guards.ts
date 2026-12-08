@@ -10,6 +10,7 @@ import type {
   Insert,
   Join,
   LogicalOperator,
+  Not,
   OrderColumn,
   Param,
   Query,
@@ -78,9 +79,16 @@ export function isInsert(value: any): value is Insert {
 }
 
 /** Type guard for an {@link Update} query. */
-export function isIUpdate(value: any): value is Update {
+export function isUpdate(value: any): value is Update {
   return isSqlElement(value, SerializationType.UPDATE_QUERY);
 }
+
+/**
+ * Former, misspelled name of {@link isUpdate}.
+ *
+ * @deprecated Use {@link isUpdate}. Will be removed in 7.0.0.
+ */
+export const isIUpdate = isUpdate;
 
 /** Type guard for a {@link Delete} query. */
 export function isDelete(value: any): value is Delete {
@@ -118,7 +126,7 @@ export function isCompOperator(value: any): value is CompOperator {
 }
 
 /** Type guard for a {@link Not} negation. */
-export function isNot(value: any): value is CompOperator {
+export function isNot(value: any): value is Not {
   return isSqlElement(value, SerializationType.NEGATIVE_EXPRESSION);
 }
 

@@ -11,9 +11,9 @@ export interface NotLikeCtor {
    * Creates a `NOT LIKE` comparison.
    *
    * @param left - The left operand: a column name, optionally followed by `[]` to mark an array column, or a {@link SqlElement}.
-   * @param right - The pattern, such as `'john%'`, or a {@link SqlElement}.
+   * @param right - The pattern, such as `'john%'`, or a {@link SqlElement}. `''` is an empty-string pattern, written as `''`; it matches only an empty value.
    * @param options - Options. `escape` sets the escape character of the pattern.
-   * @throws TypeError If `left` is a string that does not start with a column name, or `options.escape` is not a single character.
+   * @throws TypeError If `left` is a string that is not a column name, or `options.escape` is not a single character.
    */
   new (
     left: string | SqlElement,
@@ -24,9 +24,9 @@ export interface NotLikeCtor {
    * Creates a `NOT LIKE` comparison.
    *
    * @param left - The left operand: a column name, optionally followed by `[]` to mark an array column, or a {@link SqlElement}.
-   * @param right - The pattern, such as `'john%'`, or a {@link SqlElement}.
+   * @param right - The pattern, such as `'john%'`, or a {@link SqlElement}. `''` is an empty-string pattern, written as `''`; it matches only an empty value.
    * @param options - Options. `escape` sets the escape character of the pattern.
-   * @throws TypeError If `left` is a string that does not start with a column name, or `options.escape` is not a single character.
+   * @throws TypeError If `left` is a string that is not a column name, or `options.escape` is not a single character.
    */
   (
     left: string | SqlElement,

@@ -86,17 +86,21 @@ export const TableName = function (
     this.table = tableName.table;
     this.alias = tableName.alias;
     if (tableName.optimizerHint) {
-      const arg0 = tableName.optimizerHint;
+      const hints = Array.isArray(tableName.optimizerHint)
+        ? tableName.optimizerHint
+        : [tableName.optimizerHint];
       this.optimizerHint = [];
-      if (typeof arg0 === 'object' && !Array.isArray(arg0)) {
-        this.optimizerHint.push({
-          hint: String(arg0.hint),
-          dialect: Array.isArray(arg0.dialect) ? arg0.dialect : undefined,
-        });
-      } else {
-        this.optimizerHint.push({
-          hint: String(arg0),
-        });
+      for (const h of hints) {
+        if (h && typeof h === 'object') {
+          this.optimizerHint.push({
+            hint: String(h.hint),
+            dialect: Array.isArray(h.dialect) ? h.dialect : undefined,
+          });
+        } else {
+          this.optimizerHint.push({
+            hint: String(h),
+          });
+        }
       }
     }
   }
@@ -144,8 +148,8 @@ export namespace TableName {
     /** The table's alias, if any. */
     alias?: string;
     /**
-     * An optimizer hint: a string, which applies to every dialect, or a
-     * `{ hint, dialect? }` object.
+     * Optimizer hints: a string, which applies to every dialect, a
+     * `{ hint, dialect? }` object, or an array of either.
      */
     optimizerHint?: string | string[] | OptimizerHint | OptimizerHint[];
   }

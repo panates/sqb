@@ -11,9 +11,23 @@ class UnionClass extends Query {
   _queries!: Query[];
   /** @internal */
   _unionType?: UnionQueryType;
+  /** @internal */
+  _alias?: string;
 
   get _type(): SerializationType {
     return SerializationType.UNION_QUERY;
+  }
+
+  /**
+   * Sets the alias of the union. It needs one when it is a `from()` table of
+   * a {@link Select}, where it is written as `(<union>) <alias>`.
+   *
+   * @param alias - The alias.
+   * @returns This query, for chaining.
+   */
+  as(alias: string): this {
+    this._alias = alias;
+    return this;
   }
 
   /** Writes the queries joined with `UNION` or `UNION ALL`. Called by `generate()`. */
@@ -89,6 +103,9 @@ Union.prototype.constructor = Union;
  *
  * Union([q1, q2], 'all').generate().sql;
  * // select id, name from table1 UNION ALL select id, name from table2
+ *
+ * Select('u.id').from(Union([q1, q2]).as('u')).generate().sql;
+ * // select u.id from (select id, name from table1 UNION select id, name from table2) u
  * ```
  */
 export interface Union extends UnionClass {}

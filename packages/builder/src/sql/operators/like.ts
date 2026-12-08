@@ -15,8 +15,7 @@ class LikeClass extends CompOperator {
    * @internal
    */
   __serialize(ctx: SerializeContext, o: any): string {
-    if (!o.right.expression) return '';
-    if (o.right && typeof o.right.expression !== 'string')
+    if (typeof o.right.expression !== 'string')
       o.right.expression = String(o.right.expression);
     if (this._escape != null) o.escape = this._escape;
     return ctx.serialize(this._type, o, (_ctx: SerializeContext, _o) =>
@@ -50,9 +49,9 @@ export interface LikeCtor {
    * Creates a `LIKE` comparison.
    *
    * @param left - The left operand: a column name, optionally followed by `[]` to mark an array column, or a {@link SqlElement}.
-   * @param right - The pattern, such as `'john%'`, or a {@link SqlElement}.
+   * @param right - The pattern, such as `'john%'`, or a {@link SqlElement}. `''` is an empty-string pattern, written as `''`; it matches only an empty value.
    * @param options - Options. `escape` sets the escape character of the pattern.
-   * @throws TypeError If `left` is a string that does not start with a column name, or `options.escape` is not a single character.
+   * @throws TypeError If `left` is a string that is not a column name, or `options.escape` is not a single character.
    */
   new (
     left: string | SqlElement,
@@ -63,9 +62,9 @@ export interface LikeCtor {
    * Creates a `LIKE` comparison.
    *
    * @param left - The left operand: a column name, optionally followed by `[]` to mark an array column, or a {@link SqlElement}.
-   * @param right - The pattern, such as `'john%'`, or a {@link SqlElement}.
+   * @param right - The pattern, such as `'john%'`, or a {@link SqlElement}. `''` is an empty-string pattern, written as `''`; it matches only an empty value.
    * @param options - Options. `escape` sets the escape character of the pattern.
-   * @throws TypeError If `left` is a string that does not start with a column name, or `options.escape` is not a single character.
+   * @throws TypeError If `left` is a string that is not a column name, or `options.escape` is not a single character.
    */
   (
     left: string | SqlElement,
@@ -111,7 +110,7 @@ export const Like = function (
   this._operatorType = OperatorType.like;
   this._symbol = 'like';
   if (typeof left === 'string') {
-    const m = left.match(/^([\w\\.$]+)(\[])?/);
+    const m = left.match(/^([\w\\.$]+)(\[])?$/);
     if (!m)
       throw new TypeError(`"${left}" is not a valid expression definition`);
     this._left = m[1];

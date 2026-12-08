@@ -12,7 +12,7 @@ export interface EqCtor {
    *
    * @param left - The left operand: a column name, optionally followed by `[]` to mark an array column, or a {@link SqlElement}.
    * @param right - The value or {@link SqlElement} to compare with.
-   * @throws TypeError If `left` is a string that does not start with a column name.
+   * @throws TypeError If `left` is a string that is not a column name.
    */
   new (left: string | SqlElement, right: any): Eq;
   /**
@@ -20,7 +20,7 @@ export interface EqCtor {
    *
    * @param left - The left operand: a column name, optionally followed by `[]` to mark an array column, or a {@link SqlElement}.
    * @param right - The value or {@link SqlElement} to compare with.
-   * @throws TypeError If `left` is a string that does not start with a column name.
+   * @throws TypeError If `left` is a string that is not a column name.
    */
   (left: string | SqlElement, right: any): Eq;
   /** @internal */
@@ -38,7 +38,7 @@ export const Eq = function (this: Eq, left: string | SqlElement, right: any) {
   this._operatorType = OperatorType.eq;
   this._symbol = '=';
   if (typeof left === 'string') {
-    const m = left.match(/^([\w\\.$]+)(\[])?/);
+    const m = left.match(/^([\w\\.$]+)(\[])?$/);
     if (!m)
       throw new TypeError(`"${left}" is not a valid expression definition`);
     this._left = m[1];

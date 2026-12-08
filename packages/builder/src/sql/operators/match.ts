@@ -14,8 +14,7 @@ class MatchClass extends CompOperator {
    * @internal
    */
   __serialize(ctx: SerializeContext, o: any): string {
-    if (!o.right.expression) return '';
-    if (o.right && typeof o.right.expression !== 'string')
+    if (typeof o.right.expression !== 'string')
       o.right.expression = String(o.right.expression);
     o.customArgs = this.customArgs;
     return ctx.serialize(this._type, o, (_ctx: SerializeContext, _o) =>
@@ -30,9 +29,9 @@ export interface MatchCtor {
    * Creates a match comparison.
    *
    * @param left - The left operand: a column name, optionally followed by `[]` to mark an array column, or a {@link SqlElement}.
-   * @param right - The search value, or a {@link SqlElement}.
+   * @param right - The search value, or a {@link SqlElement}. `''` is written as an empty string literal.
    * @param customArgs - Extra arguments for the dialect, such as the text search configuration on PostgreSQL or the FTS5 table on SQLite.
-   * @throws TypeError If `left` is a string that does not start with a column name.
+   * @throws TypeError If `left` is a string that is not a column name.
    */
   new (
     left: string | SqlElement,
@@ -43,9 +42,9 @@ export interface MatchCtor {
    * Creates a match comparison.
    *
    * @param left - The left operand: a column name, optionally followed by `[]` to mark an array column, or a {@link SqlElement}.
-   * @param right - The search value, or a {@link SqlElement}.
+   * @param right - The search value, or a {@link SqlElement}. `''` is written as an empty string literal.
    * @param customArgs - Extra arguments for the dialect, such as the text search configuration on PostgreSQL or the FTS5 table on SQLite.
-   * @throws TypeError If `left` is a string that does not start with a column name.
+   * @throws TypeError If `left` is a string that is not a column name.
    */
   (
     left: string | SqlElement,
@@ -73,7 +72,7 @@ export const Match = function (
   this._symbol = '=';
   this.customArgs = customArgs;
   if (typeof left === 'string') {
-    const m = left.match(/^([\w\\.$]+)(\[])?/);
+    const m = left.match(/^([\w\\.$]+)(\[])?$/);
     if (!m)
       throw new TypeError(`"${left}" is not a valid expression definition`);
     this._left = m[1];

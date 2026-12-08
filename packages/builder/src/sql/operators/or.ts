@@ -10,16 +10,14 @@ export interface OrCtor {
    * Creates an `OR` group.
    *
    * @param items - The conditions; see {@link LogicalOperator.add} for the accepted forms.
-   * @throws TypeError If a condition is not valid; see {@link LogicalOperator.add}.
-   * @throws Error If an object key names an unknown operator.
+   * @throws TypeError If a condition is not valid or names an unknown operator; see {@link LogicalOperator.add}.
    */
   new (...items: any[]): Or;
   /**
    * Creates an `OR` group.
    *
    * @param items - The conditions; see {@link LogicalOperator.add} for the accepted forms.
-   * @throws TypeError If a condition is not valid; see {@link LogicalOperator.add}.
-   * @throws Error If an object key names an unknown operator.
+   * @throws TypeError If a condition is not valid or names an unknown operator; see {@link LogicalOperator.add}.
    */
   (...items: any[]): Or;
   /** @internal */

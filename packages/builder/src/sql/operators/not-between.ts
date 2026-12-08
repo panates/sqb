@@ -12,7 +12,7 @@ export interface NotBetweenCtor {
    *
    * @param left - The left operand: a column name, optionally followed by `[]` to mark an array column, or a {@link SqlElement}.
    * @param right - The `[low, high]` bounds. A one-element array uses its value for both bounds.
-   * @throws TypeError If `left` is a string that does not start with a column name.
+   * @throws TypeError If `left` is a string that is not a column name.
    */
   new (left: string | SqlElement, right: any[] | SqlElement): NotBetween;
   /**
@@ -21,7 +21,7 @@ export interface NotBetweenCtor {
    * @param left - The left operand: a column name, optionally followed by `[]` to mark an array column, or a {@link SqlElement}.
    * @param right1 - The low bound.
    * @param right2 - The high bound. When it is `null` or `undefined`, `right1` is used for both bounds.
-   * @throws TypeError If `left` is a string that does not start with a column name.
+   * @throws TypeError If `left` is a string that is not a column name.
    */
   new (left: string | SqlElement, right1: any, right2: any): NotBetween;
   /**
@@ -29,7 +29,7 @@ export interface NotBetweenCtor {
    *
    * @param left - The left operand: a column name, optionally followed by `[]` to mark an array column, or a {@link SqlElement}.
    * @param right - The `[low, high]` bounds. A one-element array uses its value for both bounds.
-   * @throws TypeError If `left` is a string that does not start with a column name.
+   * @throws TypeError If `left` is a string that is not a column name.
    */
   (left: string | SqlElement, right: any[] | SqlElement): NotBetween;
   /**
@@ -38,7 +38,7 @@ export interface NotBetweenCtor {
    * @param left - The left operand: a column name, optionally followed by `[]` to mark an array column, or a {@link SqlElement}.
    * @param right1 - The low bound.
    * @param right2 - The high bound. When it is `null` or `undefined`, `right1` is used for both bounds.
-   * @throws TypeError If `left` is a string that does not start with a column name.
+   * @throws TypeError If `left` is a string that is not a column name.
    */
   (left: string | SqlElement, right1: any, right2: any): NotBetween;
   /** @internal */

@@ -53,9 +53,9 @@ class SequenceClass extends SqlElement {
   protected __defaultSerialize(ctx: SerializeContext, o: any): string {
     return (
       (o.next ? 'nextval' : 'currval') +
-      "('" +
-      o.genName +
-      "')" +
+      '(' +
+      ctx.anyToSQL(String(o.genName)) +
+      ')' +
       (o.alias ? ' ' + o.alias : '')
     );
   }
@@ -66,14 +66,14 @@ export interface SequenceCtor {
   /**
    * Creates a sequence value.
    *
-   * @param expression - The sequence name.
+   * @param expression - The sequence name. It is written as a quoted string literal, so quotes in it are escaped.
    * @param next - `true` for the next value (`nextval`). Omitted or `false` for the current value (`currval`).
    */
   new (expression: string, next?: boolean): Sequence;
   /**
    * Creates a sequence value.
    *
-   * @param expression - The sequence name.
+   * @param expression - The sequence name. It is written as a quoted string literal, so quotes in it are escaped.
    * @param next - `true` for the next value (`nextval`). Omitted or `false` for the current value (`currval`).
    */
   (expression: string, next?: boolean): Sequence;

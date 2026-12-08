@@ -25,14 +25,21 @@ import { Or } from './sql/operators/or.js';
 /**
  * The operator names of plain-object conditions, and the operator each one
  * creates. In a condition key, the name follows the column, as in
- * `{ 'age >': 18 }` or `{ 'status !in': ['a', 'b'] }`. A key with only a
- * column creates {@link Eq}, or {@link In} when the value is an array.
- * See {@link LogicalOperator} for the object form.
+ * `{ 'age >': 18 }` or `{ 'status !in': ['a', 'b'] }`, or it is a key of an
+ * operator object after a column, as in `{ age: { '>': 18, '<': 65 } }`
+ * (every key of such an object must be an operator name; an object with no
+ * operator name is compared as a value). A key with only a column creates
+ * {@link Eq}, or {@link In} when the value is an array. `and`, `or`, `exists`, `!exists`, `notExists` and `not` are keys
+ * on their own, never after a column. See {@link LogicalOperator} for the
+ * object form.
  *
  * @example
  * ```ts
  * Select().from('customers').where({ 'age >=': 18, 'name like': 'J%' });
  * // select * from customers where age >= 18 and name like 'J%'
+ *
+ * Select().from('customers').where({ age: { gte: 18, lt: 65 } });
+ * // select * from customers where (age >= 18 and age < 65)
  * ```
  */
 export interface OperatorsMap {
@@ -86,7 +93,7 @@ export interface OperatorsMap {
   '!in': typeof NotIn;
   /** {@link Like}. */
   like: typeof Like;
-  /** {@link Not}. */
+  /** `{ not: condition }`: a {@link Not} of the condition. Used as a key on its own, not after a column. */
   not: typeof Not;
   /** {@link NotLike}. */
   notLike: typeof NotLike;
@@ -110,7 +117,7 @@ export interface OperatorsMap {
   '!is': typeof IsNot;
   /** `{ exists: subQuery }`: an {@link Exists} check. Used as a key on its own, not after a column. */
   exists: typeof Exists;
-  /** {@link NotExists}. */
+  /** `{ notExists: subQuery }`: a {@link NotExists} check. Used as a key on its own, not after a column. */
   notExists: typeof NotExists;
   /** `{ '!exists': subQuery }`: a {@link NotExists} check. Used as a key on its own, not after a column. */
   '!exists': typeof NotExists;

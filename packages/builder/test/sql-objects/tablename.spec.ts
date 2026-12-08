@@ -71,4 +71,20 @@ describe('builder:serialize "TableName"', () => {
       'does not match table name format',
     );
   });
+
+  it('should accept an array of optimizer hint strings', () => {
+    const t = TableName({ table: 't1', optimizerHint: ['h1', 'h2'] });
+    expect(t.optimizerHint).toStrictEqual([{ hint: 'h1' }, { hint: 'h2' }]);
+  });
+
+  it('should accept an array of optimizer hint objects', () => {
+    const t = TableName({
+      table: 't1',
+      optimizerHint: [{ hint: 'h1', dialect: ['oracle'] }, { hint: 'h2' }],
+    });
+    expect(t.optimizerHint).toStrictEqual([
+      { hint: 'h1', dialect: ['oracle'] },
+      { hint: 'h2', dialect: undefined },
+    ]);
+  });
 });

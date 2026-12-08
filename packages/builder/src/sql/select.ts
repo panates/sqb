@@ -90,9 +90,10 @@ class SelectClass extends Query {
    *
    * @param table - Table strings in the {@link TableName} format
    * (`[schema.]table [[as] alias]`), {@link TableName} or {@link Raw}
-   * elements, or sub-query {@link Select}s. A sub-query needs an alias, set
-   * with {@link Select.as | as()}; without one `generate()` throws a
-   * `TypeError`. Falsy values are skipped.
+   * elements, sub-query {@link Select}s, or {@link Union}s. A sub-query or a
+   * union is written in parentheses and needs an alias, set with
+   * {@link Select.as | as()} or {@link Union.as | as()}; without one
+   * `generate()` throws a `TypeError`. Falsy values are skipped.
    * @returns This query, for chaining.
    * @throws TypeError If a table string is not in the `TableName` format.
    *
@@ -149,8 +150,7 @@ class SelectClass extends Query {
    * plain-object conditions such as `{ 'age >': 18 }`. See
    * {@link LogicalOperator} for the object form.
    * @returns This query, for chaining.
-   * @throws TypeError If a condition is not valid; see {@link LogicalOperator.add}.
-   * @throws Error If an object key names an unknown operator.
+   * @throws TypeError If a condition is not valid or names an unknown operator; see {@link LogicalOperator.add}.
    *
    * @example
    * ```ts
@@ -360,12 +360,17 @@ class SelectClass extends Query {
         const s = t._serialize(ctx);
         /* istanbul ignore else */
         if (s) {
-          if (isSelect(t)) {
-            if (!t._alias)
-              throw new TypeError('Alias required for sub-select in "from"');
+          if (isSelect(t) || t._type === SerializationType.UNION_QUERY) {
+            const alias = (t as Select | Union)._alias;
+            if (!alias)
+              throw new TypeError(
+                isSelect(t)
+                  ? 'Alias required for sub-select in "from"'
+                  : 'Alias required for union in "from"',
+              );
             arr.push({
               source: t,
-              text: '\n\t(' + s + ') ' + t._alias,
+              text: '\n\t(' + s + ') ' + alias,
             });
           } else
             arr.push({

@@ -12,7 +12,7 @@ export interface IsCtor {
    *
    * @param left - The left operand: a column name, optionally followed by `[]` to mark an array column, or a {@link SqlElement}.
    * @param right - The value or {@link SqlElement} to compare with.
-   * @throws TypeError If `left` is a string that does not start with a column name.
+   * @throws TypeError If `left` is a string that is not a column name.
    */
   new (left: string | SqlElement, right?: any): Is;
   /**
@@ -20,7 +20,7 @@ export interface IsCtor {
    *
    * @param left - The left operand: a column name, optionally followed by `[]` to mark an array column, or a {@link SqlElement}.
    * @param right - The value or {@link SqlElement} to compare with.
-   * @throws TypeError If `left` is a string that does not start with a column name.
+   * @throws TypeError If `left` is a string that is not a column name.
    */
   (left: string | SqlElement, right?: any): Is;
   /** @internal */
@@ -38,7 +38,7 @@ export const Is = function (this: Is, left: string | SqlElement, right?: any) {
   this._operatorType = OperatorType.is;
   this._symbol = 'is';
   if (typeof left === 'string') {
-    const m = left.match(/^([\w\\.$]+)(\[])?/);
+    const m = left.match(/^([\w\\.$]+)(\[])?$/);
     if (!m)
       throw new TypeError(`"${left}" is not a valid expression definition`);
     this._left = m[1];

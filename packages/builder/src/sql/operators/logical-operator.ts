@@ -27,10 +27,26 @@ const COMPARE_LEFT_PATTERN = /^([\w\\.$]+(?:\[])?) *(.*)$/;
  *   {@link OperatorsMap}, for example `{ 'age >': 18 }` or
  *   `{ 'name like': 'J%' }`. Before an operator that starts with a symbol,
  *   such as `>` or `!in`, the space may be left out: `{ 'age>': 18 }`.
+ * - `{ column: { op: value, ... } }`, with a plain object whose keys are all
+ *   operator names of {@link OperatorsMap}, applies each operator to the
+ *   column, for example `{ age: { gt: 18 } }` or
+ *   `{ age: { '>': 18, '<': 65 } }`. Two or more operators are joined with
+ *   `and` in parentheses. A plain object with no operator name among its keys
+ *   is a value: `{ data: { a: 1 } }` is `data = '{"a":1}'`. An object that
+ *   mixes operator names and other keys throws a `TypeError`; write
+ *   `{ 'data =': value }` to compare with such an object. Only plain objects
+ *   are read this way: a `Date`, a `Buffer`, an array or a SQL element is
+ *   always a value.
  * - `{ and: [...] }` and `{ or: [...] }` add a nested group; the key is not
  *   case-sensitive. The value is one condition or an array of them.
- * - `{ exists: subQuery }` and `{ '!exists': subQuery }` add an
- *   {@link Exists} or {@link NotExists} check.
+ * - `{ exists: subQuery }`, and `{ '!exists': subQuery }` or
+ *   `{ notExists: subQuery }`, add an {@link Exists} or {@link NotExists}
+ *   check.
+ * - `{ not: condition }` adds a {@link Not} of the condition: an operator, a
+ *   `Raw`, a plain-object condition, or an array of them joined with `and`.
+ *
+ * `and`, `or`, `exists`, `!exists`, `notExists` and `not` are keys on their
+ * own. After a column, as in `{ 'x not': 1 }`, they throw a `TypeError`.
  *
  * @example
  * ```ts
@@ -38,6 +54,11 @@ const COMPARE_LEFT_PATTERN = /^([\w\\.$]+(?:\[])?) *(.*)$/;
  *   .from('customers')
  *   .where({ 'age >': 18, or: [{ country: 'US' }, { country: 'CA' }] });
  * // select * from customers where age > 18 and (country = 'US' or country = 'CA')
+ *
+ * Select()
+ *   .from('customers')
+ *   .where({ age: { '>=': 18, '<': 65 }, not: { country: 'US' } });
+ * // select * from customers where (age >= 18 and age < 65) and not (country = 'US')
  * ```
  */
 export interface LogicalOperator extends Operator {
@@ -49,8 +70,7 @@ export interface LogicalOperator extends Operator {
    *
    * @param expressions - Operator elements, {@link Raw} elements, nested groups, or plain-object conditions. Falsy values are skipped.
    * @returns This group, for chaining.
-   * @throws TypeError If an argument is not an operator, a `Raw` or a plain object, or an object key does not start with a column name.
-   * @throws Error If an object key names an operator that {@link OperatorsMap} does not have.
+   * @throws TypeError If an argument is not an operator, a `Raw` or a plain object, an object key does not start with a column name, a key names an operator that {@link OperatorsMap} does not have, an object value mixes operator names and other keys, or a key that stands on its own (`not`, `exists`, `notExists`, `!exists`, `and`, `or`) follows a column.
    *
    * @example
    * ```ts
@@ -84,43 +104,112 @@ export interface LogicalOperatorCtor {
   prototype: LogicalOperator;
 }
 
+/* Keys used on their own, never after a column. */
+const GROUP_KEYS = ['and', 'or'];
+const STANDALONE_KEYS = ['exists', '!exists', 'notExists', 'not'];
+
+/* Looks a name up in the operator table attached to `LogicalOperator` (see
+   `op.ns.ts`). Own properties only, so `constructor` is not an operator. */
+function getOperator(name: string): Function | undefined {
+  const registeredOperators = (LogicalOperator as any).Operators;
+  return Object.prototype.hasOwnProperty.call(registeredOperators, name)
+    ? registeredOperators[name]
+    : undefined;
+}
+
 /*
  * Expands a plain object condition (e.g. `{ 'age >': 18 }`) into one
- * operator instance per own-property, resolving each key against the
- * operator table attached to `LogicalOperator` (see `op.ns.ts`).
- * Throws Error if a key resolves to an unknown operator, and TypeError if a
- * key does not start with a column name.
+ * operator instance per own-property. Throws TypeError if a key names an
+ * unknown operator or does not start with a column name.
  */
 function wrapObject(obj: any): SqlElement[] {
-  const registeredOperators = (LogicalOperator as any).Operators;
   const result: SqlElement[] = [];
   for (const n of Object.getOwnPropertyNames(obj)) {
-    let fn: Function;
     const v = obj[n];
-    if (['and', 'or'].includes(n.toLowerCase())) {
-      fn = registeredOperators[n.toLowerCase()];
-      if (!fn) throw new Error(`Unknown operator "${n}"`);
+    if (GROUP_KEYS.includes(n.toLowerCase())) {
+      const fn = getOperator(n.toLowerCase())!;
       result.push(Array.isArray(v) ? fn(...v) : fn(v));
       continue;
     }
-    if (['exists', '!exists'].includes(n)) {
-      fn = registeredOperators[n];
-      const inst = fn(obj[n]);
-      result.push(inst);
-    } else {
-      const m = n.match(COMPARE_LEFT_PATTERN);
-      if (!m)
-        throw new TypeError(`"${n}" is not a valid expression definition`);
-      // A bare array value with no explicit operator (e.g. {status: [...]})
-      // means "one of these values", not literal equality to an array.
-      const opKey = m[2] || (Array.isArray(v) ? 'in' : 'eq');
-      fn = registeredOperators[opKey];
-      if (!fn) throw new Error(`Unknown operator "${opKey}"`);
-      const inst = fn(m[1], v);
-      result.push(inst);
+    if (STANDALONE_KEYS.includes(n)) {
+      result.push(n === 'not' ? wrapNot(v) : getOperator(n)!(v));
+      continue;
     }
+    const m = n.match(COMPARE_LEFT_PATTERN);
+    if (!m) throw new TypeError(`"${n}" is not a valid expression definition`);
+    const opKey = m[2];
+    if (
+      opKey &&
+      (STANDALONE_KEYS.includes(opKey) ||
+        GROUP_KEYS.includes(opKey.toLowerCase()))
+    ) {
+      throw new TypeError(
+        `"${opKey}" takes no column, so "${n}" is not valid. ` +
+          `Use it as a key on its own, as in { ${opKey}: ... }`,
+      );
+    }
+    // A plain object value with no explicit operator whose keys are all
+    // operator names (e.g. {age: {gt: 18}}) holds operators for this column.
+    // With no operator name among its keys it is a value, compared with `=`
+    // as JSON text, as before.
+    if (!opKey && isPlainObject(v) && isOperatorObject(m[1], v)) {
+      result.push(wrapColumnOperators(m[1], v));
+      continue;
+    }
+    // A bare array value with no explicit operator (e.g. {status: [...]})
+    // means "one of these values", not literal equality to an array.
+    const name = opKey || (Array.isArray(v) ? 'in' : 'eq');
+    const fn = getOperator(name);
+    if (!fn) throw new TypeError(`Unknown operator "${name}"`);
+    result.push(fn(m[1], v));
   }
   return result;
+}
+
+/* `{ not: condition }`: the condition is an operator, a Raw, a plain-object
+   condition or an array of them, and several are joined with `and`. */
+function wrapNot(v: any): SqlElement {
+  const not = getOperator('not')!;
+  if (isLogicalOperator(v) || isCompOperator(v) || isNot(v) || isRaw(v))
+    return not(v);
+  if (isPlainObject(v) || Array.isArray(v)) {
+    const and = getOperator('and')!;
+    return not(Array.isArray(v) ? and(...v) : and(v));
+  }
+  throw new TypeError(
+    '"not" needs an operator, a Raw or a plain-object condition',
+  );
+}
+
+/* Tells whether every key of `obj` is an operator name. Throws TypeError
+   when only some are, since the meaning is then unclear. An empty object is
+   a value. */
+function isOperatorObject(column: string, obj: any): boolean {
+  const keys = Object.getOwnPropertyNames(obj);
+  const ops = keys.filter(k => getOperator(k));
+  if (!ops.length) return false;
+  if (ops.length === keys.length) return true;
+  throw new TypeError(
+    `The object value of "${column}" mixes operator names (${ops.join(', ')}) ` +
+      `with other keys. Use only operator names, as in { ${column}: { '>': 1 } }, ` +
+      `or compare with the object as a value, as in { '${column} =': value }`,
+  );
+}
+
+/* `{ column: { gt: 18, lt: 65 } }`: one operator per key, applied to the
+   column and joined with `and`. */
+function wrapColumnOperators(column: string, ops: any): SqlElement {
+  const items: SqlElement[] = [];
+  for (const k of Object.getOwnPropertyNames(ops)) {
+    if (STANDALONE_KEYS.includes(k) || GROUP_KEYS.includes(k.toLowerCase())) {
+      throw new TypeError(
+        `"${k}" cannot be used in the operator object of "${column}"`,
+      );
+    }
+    const fn = getOperator(k)!;
+    items.push(fn(column, ops[k]));
+  }
+  return items.length === 1 ? items[0] : getOperator('and')!(...items);
 }
 
 /**

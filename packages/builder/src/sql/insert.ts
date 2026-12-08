@@ -1,7 +1,7 @@
 import { SerializationType } from '../enums.js';
 import { printArray } from '../helpers.js';
 import { isStrictParamValue, SerializeContext } from '../serialize-context.js';
-import { isRaw, isSelect, isSqlElement } from '../type-guards.js';
+import { isFieldName, isRaw, isSelect, isSqlElement } from '../type-guards.js';
 import { Raw } from './elements/raw.js';
 import { TableName } from './elements/table-name.js';
 import { Query } from './query.js';
@@ -22,6 +22,13 @@ class InsertClass extends ReturningQuery {
   /** Writes the `insert into ...` statement. Called by `generate()`. */
   _serialize(ctx: SerializeContext): string {
     const o = {
+      /* `values` for an object of column values, `select` for a Select and
+         `raw` for a Raw, so a dialect extension can tell the forms apart. */
+      inputType: isSelect(this._input)
+        ? 'select'
+        : isRaw(this._input)
+          ? 'raw'
+          : 'values',
       table: this._table._serialize(ctx),
       columns: this.__serializeColumns(ctx),
       values: this.__serializeValues(ctx),
@@ -31,31 +38,50 @@ class InsertClass extends ReturningQuery {
   }
 
   protected __defaultSerialize(ctx: SerializeContext, o: any): string {
-    let out =
-      'insert into ' +
-      o.table +
-      '\n\t(' +
-      o.columns +
-      ')\n\bvalues\n\t(' +
-      o.values +
-      ')\b';
+    let out: string;
+    if (o.inputType === 'select') {
+      out =
+        'insert into ' +
+        o.table +
+        (o.columns ? ' (' + o.columns + ')' : '') +
+        '\n' +
+        o.values;
+    } else if (o.inputType === 'raw') {
+      out = 'insert into ' + o.table + ' ' + o.values;
+    } else {
+      out =
+        'insert into ' +
+        o.table +
+        '\n\t(' +
+        o.columns +
+        ')\n\bvalues\n\t(' +
+        o.values +
+        ')\b';
+    }
     if (o.returning) out += '\n' + o.returning;
     return out;
   }
 
-  /** Serializes the column-name list from the keys of the input. */
+  /**
+   * Serializes the column-name list: the keys of an object input, or the
+   * column names of a `Select` input. A `Select` gives no list (an empty
+   * string) when one of its columns has no name, such as `*` or an unaliased
+   * `Raw`, since a partial list would put values in the wrong columns. A
+   * `Raw` input gives no list.
+   */
   protected __serializeColumns(ctx: SerializeContext): string {
-    let arr: string[];
+    let arr: string[] = [];
     if (isSelect(this._input)) {
-      arr = [];
-      const cols = this._input._columns;
-      if (cols) {
-        for (const col of cols) {
-          if ((col as any)._alias) arr.push((col as any)._alias);
-          else if ((col as any)._field) arr.push((col as any)._field);
+      for (const col of this._input._columns || []) {
+        const name =
+          (col as any)._alias || (isFieldName(col) ? col._field : undefined);
+        if (!name || name === '*') {
+          arr = [];
+          break;
         }
+        arr.push(name);
       }
-    } else arr = Object.keys(this._input);
+    } else if (!isRaw(this._input)) arr = Object.keys(this._input);
     return ctx.serialize(SerializationType.INSERT_QUERY_COLUMNS, arr, () =>
       printArray(arr.map(c => ctx.escapeReserved(c))),
     );
@@ -89,7 +115,7 @@ export interface InsertCtor {
    * Creates an `INSERT` query.
    *
    * @param tableName - The table, as a `[schema.]table` string or a {@link Raw}.
-   * @param input - The row to insert: an object of column names and values.
+   * @param input - The row to insert: an object of column names and values. A {@link Select} inserts its rows, written as `insert into <table> (<columns>) select ...`; the column list comes from the select's column names, and is left out when a column has no name (such as `*`). A {@link Raw} is written as is after the table: `insert into <table> <raw>`.
    * @throws TypeError If `tableName` is not a non-empty string or a `Raw`, or `input` is missing, an array, or not an object.
    */
   new (
@@ -100,7 +126,7 @@ export interface InsertCtor {
    * Creates an `INSERT` query.
    *
    * @param tableName - The table, as a `[schema.]table` string or a {@link Raw}.
-   * @param input - The row to insert: an object of column names and values.
+   * @param input - The row to insert: an object of column names and values. A {@link Select} inserts its rows, written as `insert into <table> (<columns>) select ...`; the column list comes from the select's column names, and is left out when a column has no name (such as `*`). A {@link Raw} is written as is after the table: `insert into <table> <raw>`.
    * @throws TypeError If `tableName` is not a non-empty string or a `Raw`, or `input` is missing, an array, or not an object.
    */
   (tableName: string | Raw, input: Record<string, any> | Select | Raw): Insert;
@@ -148,7 +174,8 @@ Insert.prototype.constructor = Insert;
 /**
  * An `INSERT` query builder, written as
  * `insert into <table> (<columns>) values (<values>) [returning ...]`. It inserts
- * one row from an object of column names and values.
+ * one row from an object of column names and values, or the rows of a
+ * {@link Select} (`insert into <table> (<columns>) select ...`).
  *
  * Values are written as literals, or as {@link Param} placeholders. With
  * `generate({ strictParams: true })` strings, numbers, booleans, bigints and
@@ -166,6 +193,9 @@ Insert.prototype.constructor = Insert;
  *   .returning('id')
  *   .generate({ params: { id: 1, name: 'Abc' } }).sql;
  * // insert into customers (id, name) values (:id, :name) returning id
+ *
+ * Insert('archive', Select('id', 'name').from('customers')).generate().sql;
+ * // insert into archive (id, name) select id, name from customers
  * ```
  */
 export interface Insert extends InsertClass {}

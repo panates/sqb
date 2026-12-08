@@ -4,7 +4,7 @@ import { SerializeContext } from '../../serialize-context.js';
 import { isFieldName, isParam, isSqlElement } from '../../type-guards.js';
 import { Operator } from './operator.js';
 
-const EXPRESSION_PATTERN = /^([\w\\.$]+)(\[])?/;
+const EXPRESSION_PATTERN = /^([\w\\.$]+)(\[])?$/;
 
 // Implementation class behind the exported `CompOperator`; the docs are on `export interface CompOperator`.
 class CompOperatorClass extends Operator {
@@ -131,7 +131,7 @@ export interface CompOperatorCtor {
    *
    * @param left - The left operand: a column name, optionally followed by `[]` to mark an array column, or a {@link SqlElement}.
    * @param right - The right operand: a value or a {@link SqlElement}. Its meaning depends on the operator.
-   * @throws TypeError If `left` is a string that does not start with a column name.
+   * @throws TypeError If `left` is a string that is not a column name.
    */
   new (left: string | SqlElement, right?: any): CompOperator;
   /**
@@ -140,7 +140,7 @@ export interface CompOperatorCtor {
    *
    * @param left - The left operand: a column name, optionally followed by `[]` to mark an array column, or a {@link SqlElement}.
    * @param right - The right operand: a value or a {@link SqlElement}. Its meaning depends on the operator.
-   * @throws TypeError If `left` is a string that does not start with a column name.
+   * @throws TypeError If `left` is a string that is not a column name.
    */
   (left: string | SqlElement, right?: any): CompOperator;
   /** @internal */

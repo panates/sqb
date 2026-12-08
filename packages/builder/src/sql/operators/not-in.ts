@@ -12,7 +12,7 @@ export interface NotInCtor {
    *
    * @param left - The left operand: a column name, optionally followed by `[]` to mark an array column, or a {@link SqlElement}.
    * @param right - The values, or a {@link SqlElement} such as a sub-query. A single value that is not an array is wrapped in one.
-   * @throws TypeError If `left` is a string that does not start with a column name.
+   * @throws TypeError If `left` is a string that is not a column name.
    */
   new (left: string | SqlElement, right: any[] | SqlElement): NotIn;
   /**
@@ -20,7 +20,7 @@ export interface NotInCtor {
    *
    * @param left - The left operand: a column name, optionally followed by `[]` to mark an array column, or a {@link SqlElement}.
    * @param right - The values, or a {@link SqlElement} such as a sub-query. A single value that is not an array is wrapped in one.
-   * @throws TypeError If `left` is a string that does not start with a column name.
+   * @throws TypeError If `left` is a string that is not a column name.
    */
   (left: string | SqlElement, right: any[] | SqlElement): NotIn;
   /** @internal */

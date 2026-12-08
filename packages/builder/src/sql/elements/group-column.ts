@@ -2,7 +2,7 @@ import { SerializationType } from '../../enums.js';
 import { SerializeContext } from '../../serialize-context.js';
 import { BaseField } from './base-field.js';
 
-const GROUP_COLUMN_PATTERN = /^((?:[a-zA-Z][\w$]*\.){0,2})([\w$]*)$/;
+const GROUP_COLUMN_PATTERN = /^((?:[a-zA-Z][\w$]*\.){0,2})([\w$]+)$/;
 
 // Implementation class behind the exported `GroupColumn`; the docs are on `export interface GroupColumn`.
 class GroupColumnClass extends BaseField {

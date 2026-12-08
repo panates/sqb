@@ -26,8 +26,7 @@ class DeleteClass extends Query {
    * plain-object conditions such as `{ 'id >': 5 }`. See
    * {@link LogicalOperator} for the object form.
    * @returns This query, for chaining.
-   * @throws TypeError If a condition is not valid; see {@link LogicalOperator.add}.
-   * @throws Error If an object key names an unknown operator.
+   * @throws TypeError If a condition is not valid or names an unknown operator; see {@link LogicalOperator.add}.
    */
   where(...operator: any[]): this {
     this._where = this._where || new And();

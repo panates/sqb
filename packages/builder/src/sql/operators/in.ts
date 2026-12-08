@@ -30,7 +30,7 @@ export interface InCtor {
    *
    * @param left - The left operand: a column name, optionally followed by `[]` to mark an array column, or a {@link SqlElement}.
    * @param right - The values, or a {@link SqlElement} such as a sub-query. A single value that is not an array is wrapped in one.
-   * @throws TypeError If `left` is a string that does not start with a column name.
+   * @throws TypeError If `left` is a string that is not a column name.
    */
   new (left: string | SqlElement, right: any[] | SqlElement): In;
   /**
@@ -38,7 +38,7 @@ export interface InCtor {
    *
    * @param left - The left operand: a column name, optionally followed by `[]` to mark an array column, or a {@link SqlElement}.
    * @param right - The values, or a {@link SqlElement} such as a sub-query. A single value that is not an array is wrapped in one.
-   * @throws TypeError If `left` is a string that does not start with a column name.
+   * @throws TypeError If `left` is a string that is not a column name.
    */
   (left: string | SqlElement, right: any[] | SqlElement): In;
   /** @internal */
@@ -56,7 +56,7 @@ export const In = function (this: In, left: string | SqlElement, right: any[]) {
   this._operatorType = OperatorType.in;
   this._symbol = 'in';
   if (typeof left === 'string') {
-    const m = left.match(/^([\w\\.$]+)(\[])?/);
+    const m = left.match(/^([\w\\.$]+)(\[])?$/);
     if (!m)
       throw new TypeError(`"${left}" is not a valid expression definition`);
     this._left = m[1];

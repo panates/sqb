@@ -108,7 +108,36 @@ describe('builder:Serialize insert query', () => {
     );
     const result = query.generate(options);
     expect(result.sql).toStrictEqual(
-      'insert into table1 (id, name) values (select id, the_name as name from table2)',
+      'insert into table1 (id, name) select id, the_name as name from table2',
+    );
+  });
+
+  it('should serialize insert/select query with prettyPrint', () => {
+    const query = Insert(
+      'table1',
+      Select('id', 'the_name name').from('table2'),
+    );
+    const result = query.generate({ dialect: 'test', prettyPrint: true });
+    expect(result.sql).toStrictEqual(
+      'insert into table1 (id, name)\nselect id, the_name as name from table2',
+    );
+  });
+
+  it('should leave out the column list when a select column has no name', () => {
+    const query = Insert('table1', Select().from('table2'));
+    expect(query.generate(options).sql).toStrictEqual(
+      'insert into table1 select * from table2',
+    );
+    const query2 = Insert('table1', Select('id', Raw('1 + 1')).from('table2'));
+    expect(query2.generate(options).sql).toStrictEqual(
+      'insert into table1 select id, 1 + 1 from table2',
+    );
+  });
+
+  it('should serialize insert with Raw input', () => {
+    const query = Insert('table1', Raw('(id) values (1)')).returning('id');
+    expect(query.generate(options).sql).toStrictEqual(
+      'insert into table1 (id) values (1) returning id',
     );
   });
 
