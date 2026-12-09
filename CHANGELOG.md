@@ -1,6 +1,43 @@
 # Changelog
 
-<!-- rman:documented-up-to 3d487cb3d63e965b55a5738d5010ef31581aad8f -->
+<!-- rman:documented-up-to 51062560b8204025ad4bd355263ea16d5029aca1 -->
+
+## v6.9.0 (2026-12-09)
+
+### ✨ Features
+
+- Export types and classes the API reference documents (741bfa1)
+- **builder:** Name the type of the RETURNING column entries (0b2993f)
+- **migrator:** Type the events of DbMigrator (a3e1d55)
+
+### 🐛 Bug Fixes
+
+- **migrator,nestjs:** Fix bugs found while documenting the API (c1e5fd5)
+- **adapters,dialects:** Fix bugs found while documenting the API (a5d6c55)
+- **builder:** Fix bugs found while documenting the API (34181a4)
+- **connect:** Fix bugs found while documenting the API (256548a)
+- **connect:** Type the event emitter base of the client classes (eced69b)
+
+### 🔧 Refactoring
+
+- **connect,migrator:** Move from strict-typed-events to node-events-async (1f66eb1)
+
+### 📚 Documentation
+
+- **migrator,nestjs:** Document the public API in TSDoc for the generated reference (c63f468)
+- **adapters,dialects:** Document the public API in TSDoc for the generated reference (16d308d)
+- **connect:** Document the public API in TSDoc for the generated reference (eef3963)
+- **builder:** Document the public API in TSDoc for the generated reference (bf117b3)
+- **builder:** Fix links and hide helpers in the generated reference (79fa857)
+
+### 🧹 Chores
+
+- use the shared @panates/prettier-config (0d8d111)
+- **deps:** upgrade postgrejs to 3.18.1 and @panates/rman-preset to 2.3.2 (3dc807e)
+- **deps:** upgrade node-events-async to 2.0.0 (9cc0c76)
+- **deps:** upgrade mysql2 to 3.26.3 (663aacc)
+
+---
 
 ## v6.8.2 (2026-12-07)
 
