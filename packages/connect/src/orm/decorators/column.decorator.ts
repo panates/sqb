@@ -4,23 +4,62 @@ import { EntityMetadata } from '../model/entity-metadata.js';
 import { DECORATOR_FACTORY } from '../orm.const.js';
 
 /**
- * Marks a property as a database column.
+ * Property decorator that maps a property to a table column.
  *
- * @param type - Either a {@link DataType} directly, or a full {@link ColumnFieldOptions} object. When omitted, `type`/`dataType` are inferred from the property's TS type (via `reflect-metadata` design-time type) and, failing that, default to a string/VARCHAR column.
- * @throws {@link Error} If applied to a symbol-keyed property.
+ * `type` and `dataType` are filled in when not given:
+ * - `type` comes from the property's TypeScript type (needs
+ *   `emitDecoratorMetadata`). An array type gives `type: String` and
+ *   `isArray: true`, unless `isArray` is given.
+ * - If `type` is another entity class, `dataType` is `DataType.JSON`.
+ * - Otherwise `dataType` follows `type`: `Boolean` to `BOOL`, `Number` to
+ *   `NUMBER`, `Date` to `TIMESTAMP`, `Buffer` to `BINARY`, anything else
+ *   to `VARCHAR`.
+ * - If only `dataType` is given, `type` follows it the other way round
+ *   (`String` when there is no match).
+ *
+ * Applying `@Column` again to the same property merges the options.
+ *
+ * @param type - The column's {@link DataType}. Shorthand for `{ dataType: type }`.
+ * @throws Error If applied to a symbol-keyed property.
+ *
+ * @example
+ * ```ts
+ * import { Column, DataType, Entity } from '@sqb/connect';
+ *
+ * @Entity('customers')
+ * class Customer {
+ *   @Column()
+ *   declare givenName: string;
+ *
+ *   @Column(DataType.CHAR)
+ *   declare gender: string;
+ *
+ *   @Column({ fieldName: 'birth_date', dataType: DataType.DATE, exclusive: true })
+ *   declare birthDate?: Date;
+ * }
+ * ```
  */
 export function Column(type?: DataType): PropertyDecorator;
+/**
+ * Property decorator that maps a property to a table column, with full
+ * options. See the other overload for how `type` and `dataType` are filled
+ * in.
+ *
+ * @param options - The column options.
+ * @throws Error If applied to a symbol-keyed property.
+ */
 export function Column(options?: ColumnFieldOptions): PropertyDecorator;
 export function Column(arg0): PropertyDecorator {
   return Column[DECORATOR_FACTORY](arg0);
 }
 
+/** @internal */
 Column[DECORATOR_FACTORY] = function (arg0: any): PropertyDecorator {
   return (target: Object, propertyKey: string | symbol): void => {
     if (typeof propertyKey !== 'string')
       throw new Error('Symbol properties are not accepted');
-    const options =
-      (typeof arg0 === 'string' ? { dataType: arg0 } : arg0) || {};
+    // Copy, so the caller's options object is not changed
+    const options = typeof arg0 === 'string' ? { dataType: arg0 } : { ...arg0 };
     const entity = EntityMetadata.define(target.constructor);
 
     if (!options.type) {

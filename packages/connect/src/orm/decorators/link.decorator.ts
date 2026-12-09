@@ -4,40 +4,69 @@ import { EntityMetadata } from '../model/entity-metadata.js';
 import { LinkChain } from '../model/link-chain.js';
 import type { TypeThunk } from '../orm.type.js';
 
-/** Arguments for one hop of a `@Link().toOne(...)`/`.toMany(...)` chain. */
-type LinkArgs<T> = {
-  /** The source-side key column for this hop; auto-resolved if omitted. */
+/** Arguments for one hop of a `@Link().toOne(...)` or `.toMany(...)` chain. */
+export type LinkArgs<T> = {
+  /** The key property on this side of the hop (the decorated entity for the first hop). Resolved if omitted. */
   sourceKey?: string;
-  /** The target-side key column for this hop; auto-resolved if omitted. */
+  /** The key property on the target entity. Resolved if omitted. */
   targetKey?: keyof T;
-  /** Extra filter condition(s) applied at this hop. */
+  /** Extra conditions on the target rows, in `Repository` filter syntax. */
   where?: object | object[];
 };
 
-/** The property decorator returned by `@Link(...)`, additionally chainable via `.toOne(...)`/`.toMany(...)` to describe multi-hop relations. */
-type LinkPropertyDecorator = PropertyDecorator & {
-  /** Adds a to-one hop to the chain (or sets the initial target, for the first call). */
+/** The decorator returned by `@Link(...)`. Call `.toOne()` or `.toMany()` on it to set the target; call them again to add hops. */
+export type LinkPropertyDecorator = PropertyDecorator & {
+  /**
+   * Sets a to-one target on the first call; adds a to-one hop on later calls.
+   *
+   * @param type - The target entity class, or a function that returns it (to avoid circular imports).
+   * @param args - Key properties and extra conditions for this hop.
+   * @returns The same decorator, for chaining.
+   */
   toOne<T>(type: TypeThunk<T>, args?: LinkArgs<T>): LinkPropertyDecorator;
 
-  /** Adds a to-many hop to the chain (or sets the initial target, for the first call). */
+  /**
+   * Sets a to-many target on the first call; adds a to-many hop on later calls.
+   *
+   * @param type - The target entity class, or a function that returns it (to avoid circular imports).
+   * @param args - Key properties and extra conditions for this hop.
+   * @returns The same decorator, for chaining.
+   */
   toMany<T>(type: TypeThunk<T>, args?: LinkArgs<T>): LinkPropertyDecorator;
 };
 
 /**
- * Declares an association field: a relation to another `@Entity`-decorated
- * class, resolved via a `JOIN` (to-one) or a correlated
- * sub-query/eager-fetch (to-many) when the field is included in a query's
- * projection. The relation target and shape is set via a chained
- * `.toOne(Type)`/`.toMany(Type)` call (defaulting to
- * `.toOne(<property's own TS type>)` when neither is called and the property
- * isn't an array), and can be extended into a multi-hop relation by chaining
- * further `.toOne(...)`/`.toMany(...)` calls.
+ * Property decorator that declares a relation to another entity's rows.
+ * The find methods load a to-one relation with a JOIN and a to-many
+ * relation with a separate query.
  *
- * The property's array-ness is checked against the relation's to-one/to-many
- * shape only when TypeScript emits decorator metadata (`emitDecoratorMetadata`);
- * without it an explicit `.toOne(...)`/`.toMany(...)` call is required.
+ * Set the target with `.toOne(Type)` or `.toMany(Type)`. Each further
+ * `.toOne()` or `.toMany()` call adds a hop, for a relation through other
+ * entities. A bare `@Link()` uses `.toOne()` with the property's
+ * TypeScript type, which must be an entity class; this needs
+ * `emitDecoratorMetadata`.
  *
- * @throws {@link TypeError} If applied to a symbol-keyed property, if the target type can't be determined without an explicit `.toOne(...)`/`.toMany(...)` call, or if the reflected property type's array-ness doesn't match the relation's to-one/to-many-ness.
+ * A `sourceKey` or `targetKey` you give is used. A key you leave out
+ * comes from a `@ForeignKey` between the two entities, or else a naming
+ * convention (see {@link Association}).
+ *
+ * @param options - `hidden` and `exclusive`.
+ * @throws TypeError If applied to a symbol-keyed property; if `@Link()` has no `.toOne()`/`.toMany()` and the property type is missing, an array, or not an entity class; or if the property type is an array and the relation is to-one, or the other way round (checked only with decorator metadata).
+ *
+ * @example
+ * ```ts
+ * @Entity('customers')
+ * class Customer {
+ *   @Link({ exclusive: true })
+ *   declare readonly country?: Country;
+ *
+ *   @(Link().toOne(CustomerVip, { sourceKey: 'id', targetKey: 'customerId' }))
+ *   declare readonly vipDetails?: CustomerVip;
+ *
+ *   @(Link().toMany(Order, { where: { status: 'open' } }))
+ *   declare readonly openOrders?: Order[];
+ * }
+ * ```
  */
 export function Link(options?: AssociationFieldOptions): LinkPropertyDecorator {
   let root: LinkChain<any>;

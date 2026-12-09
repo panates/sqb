@@ -12,19 +12,16 @@ import { BaseField } from './base-field.js';
 const TABLE_COLUMN_PATTERN =
   /^ *((?:[a-zA-Z_][\w$_]*\.){0,2})([0-9a-zA-Z_][\w$_]*|\*)(?: +(?:as +)?([a-zA-Z_][\w$_]*))? *$/;
 
-/**
- * A `[schema.][table.]field [as alias]` column reference, used as a
- * `SELECT` column. Construct via the exported {@link Field} factory rather
- * than this class directly.
- */
+// Implementation class behind the exported `Field`; the docs are on `export interface Field`.
 class FieldClass extends BaseField {
+  /** @internal */
   _alias?: string;
 
   get _type(): SerializationType {
     return SerializationType.FIELD_NAME;
   }
 
-  /** Serializes this field, escaping the bare field name if it's a reserved word and appending the alias, if any. */
+  /** Writes the column and its alias. Called by `generate()`. */
   _serialize(ctx: SerializeContext): string {
     const o = {
       schema: this._schema,
@@ -46,25 +43,52 @@ class FieldClass extends BaseField {
   }
 }
 
-interface FieldCtor {
+/** Call and construct signatures of {@link Field}. */
+export interface FieldCtor {
+  /**
+   * Creates a column reference.
+   *
+   * @param expression - The column, as a `[schema.][table.]field [[as] alias]` string. The field may be `*`; an alias is then ignored.
+   * @param dataType - The data type of the column, if known.
+   * @param isArray - Whether the column holds an array.
+   * @throws TypeError If `expression` is not in the format above.
+   */
   new (expression: string, dataType?: DataType, isArray?: boolean): Field;
+  /**
+   * Creates a column reference.
+   *
+   * @param args - `expression` is the column, as a `[schema.][table.]field [[as] alias]` string. The field may be `*`; an alias is then ignored. `dataType` and `isArray` are as in the other signature.
+   * @throws TypeError If `expression` is not in the format above.
+   */
   new (args: {
     expression: string;
     dataType?: DataType;
     isArray?: boolean;
   }): Field;
+  /**
+   * Creates a column reference.
+   *
+   * @param expression - The column, as a `[schema.][table.]field [[as] alias]` string. The field may be `*`; an alias is then ignored.
+   * @param dataType - The data type of the column, if known.
+   * @param isArray - Whether the column holds an array.
+   * @throws TypeError If `expression` is not in the format above.
+   */
   (expression: string, dataType?: DataType, isArray?: boolean): Field;
+  /**
+   * Creates a column reference.
+   *
+   * @param args - `expression` is the column, as a `[schema.][table.]field [[as] alias]` string. The field may be `*`; an alias is then ignored. `dataType` and `isArray` are as in the other signature.
+   * @throws TypeError If `expression` is not in the format above.
+   */
   (args: { expression: string; dataType?: DataType; isArray?: boolean }): Field;
+  /** @internal */
   prototype: Field;
 }
 
 /**
  * Creates a column reference. Callable with or without `new`.
  *
- * @param arg0 - Either an `expression` string in `[schema.][table.]field [as alias]` form (`*` allowed for the field), or an `{ expression, dataType?, isArray? }` object.
- * @param arg1 - The column's portable data type (only used with the string-expression overload).
- * @param arg2 - Whether the column value is an array (only used with the string-expression overload).
- * @throws {@link TypeError} If the expression doesn't match the expected column format.
+ * @see {@link FieldCtor} for the parameters.
  */
 export const Field = function (this: Field, arg0: any, arg1?: any, arg2?: any) {
   if (!(this instanceof Field)) return new Field(arg0, arg1, arg2);
@@ -95,4 +119,25 @@ export const Field = function (this: Field, arg0: any, arg1?: any, arg2?: any) {
 Field.prototype = FieldClass.prototype;
 Field.prototype.constructor = Field;
 
+/**
+ * A column reference, written as `[schema.][table.]field [as alias]`. A field
+ * name that is a reserved word is double-quoted.
+ *
+ * The column strings that {@link Select} and {@link Select.addColumn} take are
+ * turned into `Field` elements. Create one yourself with {@link Field}, with or
+ * without `new`, to set a data type, or to use a column where a function such
+ * as {@link Lower} or {@link Max} would otherwise take a string as a literal.
+ *
+ * @example
+ * ```ts
+ * Field('t.field1 f1', DataType.VARCHAR, false);
+ * Field({ expression: 't.field1 f1', dataType: DataType.VARCHAR });
+ *
+ * Select('with').from('customers').generate().sql;
+ * // select "with" from customers
+ *
+ * Select('schema1.table1.field1 f1').from('customers').generate().sql;
+ * // select schema1.table1.field1 as f1 from customers
+ * ```
+ */
 export interface Field extends FieldClass {}

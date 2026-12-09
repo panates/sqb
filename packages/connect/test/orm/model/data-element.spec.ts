@@ -309,4 +309,45 @@ describe('connect:Model / Data Column', () => {
       }
     }).toThrow('Property must be a function');
   });
+  it(`should name the event decorator when used on a symbol property`, () => {
+    const decorators = {
+      BeforeInsert,
+      BeforeUpdate,
+      BeforeDestroy,
+      AfterInsert,
+      AfterUpdate,
+      AfterDestroy,
+    };
+    class MyEntity {}
+    for (const [name, decorator] of Object.entries(decorators)) {
+      expect(() => decorator()(MyEntity.prototype, Symbol('fn'))).toThrow(
+        `${name}() decorator can be used for string property keys only`,
+      );
+    }
+  });
+
+  it(`should @Column() not change the options object it is given`, () => {
+    const options = { notNull: true };
+    class MyEntity {
+      @Column(options)
+      declare name: string;
+
+      @Column(options)
+      declare age: number;
+
+      @Column(options)
+      declare tags: string[];
+    }
+
+    expect(options).toStrictEqual({ notNull: true });
+    const meta = Entity.getMetadata(MyEntity)!;
+    const name = EntityMetadata.getColumnField(meta, 'name')!;
+    const age = EntityMetadata.getColumnField(meta, 'age')!;
+    const tags = EntityMetadata.getColumnField(meta, 'tags')!;
+    expect(name.type).toStrictEqual(String);
+    expect(age.type).toStrictEqual(Number);
+    expect(age.dataType).toStrictEqual(DataType.NUMBER);
+    expect(tags.isArray).toStrictEqual(true);
+    expect(name.isArray).toBeFalsy();
+  });
 });

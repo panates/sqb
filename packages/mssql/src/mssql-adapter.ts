@@ -4,29 +4,49 @@ import sql from 'mssql';
 import { MssqlConnection } from './mssql-connection.js';
 
 /**
- * `@sqb/connect` {@link Adapter} for Microsoft SQL Server, wrapping the
- * `mssql` npm package's `tedious` driver. Registered automatically as a
- * side effect of importing this package - see `index.ts`.
+ * The `@sqb/connect` {@link Adapter} for Microsoft SQL Server, built on the
+ * `mssql` driver (`tedious`). Importing `@sqb/mssql` registers one instance
+ * with `AdapterRegistry`, so you do not create it yourself.
  */
 export class MssqlAdapter implements Adapter {
+  /** The driver name, `'mssql'`. Matches `ClientConfiguration.driver`. */
   driver = 'mssql';
+  /** The dialect name, `'mssql'`. Matches `ClientConfiguration.dialect`. */
   dialect = 'mssql';
+  /** Cursor-mode queries are supported. */
   features: Adapter.Features = {
     cursor: true,
   };
 
   /**
-   * Opens a new `mssql` connection pool and waits for it to connect.
-   * Defaults `encrypt` to `false` and `trustServerCertificate` to `true`
-   * (suited to a local/on-prem SQL Server without a trusted TLS
-   * certificate), and `useUTC` to `false` so a zone-less column round-trips
-   * as a wall time like every other adapter here - all overridable via
-   * `config.driverOptions`.
+   * Opens an `mssql` `ConnectionPool` and waits for it to connect. Each SQB
+   * connection has a pool of its own.
+   *
+   * The driver config is built like this:
+   *
+   * - `server` is `config.host`, or `'localhost'` when it is not set.
+   * - `options.encrypt` is `driverOptions.encrypt`, default `false`.
+   * - `options.trustServerCertificate` is
+   *   `driverOptions.trustServerCertificate`, default `true`.
+   * - `options.useUTC` is `driverOptions.useUTC`, default `false`, so a
+   *   column without a time zone is read and written as a local wall time,
+   *   as the other adapters do.
+   * - The keys of `driverOptions.options` are merged over these options.
+   * - All other `driverOptions` keys are copied to the top level of the
+   *   config, so `driverOptions.server` replaces the host.
+   * - `port`, `user`, `password` and `database` from `config` are set last,
+   *   when they are given. `config.schema` is not used.
+   *
+   * @param config - The client configuration.
+   * @returns The connected pool, wrapped in a {@link MssqlConnection}.
+   * @throws Error Whatever the driver throws when it cannot connect.
    */
   async connect(config: ClientConfiguration): Promise<Adapter.Connection> {
-    const driverOptions: Record<string, any> = { ...config.driverOptions };
+    const { options: driverConnOptions, ...driverOptions } =
+      (config.driverOptions || {}) as Record<string, any>;
     const cfg: sql.config = {
       server: config.host || 'localhost',
+      ...driverOptions,
       options: {
         encrypt: driverOptions.encrypt ?? false,
         trustServerCertificate: driverOptions.trustServerCertificate ?? true,
@@ -36,9 +56,8 @@ export class MssqlAdapter implements Adapter {
            local wall time, and that is what `@sqb/builder` writes back, so
            this brings SQL Server in line. */
         useUTC: driverOptions.useUTC ?? false,
-        ...driverOptions.options,
+        ...driverConnOptions,
       },
-      ...driverOptions,
     };
     if (config.port) cfg.port = config.port;
     if (config.user) cfg.user = config.user;

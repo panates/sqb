@@ -2,25 +2,53 @@ import { OperatorType } from '../../enums.js';
 import { SqlElement } from '../../serializable.js';
 import { Between } from './between.js';
 
-/** A `NOT BETWEEN low AND high` range comparison. Construct via the exported {@link NotBetween} factory rather than this class directly. */
+// Implementation class behind the exported `NotBetween`; the docs are on `export interface NotBetween`.
 class NotBetweenClass extends Between {}
 
-interface NotBetweenCtor {
+/** Call and construct signatures of {@link NotBetween}. */
+export interface NotBetweenCtor {
+  /**
+   * Creates a `NOT BETWEEN` comparison from a `[low, high]` array.
+   *
+   * @param left - The left operand: a column name, optionally followed by `[]` to mark an array column, or a {@link SqlElement}.
+   * @param right - The `[low, high]` bounds. A one-element array uses its value for both bounds.
+   * @throws TypeError If `left` is a string that is not a column name.
+   */
   new (left: string | SqlElement, right: any[] | SqlElement): NotBetween;
+  /**
+   * Creates a `NOT BETWEEN` comparison.
+   *
+   * @param left - The left operand: a column name, optionally followed by `[]` to mark an array column, or a {@link SqlElement}.
+   * @param right1 - The low bound.
+   * @param right2 - The high bound. When it is `null` or `undefined`, `right1` is used for both bounds.
+   * @throws TypeError If `left` is a string that is not a column name.
+   */
   new (left: string | SqlElement, right1: any, right2: any): NotBetween;
+  /**
+   * Creates a `NOT BETWEEN` comparison from a `[low, high]` array.
+   *
+   * @param left - The left operand: a column name, optionally followed by `[]` to mark an array column, or a {@link SqlElement}.
+   * @param right - The `[low, high]` bounds. A one-element array uses its value for both bounds.
+   * @throws TypeError If `left` is a string that is not a column name.
+   */
   (left: string | SqlElement, right: any[] | SqlElement): NotBetween;
+  /**
+   * Creates a `NOT BETWEEN` comparison.
+   *
+   * @param left - The left operand: a column name, optionally followed by `[]` to mark an array column, or a {@link SqlElement}.
+   * @param right1 - The low bound.
+   * @param right2 - The high bound. When it is `null` or `undefined`, `right1` is used for both bounds.
+   * @throws TypeError If `left` is a string that is not a column name.
+   */
   (left: string | SqlElement, right1: any, right2: any): NotBetween;
+  /** @internal */
   prototype: NotBetween;
 }
 
 /**
- * Creates a `NOT BETWEEN low AND high` range comparison. Callable with or
- * without `new`.
+ * Creates a `NOT BETWEEN` range comparison. Callable with or without `new`.
  *
- * @param left - A `field[]` expression string (`[]` suffix marks it as an array field), or a {@link SqlElement}.
- * @param right1 - Either a two-element `[low, high]` array, or the range's low bound (paired with `right2`).
- * @param right2 - The range's high bound, when `right1` is the low bound rather than a `[low, high]` array; defaults to `right1` if omitted.
- * @throws {@link TypeError} If `left` is a string that doesn't match the expected expression format.
+ * @see {@link NotBetweenCtor} for the parameters.
  */
 export const NotBetween = function (
   this: NotBetween,
@@ -38,4 +66,20 @@ export const NotBetween = function (
 NotBetween.prototype = NotBetweenClass.prototype;
 NotBetween.prototype.constructor = NotBetween;
 
+/**
+ * A `NOT BETWEEN` range comparison, written as `left not between low and high`.
+ *
+ * Create one with {@link NotBetween}, with or without `new`. In a plain-object
+ * condition, use the key `'column !between'`, `'column !btw'`, `'column notBetween'` or
+ * `'column nbtw'` with a `[low, high]` array.
+ *
+ * @example
+ * ```ts
+ * Select().from('customers').where(NotBetween('id', 10, 20));
+ * // select * from customers where id not between 10 and 20
+ *
+ * Select().from('customers').where({ 'id !between': [10, 20], 'age notBetween': [18, 30] });
+ * // select * from customers where id not between 10 and 20 and age not between 18 and 30
+ * ```
+ */
 export interface NotBetween extends NotBetweenClass {}

@@ -42,6 +42,7 @@ export class DeleteCommand {
       params,
       objectRows: false,
       cursor: false,
+      prettyPrint: args.prettyPrint,
     });
     return (resp && resp.rowsAffected) || 0;
   }

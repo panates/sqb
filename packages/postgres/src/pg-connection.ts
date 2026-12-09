@@ -10,7 +10,10 @@ import {
 } from 'postgrejs';
 import { PgCursor } from './pg-cursor.js';
 
-/** Maps SQB's portable {@link DataType} enum to the `postgrejs` driver's scalar and array OIDs (`[scalarOID, arrayOID]`), used to bind a parameter as its intended PostgreSQL type rather than relying on the driver's own type inference. */
+/* Maps SQB's portable DataType enum to the `postgrejs` driver's scalar and
+   array OIDs (`[scalarOID, arrayOID]`), used to bind a parameter as its
+   intended PostgreSQL type rather than relying on the driver's own type
+   inference. */
 const SqbDataTypToOIDMap = {
   [DataType.BOOL]: [DataTypeOIDs.bool, DataTypeOIDs._bool],
   [DataType.CHAR]: [DataTypeOIDs.char, DataTypeOIDs._char],
@@ -33,25 +36,26 @@ const SqbDataTypToOIDMap = {
   [DataType.JSON]: [DataTypeOIDs.json, DataTypeOIDs._json],
 };
 
-/** Matches a whole tokenized `:name` parameter reference (with any leading whitespace preserved), used by {@link PgConnection._normalizeNamedParams}. */
+/* Matches a whole tokenized `:name` parameter reference (with any leading
+   whitespace preserved), used by `PgConnection._normalizeNamedParams`. */
 const NAMED_PARAM_PATTERN = /^( *):([a-zA-Z_]\w*)$/;
 
 /**
- * `@sqb/connect` {@link Adapter.Connection} wrapping a `postgrejs`
- * `Connection`: translates `QueryRequest`s into driver calls (typed
- * parameter binding via {@link SqbDataTypToOIDMap}, named-to-positional
- * parameter rewriting, savepoints, schema switching via `search_path`) and
- * normalizes results/column metadata back into SQB's portable shape. Most
- * of the actual query execution is already handled by the `postgrejs`
- * driver itself; this class is a comparatively thin adapter layer.
+ * The {@link Adapter.Connection} that {@link PgAdapter.connect} returns. It
+ * wraps one `postgrejs` `Connection`, runs SQB's query requests on it and
+ * returns the results in SQB's shape. It supports savepoints and switches
+ * schemas through `search_path`. You get it from `SqbClient`; you do not
+ * create it yourself.
  */
 export class PgConnection implements Adapter.Connection {
   private intlcon?: Connection;
 
+  /** @internal */
   constructor(conn: Connection) {
     this.intlcon = conn;
   }
 
+  /** The backend process ID of the session, or `undefined` once closed. */
   get sessionId(): any {
     return this.intlcon && this.intlcon.processID;
   }
@@ -71,7 +75,7 @@ export class PgConnection implements Adapter.Connection {
   /**
    * Begins a transaction.
    *
-   * @throws {@link Error} if the connection is already closed
+   * @throws Error If the connection is closed.
    */
   async startTransaction(): Promise<void> {
     if (!this.intlcon)
@@ -82,7 +86,7 @@ export class PgConnection implements Adapter.Connection {
   /**
    * Commits the current transaction.
    *
-   * @throws {@link Error} if the connection is already closed
+   * @throws Error If the connection is closed.
    */
   async commit(): Promise<void> {
     if (!this.intlcon)
@@ -97,9 +101,10 @@ export class PgConnection implements Adapter.Connection {
   }
 
   /**
-   * Creates a named savepoint within the current transaction.
+   * Creates a named savepoint in the current transaction.
    *
-   * @throws {@link Error} if the connection is already closed
+   * @param savepoint - The savepoint name.
+   * @throws Error If the connection is closed.
    */
   async setSavepoint(savepoint: string): Promise<void> {
     if (!this.intlcon)
@@ -108,9 +113,10 @@ export class PgConnection implements Adapter.Connection {
   }
 
   /**
-   * Releases a previously-created savepoint, without rolling back to it.
+   * Releases a savepoint without rolling back to it.
    *
-   * @throws {@link Error} if the connection is already closed
+   * @param savepoint - The savepoint name.
+   * @throws Error If the connection is closed.
    */
   async releaseSavepoint(savepoint: string): Promise<void> {
     if (!this.intlcon)
@@ -119,9 +125,10 @@ export class PgConnection implements Adapter.Connection {
   }
 
   /**
-   * Rolls the current transaction back to a previously-created savepoint.
+   * Rolls the current transaction back to a savepoint.
    *
-   * @throws {@link Error} if the connection is already closed
+   * @param savepoint - The savepoint name.
+   * @throws Error If the connection is closed.
    */
   async rollbackSavepoint(savepoint: string): Promise<void> {
     if (!this.intlcon)
@@ -131,14 +138,15 @@ export class PgConnection implements Adapter.Connection {
     return this.intlcon.rollbackToSavepoint(savepoint);
   }
 
+  /** Whether a transaction is open, as the driver reports it. `false` once closed. */
   getInTransaction(): boolean {
     return !!(this.intlcon && this.intlcon.inTransaction);
   }
 
   /**
-   * Validates the connection with a trivial `SELECT 1`.
+   * Checks the connection by running `select 1`.
    *
-   * @throws {@link Error} if the connection is already closed
+   * @throws Error If the connection is closed.
    */
   async test(): Promise<void> {
     if (!this.intlcon) throw new Error('DB session is closed');
@@ -146,9 +154,10 @@ export class PgConnection implements Adapter.Connection {
   }
 
   /**
-   * Reads the session's current schema search path via `SHOW search_path`.
+   * Reads the session's schema search path with `SHOW search_path`.
    *
-   * @throws {@link Error} if the connection is already closed
+   * @returns The search path, or an empty string if the server returns none.
+   * @throws Error If the connection is closed.
    */
   async getSchema(): Promise<string> {
     if (!this.intlcon) throw new Error('DB session is closed');
@@ -158,9 +167,10 @@ export class PgConnection implements Adapter.Connection {
   }
 
   /**
-   * Switches the session's schema search path via `SET search_path TO`.
+   * Sets the session's schema search path with `SET search_path TO`.
    *
-   * @throws {@link Error} if the connection is already closed
+   * @param schema - The search path. It is written into the SQL as given.
+   * @throws Error If the connection is closed.
    */
   async setSchema(schema: string): Promise<void> {
     if (!this.intlcon)
@@ -168,7 +178,7 @@ export class PgConnection implements Adapter.Connection {
     await this.intlcon.execute('SET search_path TO ' + schema);
   }
 
-  /** Stamps the outgoing `QueryRequest` with this session's `server_version`, so `@sqb/postgres-dialect` can pick version-appropriate SQL if it ever needs to. */
+  /** Sets `request.dialectVersion` to the server's `server_version`, so the dialect can see which PostgreSQL version it writes for. */
   onGenerateQuery(request: QueryRequest): void {
     if (this.intlcon) {
       request.dialectVersion = this.intlcon.sessionParameters['server_version'];
@@ -176,17 +186,18 @@ export class PgConnection implements Adapter.Connection {
   }
 
   /**
-   * Executes one query. Rewrites `:name` placeholders to positional binds
-   * first if `request.normalizeNamedParams` is set, then wraps each
-   * parameter that has a known SQB {@link DataType} in a `postgrejs`
-   * `BindParam` carrying the matching OID (via
-   * {@link SqbDataTypToOIDMap}) so it's bound as the intended PostgreSQL
-   * type rather than left to the driver's own inference; params with no
-   * declared type pass through unchanged. `fetchAsString` is likewise
-   * translated from SQB data types to OIDs before being handed to the
-   * driver. Delegates the actual execution (including cursor-mode
-   * result sets) to `postgrejs`'s `Connection.query()` and copies its
-   * response fields onto SQB's portable `Adapter.Response` shape.
+   * Runs one query.
+   *
+   * When `request.normalizeNamedParams` is set, `:name` placeholders are
+   * first rewritten to `$1, $2, ...`. A parameter whose options name a
+   * `DataType` is bound with the matching PostgreSQL type (or its array
+   * type); other parameters are left to the driver. `fetchAsString` is
+   * passed to the driver the same way. In cursor mode the result holds a
+   * {@link PgCursor}.
+   *
+   * @param request - The query request.
+   * @returns The rows, fields, cursor or affected row count.
+   * @throws Error If the connection is closed, or whatever the driver throws.
    */
   async execute(request: QueryRequest): Promise<Adapter.Response> {
     if (!this.intlcon)
@@ -231,7 +242,13 @@ export class PgConnection implements Adapter.Connection {
     return out;
   }
 
-  /** Converts the `postgrejs` driver's `FieldInfo[]` (already close to SQB's shape) into SQB's portable {@link Adapter.Field} array. */
+  /**
+   * Converts the driver's field list into SQB's field shape.
+   *
+   * @param fields - The fields `postgrejs` returned.
+   * @returns One {@link Adapter.Field} per field.
+   * @internal
+   */
   _convertFields(fields: FieldInfo[]) {
     const result: any[] = [];
     for (let i = 0; i < fields.length; i++) {
@@ -250,19 +267,21 @@ export class PgConnection implements Adapter.Connection {
   }
 
   /**
-   * Rewrites `:name` parameter placeholders to PostgreSQL's positional
-   * `$1, $2, ...` syntax in place, via a quote-aware tokenizer (rather
-   * than a plain regex replace) so a `:name`-shaped substring inside a
-   * string/quoted-identifier literal isn't mistaken for a parameter, and
-   * so a `::type` cast (which tokenizes as a lone `:` followed by a
-   * `:name`-shaped token) isn't either - see the inline comment on
-   * `prevToken`. Each distinct name is assigned its positional index the
-   * first time it's seen, so repeated references to the same named
-   * parameter reuse one position; `request.params` is rebuilt as a
-   * positional array in that same order.
+   * Rewrites `:name` placeholders in `request.sql` to `$1, $2, ...`, in place,
+   * and turns `request.params` into a positional array in the same order.
    *
-   * @throws {@link Error} if `request.params` isn't a plain key/value object (required once any named parameter is found)
+   * Text inside quotes and `::type` casts is left alone. A name used twice
+   * gets one position.
+   *
+   * @param request - The request to rewrite.
+   * @throws Error If the SQL has a named parameter and `request.params` is not
+   *   a plain key/value object.
+   * @internal
    */
+  /* Quote-aware tokenizer rather than a regex, so a `:name` inside a string or
+     quoted identifier is not taken for a parameter; a `::type` cast tokenizes
+     as a lone `:` followed by a `:name`-shaped token - see the inline comment
+     on `prevToken`. */
   _normalizeNamedParams(request: QueryRequest) {
     const tokenizer = tokenize(request.sql, {
       brackets: false,

@@ -2,22 +2,35 @@ import { OperatorType } from '../../enums.js';
 import { SqlElement } from '../../serializable.js';
 import { In } from './in.js';
 
-/** A `NOT IN (...)` membership comparison. Construct via the exported {@link NotIn} factory rather than this class directly. */
+// Implementation class behind the exported `NotIn`; the docs are on `export interface NotIn`.
 class NotInClass extends In {}
 
-interface NotInCtor {
+/** Call and construct signatures of {@link NotIn}. */
+export interface NotInCtor {
+  /**
+   * Creates a `NOT IN` comparison.
+   *
+   * @param left - The left operand: a column name, optionally followed by `[]` to mark an array column, or a {@link SqlElement}.
+   * @param right - The values, or a {@link SqlElement} such as a sub-query. A single value that is not an array is wrapped in one.
+   * @throws TypeError If `left` is a string that is not a column name.
+   */
   new (left: string | SqlElement, right: any[] | SqlElement): NotIn;
+  /**
+   * Creates a `NOT IN` comparison.
+   *
+   * @param left - The left operand: a column name, optionally followed by `[]` to mark an array column, or a {@link SqlElement}.
+   * @param right - The values, or a {@link SqlElement} such as a sub-query. A single value that is not an array is wrapped in one.
+   * @throws TypeError If `left` is a string that is not a column name.
+   */
   (left: string | SqlElement, right: any[] | SqlElement): NotIn;
+  /** @internal */
   prototype: NotIn;
 }
 
 /**
- * Creates a `NOT IN (...)` membership comparison. Callable with or without
- * `new`.
+ * Creates a `NOT IN (...)` comparison. Callable with or without `new`.
  *
- * @param left - A `field[]` expression string (`[]` suffix marks it as an array field), or a {@link SqlElement}.
- * @param right - The candidate values, or a {@link SqlElement} (e.g. a sub-`Select`); a non-array, non-`SqlElement` value is wrapped into a single-element array.
- * @throws {@link TypeError} If `left` is a string that doesn't match the expected expression format.
+ * @see {@link NotInCtor} for the parameters.
  */
 export const NotIn = function (
   this: NotIn,
@@ -33,4 +46,20 @@ export const NotIn = function (
 NotIn.prototype = NotInClass.prototype;
 NotIn.prototype.constructor = NotIn;
 
+/**
+ * A `NOT IN (...)` list comparison, written as `left not in (values)`. An empty
+ * list is written as `1=1` (always true).
+ *
+ * Create one with {@link NotIn}, with or without `new`. In a plain-object
+ * condition, use the key `'column !in'`, `'column notIn'` or `'column nin'`.
+ *
+ * @example
+ * ```ts
+ * Select().from('customers').where(NotIn('id', [1, 2, 3]));
+ * // select * from customers where id not in (1,2,3)
+ *
+ * Select().from('customers').where({ 'status !in': ['deleted', 'banned'], 'id notIn': [1, 2] });
+ * // select * from customers where status not in ('deleted','banned') and id not in (1,2)
+ * ```
+ */
 export interface NotIn extends NotInClass {}

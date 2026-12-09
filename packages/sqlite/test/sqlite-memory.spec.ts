@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { SqbClient } from '@sqb/connect';
 import { expect } from 'expect';
-import { closeMemoryDatabase } from '../src/index.js';
+import { closeMemoryDatabase, SqliteAdapter } from '../src/index.js';
 
 describe('sqlite:in-memory databases', () => {
   const clients: SqbClient[] = [];
@@ -16,6 +16,7 @@ describe('sqlite:in-memory databases', () => {
     for (const c of clients) await c.close();
     await closeMemoryDatabase(':memory:mem1');
     await closeMemoryDatabase(':memory:mem2');
+    await closeMemoryDatabase(':memory:race');
   });
 
   it('should keep a named in-memory database in memory', async () => {
@@ -36,5 +37,28 @@ describe('sqlite:in-memory databases', () => {
     await expect(client.execute('select id from t1')).rejects.toThrow(
       /no such table/,
     );
+  });
+
+  it('should share one in-memory database between connections opened at the same time', async () => {
+    const adapter = new SqliteAdapter();
+    const [c1, c2] = await Promise.all([
+      adapter.connect({ database: ':memory:race' }),
+      adapter.connect({ database: ':memory:race' }),
+    ]);
+    try {
+      await c1.execute({
+        sql: 'create table t_race (id integer primary key)',
+        autoCommit: true,
+      });
+      const r = await c2.execute({
+        sql: 'select count(*) as n from t_race',
+        autoCommit: true,
+        objectRows: true,
+      });
+      expect(r.rows).toEqual([{ n: 0 }]);
+    } finally {
+      await c1.close();
+      await c2.close();
+    }
   });
 });

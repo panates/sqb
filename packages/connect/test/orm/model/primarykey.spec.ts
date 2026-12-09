@@ -50,4 +50,12 @@ describe('connect:Model / PrimaryKey', () => {
       class MyEntity {}
     }).toThrow('You must specify primary index column');
   });
+  it(`should name PrimaryKey() when used on a symbol property`, () => {
+    class MyEntity {}
+    expect(() =>
+      (PrimaryKey() as PropertyDecorator)(MyEntity.prototype, Symbol('id')),
+    ).toThrow(
+      'PrimaryKey() decorator can be used for string property keys only',
+    );
+  });
 });

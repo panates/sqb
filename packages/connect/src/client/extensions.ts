@@ -1,11 +1,19 @@
 import type { Adapter } from './adapter.js';
 
 /**
- * Process-wide registry of {@link Adapter}s. Each `@sqb/*` driver package
- * calls {@link AdapterRegistry.register} as a side effect of being imported,
- * so simply importing a driver package (e.g. `import '@sqb/postgres'`) is
- * enough to make `new SqbClient({ dialect: 'postgres', ... })` find it -
- * `SqbClient`'s constructor looks adapters up here by `driver` or `dialect`.
+ * The process-wide list of registered {@link Adapter}s. Each `@sqb/*`
+ * adapter package registers itself when it is imported, so
+ * `import '@sqb/postgres'` is enough for
+ * `new SqbClient({ dialect: 'postgres' })` to find it. You only call this
+ * class yourself when you write an adapter. All members are static.
+ *
+ * @example
+ * ```ts
+ * import { AdapterRegistry } from '@sqb/connect';
+ * import { MyAdapter } from './my-adapter.js';
+ *
+ * AdapterRegistry.register(new MyAdapter());
+ * ```
  */
 export class AdapterRegistry {
   protected static adapters: Adapter[] = [];
@@ -16,9 +24,11 @@ export class AdapterRegistry {
   }
 
   /**
-   * Registers one or more adapters.
+   * Registers one or more adapters. Adapter packages call this when they
+   * are imported, so you only need it for a custom adapter.
    *
-   * @throws {@link TypeError} If an adapter is missing its required `driver` property.
+   * @param adapters - The adapters to register.
+   * @throws TypeError If an adapter has no `driver` property.
    */
   static register(...adapters: Adapter[]): void {
     for (const adapter of adapters) {
@@ -49,7 +59,7 @@ export class AdapterRegistry {
     this.adapters = this.adapters.filter(x => !extensions.includes(x));
   }
 
-  /** Returns every adapter registered for the given dialect name. */
+  /** Returns every adapter registered for the given dialect name (more than one driver can serve a dialect). */
   static getAll(dialect: string): Adapter[] {
     return this.adapters.filter(x => x.dialect === dialect);
   }
@@ -64,9 +74,14 @@ export class AdapterRegistry {
     return this.adapters.find(x => x.dialect === dialect);
   }
 
-  /** Returns the first registered adapter for the given driver name, or `undefined` if none is registered. */
-  static findDriver(dialect: string): Adapter | undefined {
-    return this.adapters.find(x => x.driver === dialect);
+  /**
+   * Returns the first registered adapter for the given driver name, or
+   * `undefined` if none is registered.
+   *
+   * @param driver - The driver name to look for (compared with `Adapter.driver`), for example `'postgrejs'`.
+   */
+  static findDriver(driver: string): Adapter | undefined {
+    return this.adapters.find(x => x.driver === driver);
   }
 
   /** Checks whether the given adapter instance is currently registered. */

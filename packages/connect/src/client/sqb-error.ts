@@ -2,10 +2,20 @@ import { Query } from '@sqb/builder';
 import type { QueryExecuteOptions, QueryRequest } from './types.js';
 
 /**
- * Wraps an error raised by a driver during query execution, attaching the
- * offending query and the options/request it was executed with so error
- * handlers/logging have full context - this is what `SqbConnection.execute()`
- * throws (and emits as an `'error'` event) instead of the raw driver error.
+ * The error `SqbConnection.execute()` and `SqbClient.execute()` throw when
+ * a query fails. It wraps the driver's error and carries the query, the
+ * options and the prepared request.
+ *
+ * @example
+ * ```ts
+ * try {
+ *   await client.execute('select * from no_such_table');
+ * } catch (e) {
+ *   if (e instanceof SQBError) {
+ *     console.error(e.message, e.request?.sql, e.cause);
+ *   }
+ * }
+ * ```
  */
 export class SQBError extends Error {
   /** The original error thrown by the driver. */

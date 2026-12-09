@@ -1,13 +1,13 @@
 /**
- * `@sqb/migrator` - a versioned, dialect-agnostic SQL migration runner for
- * `@sqb/connect`-supported databases.
+ * Versioned SQL migrations for the databases that `@sqb/connect` supports.
  *
- * A {@link MigrationPackage} (a set of numbered {@link Migration}s, each
- * with SQL-script/insert-data/custom-function {@link MigrationTask}s) is
- * applied to a target database by {@link DbMigrator.execute}, which picks
- * the {@link MigrationAdapter} implementation matching the connection's
- * dialect (see `db-migrator.ts`) and tracks applied versions in a per-
- * database bookkeeping table that adapter creates and maintains.
+ * You describe a {@link MigrationPackage}: numbered {@link Migration}s, each
+ * with SQL script, insert data or custom function {@link MigrationTask}s.
+ * {@link DbMigrator.execute} applies the migrations that the target database
+ * does not have yet, in version order. It stores the applied version in
+ * bookkeeping tables in the database.
+ *
+ * @packageDocumentation
  */
 export * from './constants.js';
 export * from './db-migrator.js';

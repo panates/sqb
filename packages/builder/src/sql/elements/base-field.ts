@@ -2,39 +2,52 @@ import { DataType } from '../../enums.js';
 import { SqlElement } from '../../serializable.js';
 
 /**
- * Abstract base for every `[schema.][table.]field` style column reference
- * ({@link Field}, {@link GroupColumn}, {@link OrderColumn},
- * {@link ReturningColumn}). Holds the parsed schema/table/field-name parts
- * shared by all of them.
+ * Base of the column references: {@link Field}, {@link GroupColumn},
+ * {@link OrderColumn} and {@link ReturningColumn}.
  */
 export interface BaseField extends SqlElement {
-  /** The column's portable data type, if known (used by {@link Field}). */
+  /** @internal */
   _dataType?: DataType;
-  /** Whether the column value is (or should be treated as) an array (used by {@link Field}). */
+  /** @internal */
   _isArray?: boolean;
+  /** @internal */
   _isDataSet?: boolean;
-  /** The bare field/column name (or `*`), without schema/table qualification. */
+  /** @internal */
   _field: string;
-  /** The schema name, if the reference was qualified with one. */
+  /** @internal */
   _schema?: string;
-  /** The table name, if the reference was qualified with one. */
+  /** @internal */
   _table?: string;
-  /** Whether this column sorts descending (used by {@link OrderColumn}). */
+  /** @internal */
   _descending?: boolean;
 }
 
-interface BaseFieldCtor {
+/** Call and construct signatures of {@link BaseField}. */
+export interface BaseFieldCtor {
+  /**
+   * Base constructor that the column references call. Use {@link Field},
+   * {@link GroupColumn}, {@link OrderColumn} or {@link ReturningColumn}
+   * instead.
+   *
+   * @throws TypeError If called directly rather than through a subclass.
+   */
   new (): BaseField;
+  /**
+   * Base constructor that the column references call. Use {@link Field},
+   * {@link GroupColumn}, {@link OrderColumn} or {@link ReturningColumn}
+   * instead.
+   *
+   * @throws TypeError If called directly rather than through a subclass.
+   */
   (): BaseField;
+  /** @internal */
   prototype: BaseField;
 }
 
 /**
- * Abstract constructor for column-reference elements. Not meant to be
- * constructed directly - use {@link Field}, {@link GroupColumn},
- * {@link OrderColumn}, or {@link ReturningColumn}.
+ * Base of the column references. Cannot be used on its own.
  *
- * @throws {@link TypeError} If instantiated directly rather than through a subclass.
+ * @see {@link BaseFieldCtor} for the signatures.
  */
 export const BaseField = function (this: BaseField) {
   if (!(this instanceof BaseField)) return new BaseField();

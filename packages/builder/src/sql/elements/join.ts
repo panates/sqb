@@ -8,16 +8,13 @@ import type { Select } from '../select.js';
 import type { Raw } from './raw.js';
 import { TableName } from './table-name.js';
 
-/**
- * A `JOIN` clause. Rather than constructing this directly with a
- * {@link JoinType}, prefer one of the fixed-type subclasses -
- * {@link InnerJoin}, {@link LeftJoin}, {@link LeftOuterJoin},
- * {@link RightJoin}, {@link RightOuterJoin}, {@link OuterJoin},
- * {@link FullOuterJoin}, {@link CrossJoin}.
- */
+// Implementation class behind the exported `Join`; the docs are on `export interface Join`.
 class JoinClass extends SqlElement {
+  /** @internal */
   _joinType!: JoinType;
+  /** @internal */
   _table!: TableName | Select | Raw;
+  /** @internal */
   _conditions: LogicalOperator = new And();
 
   get _type(): SerializationType {
@@ -25,8 +22,18 @@ class JoinClass extends SqlElement {
   }
 
   /**
-   * Adds `ON` conditions, combined with the existing conditions (and each
-   * other) using `AND`.
+   * Adds `ON` conditions. All conditions, from every call, are joined with
+   * `AND`.
+   *
+   * @param conditions - Operator elements or {@link Raw} elements.
+   * @returns This join, for chaining.
+   * @throws TypeError If a condition is not valid; see {@link LogicalOperator.add}.
+   *
+   * @example
+   * ```ts
+   * Select().from('t1').join(InnerJoin('t2').on(Eq('t2.id', Field('t1.id'))));
+   * // select * from t1 inner join t2 on t2.id = t1.id
+   * ```
    */
   on(...conditions: SqlElement[]): this {
     this._conditions.add(...conditions);
@@ -34,8 +41,10 @@ class JoinClass extends SqlElement {
   }
 
   /**
-   * Serializes as `<join type> join <table> [on <conditions>]`. A sub-select
-   * join target requires an alias (set via `.as(...)`).
+   * Writes the clause as `<join type> join <table> [on <conditions>]`.
+   * Called by `generate()`.
+   *
+   * @throws Error If the table is a sub-query without an alias.
    */
   _serialize(ctx: SerializeContext): string {
     const o = {
@@ -102,20 +111,32 @@ class JoinClass extends SqlElement {
   }
 }
 
-interface JoinCtor {
+/** Call and construct signatures of {@link Join}. */
+export interface JoinCtor {
+  /**
+   * Creates a `JOIN` clause of the given type.
+   *
+   * @param joinType - The kind of join.
+   * @param table - The joined table: a `[schema.]table [alias]` string, a {@link TableName}, a {@link Raw}, or a sub-query {@link Select}. A sub-query needs an alias, set with `Select.as()`; without one `generate()` throws an `Error`.
+   * @throws TypeError If `table` is not a string, `TableName`, `Select` or `Raw`.
+   */
   new (joinType: JoinType, table: string | TableName | Select | Raw): Join;
+  /**
+   * Creates a `JOIN` clause of the given type.
+   *
+   * @param joinType - The kind of join.
+   * @param table - The joined table: a `[schema.]table [alias]` string, a {@link TableName}, a {@link Raw}, or a sub-query {@link Select}. A sub-query needs an alias, set with `Select.as()`; without one `generate()` throws an `Error`.
+   * @throws TypeError If `table` is not a string, `TableName`, `Select` or `Raw`.
+   */
   (joinType: JoinType, table: string | TableName | Select | Raw): Join;
+  /** @internal */
   prototype: Join;
 }
 
 /**
- * Creates a `JOIN` clause of an arbitrary {@link JoinType}. Callable with or
- * without `new`. Prefer a fixed-type subclass such as {@link InnerJoin} or
- * {@link LeftJoin} unless the join type is only known dynamically.
+ * Creates a `JOIN` clause of any {@link JoinType}. Callable with or without `new`.
  *
- * @param joinType - The kind of join to serialize.
- * @param table - The joined table name, {@link TableName}, sub-`Select` (requires an alias via `.as(...)`), or {@link Raw}.
- * @throws {@link TypeError} If `table` isn't a string, `TableName`, `Select`, or `Raw`.
+ * @see {@link JoinCtor} for the parameters.
  */
 export const Join = function (
   this: Join,
@@ -143,4 +164,19 @@ export const Join = function (
 Join.prototype = JoinClass.prototype;
 Join.prototype.constructor = Join;
 
+/**
+ * A `JOIN` clause of a {@link Select}, written as
+ * `<join type> join <table> [on <conditions>]`.
+ *
+ * {@link InnerJoin}, {@link LeftJoin}, {@link LeftOuterJoin},
+ * {@link RightJoin}, {@link RightOuterJoin}, {@link OuterJoin},
+ * {@link FullOuterJoin} and {@link CrossJoin} create a join of a fixed type.
+ * Use {@link Join} itself when the {@link JoinType} is known only at run time.
+ *
+ * @example
+ * ```ts
+ * Select().from('t1').join(Join(JoinType.LEFT, 't2'));
+ * // select * from t1 left join t2, the same as LeftJoin('t2')
+ * ```
+ */
 export interface Join extends JoinClass {}

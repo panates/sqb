@@ -34,10 +34,9 @@ import type {
 const CLIENT_TOKEN = Symbol('CLIENT_TOKEN');
 
 /**
- * The NestJS dynamic module that actually registers `@sqb/nestjs`'s
- * providers - {@link SqbModule} is a thin public wrapper around this one.
- * Registered `@Global()` so the `SqbClient` provider need not be
- * re-imported into every feature module that injects it.
+ * The NestJS dynamic module that registers the providers of `@sqb/nestjs`.
+ * `SqbModule` is a thin public wrapper around it. It is `@Global()`, so the
+ * providers are global whatever the `global` option says.
  */
 @Global()
 @Module({})
@@ -64,14 +63,17 @@ export class SqbCoreModule
   /**
    * Registers `@sqb/nestjs` with connection options produced by an
    * injected factory (`asyncOptions.useFactory`), merged with
-   * environment-variable defaults via `getSqbConfig`.
+   * environment-variable defaults via `getSqbConfig`. The modules in
+   * `asyncOptions.imports` are imported, so the factory can inject their
+   * exported providers.
    *
-   * @throws {@link Error} if `asyncOptions.useFactory` is not given
+   * @throws AssertionError If `asyncOptions.useFactory` is not given.
    */
   static forRootAsync(asyncOptions: SqbModuleAsyncOptions): DynamicModule {
     assert.ok(asyncOptions.useFactory, 'useFactory is required');
     return this._createDynamicModule(asyncOptions, {
       global: asyncOptions.global,
+      imports: asyncOptions.imports,
       providers: [
         {
           provide: SQB_CONNECTION_OPTIONS,
@@ -90,8 +92,9 @@ export class SqbCoreModule
    * registers the `SqbClient` provider (under the caller-chosen `token`,
    * defaulting to the `SqbClient` class) built from whatever provider
    * `metadata` resolves `SQB_CONNECTION_OPTIONS`, plus the fixed
-   * {@link CLIENT_TOKEN} alias, a per-registration `SQB_MODULE_ID`, and a
-   * `Logger` provider (the caller's, or a new one scoped `'SQB'`).
+   * `CLIENT_TOKEN` alias, a per-registration `SQB_MODULE_ID`, and a
+   * `Logger` provider (the caller's; a new one with the caller's context
+   * when `logger` is a string; otherwise a new one with the context `'SQB'`).
    */
   private static _createDynamicModule(
     opts: SqbModuleOptions | SqbModuleAsyncOptions,
@@ -120,7 +123,10 @@ export class SqbCoreModule
       },
       {
         provide: Logger,
-        useValue: opts.logger || new Logger('SQB'),
+        useValue:
+          typeof opts.logger === 'string'
+            ? new Logger(opts.logger)
+            : opts.logger || new Logger('SQB'),
       },
     ];
     return {
@@ -169,7 +175,11 @@ export class SqbCoreModule
       });
   }
 
-  /** Closes the `SqbClient` connection as the NestJS application shuts down, waiting up to `connectionOptions.shutdownWaitMs` for it. */
+  /**
+   * Closes the `SqbClient` as the NestJS application shuts down. Waits up to
+   * `connectionOptions.shutdownWaitMs` for connections in use; without it,
+   * waits until they are released.
+   */
   async onApplicationShutdown() {
     await this.client.close(this.connectionOptions.shutdownWaitMs);
   }

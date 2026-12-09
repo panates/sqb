@@ -143,7 +143,9 @@ export class RowConverter {
     const result: any[] = [];
     for (let rowIdx = 0; rowIdx < rowLen; rowIdx++) {
       const row = rows[rowIdx];
-      const o = (await this._rowToObject(connection, fields, row)) || {};
+      const o =
+        (await this._rowToObject(connection, fields, row)) ||
+        Object.create(this.resultType.prototype);
       if (onTransform) onTransform(fields, row, o);
       result.push(o);
     }
@@ -214,7 +216,7 @@ export class RowConverter {
    * converters, keeping their (filtered) `rows`/`result` arrays aligned by
    * index throughout.
    *
-   * @throws {@link Error} If a to-many association's row count exceeds its `findCommand`'s `maxEagerFetch`.
+   * @throws Error If a to-many association's row count exceeds its `findCommand`'s `maxEagerFetch`.
    */
   private async _iterateForNested(
     node: RowConverter,
@@ -232,7 +234,7 @@ export class RowConverter {
       const prop = node._properties[propKey];
       if (isNestedProperty(prop)) {
         if (!(prop.paramValues && prop.paramValues.length)) continue;
-        const resultType = this.resultType;
+        const resultType = node.resultType;
         const promise = Promise.resolve(prop).then(
           async (p: NestedProperty) => {
             const findCommand = p.findCommand;
@@ -270,8 +272,11 @@ export class RowConverter {
               const row = rows[i];
               let obj = result[i];
               if (!obj) {
+                // The row had no other field: keep an object for the
+                // to-many rows
                 obj = {};
-                Object.setPrototypeOf(result, resultType.prototype);
+                Object.setPrototypeOf(obj, resultType.prototype);
+                result[i] = obj;
               }
               const f = fields.get('' + p.parentField);
               const keyValue = f && row[f.index];
@@ -292,14 +297,20 @@ export class RowConverter {
         // subResult[i] and rows[i] drift apart once any row is skipped, and
         // the recursive nested-property lookup below reads key values from
         // the wrong row.
+        // An object with no field of its own may still get to-many rows:
+        // give it an object, and keep it only if something lands in it.
         const subResult: any[] = [];
         const subRows: any[] = [];
+        const created: [any, any][] = [];
         result.forEach((r, idx) => {
-          const v = r[propKey];
-          if (v) {
-            subResult.push(v);
-            subRows.push(rows[idx]);
+          if (!r) return;
+          let v = r[propKey];
+          if (!v) {
+            v = Object.create(prop.converter.resultType.prototype);
+            created.push([r, v]);
           }
+          subResult.push(v);
+          subRows.push(rows[idx]);
         });
         promises.push(
           this._iterateForNested(
@@ -308,7 +319,11 @@ export class RowConverter {
             fields,
             subRows,
             subResult,
-          ),
+          ).then(() => {
+            for (const [r, v] of created) {
+              if (Object.keys(v).length) r[propKey] = v;
+            }
+          }),
         );
       }
     }
@@ -319,7 +334,7 @@ export class RowConverter {
    * Guards against an infinite projection loop (e.g. entity A embeds B
    * which embeds A again) by walking up `parent` links.
    *
-   * @throws {@link Error} If `t` already appears as an ancestor converter's `resultType`.
+   * @throws Error If `t` already appears as an ancestor converter's `resultType`.
    */
   private _checkCircularDep(t: Type): void {
     if (this.resultType === t) throw new Error('Circular fields requested');

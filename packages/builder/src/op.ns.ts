@@ -23,58 +23,111 @@ import { NotLike } from './sql/operators/not-like.js';
 import { Or } from './sql/operators/or.js';
 
 /**
- * Maps every string key a plain-object condition (e.g.
- * `{ age: { gt: 18 } }` or `Where({ age: { '>': 18 } })`) can use to the
- * operator constructor it resolves to, including symbolic aliases (`'>'`,
- * `'!='`, `'!in'`, etc.) alongside the named ones (`'gt'`, `'ne'`, `'notIn'`).
- * Consulted by {@link LogicalOperator}'s object-condition parsing.
+ * The operator names of plain-object conditions, and the operator each one
+ * creates. In a condition key, the name follows the column, as in
+ * `{ 'age >': 18 }` or `{ 'status !in': ['a', 'b'] }`, or it is a key of an
+ * operator object after a column, as in `{ age: { '>': 18, '<': 65 } }`
+ * (every key of such an object must be an operator name; an object with no
+ * operator name is compared as a value). A key with only a column creates
+ * {@link Eq}, or {@link In} when the value is an array. `and`, `or`, `exists`, `!exists`, `notExists` and `not` are keys
+ * on their own, never after a column. See {@link LogicalOperator} for the
+ * object form.
+ *
+ * @example
+ * ```ts
+ * Select().from('customers').where({ 'age >=': 18, 'name like': 'J%' });
+ * // select * from customers where age >= 18 and name like 'J%'
+ *
+ * Select().from('customers').where({ age: { gte: 18, lt: 65 } });
+ * // select * from customers where (age >= 18 and age < 65)
+ * ```
  */
 export interface OperatorsMap {
+  /** `{ and: [...] }`: a nested {@link And} group. Used as a key on its own, not after a column. */
   and: typeof And;
+  /** `{ or: [...] }`: a nested {@link Or} group. Used as a key on its own, not after a column. */
   or: typeof Or;
+  /** {@link Eq}: `=`. */
   eq: typeof Eq;
+  /** {@link Eq}: `=`. */
   '=': typeof Eq;
+  /** {@link Ne}: `!=`. */
   ne: typeof Ne;
+  /** {@link Ne}: `!=`. */
   '!=': typeof Ne;
+  /** {@link Gt}: `>`. */
   gt: typeof Gt;
+  /** {@link Gt}: `>`. */
   '>': typeof Gt;
+  /** {@link Gte}: `>=`. */
   gte: typeof Gte;
+  /** {@link Gte}: `>=`. */
   '>=': typeof Gte;
+  /** {@link Lt}: `<`. */
   lt: typeof Lt;
+  /** {@link Lt}: `<`. */
   '<': typeof Lt;
+  /** {@link Lte}: `<=`. */
   lte: typeof Lte;
+  /** {@link Lte}: `<=`. */
   '<=': typeof Lte;
+  /** {@link Between}, with a `[low, high]` value. */
   between: typeof Between;
+  /** {@link Between}, with a `[low, high]` value. */
   btw: typeof Between;
+  /** {@link NotBetween}, with a `[low, high]` value. */
   notBetween: typeof NotBetween;
+  /** {@link NotBetween}, with a `[low, high]` value. */
   nbtw: typeof NotBetween;
+  /** {@link NotBetween}, with a `[low, high]` value. */
   '!between': typeof NotBetween;
+  /** {@link NotBetween}, with a `[low, high]` value. */
   '!btw': typeof NotBetween;
+  /** {@link In}, with an array value. */
   in: typeof In;
+  /** {@link NotIn}, with an array value. */
   notIn: typeof NotIn;
+  /** {@link NotIn}, with an array value. */
   nin: typeof NotIn;
+  /** {@link NotIn}, with an array value. */
   '!in': typeof NotIn;
+  /** {@link Like}. */
   like: typeof Like;
+  /** `{ not: condition }`: a {@link Not} of the condition. Used as a key on its own, not after a column. */
   not: typeof Not;
+  /** {@link NotLike}. */
   notLike: typeof NotLike;
+  /** {@link NotLike}. */
   nlike: typeof NotLike;
+  /** {@link NotLike}. */
   '!like': typeof NotLike;
+  /** {@link ILike}. */
   ilike: typeof ILike;
+  /** {@link NotILike}. */
   notILike: typeof NotILike;
+  /** {@link NotILike}. */
   nilike: typeof NotILike;
+  /** {@link NotILike}. */
   '!ilike': typeof NotILike;
+  /** {@link Is}. */
   is: typeof Is;
+  /** {@link IsNot}. */
   isNot: typeof IsNot;
+  /** {@link IsNot}. */
   '!is': typeof IsNot;
+  /** `{ exists: subQuery }`: an {@link Exists} check. Used as a key on its own, not after a column. */
   exists: typeof Exists;
+  /** `{ notExists: subQuery }`: a {@link NotExists} check. Used as a key on its own, not after a column. */
   notExists: typeof NotExists;
+  /** `{ '!exists': subQuery }`: a {@link NotExists} check. Used as a key on its own, not after a column. */
   '!exists': typeof NotExists;
+  /** {@link Match}. */
   match: typeof Match;
 }
 
 /**
- * Concrete lookup table backing {@link OperatorsMap}, resolving each
- * supported plain-object condition key/alias to its operator constructor.
+ * The operators of plain-object conditions, keyed by name; see
+ * {@link OperatorsMap}.
  */
 const Operators: OperatorsMap = {
   and: And,

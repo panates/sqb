@@ -41,7 +41,7 @@ describe('migrator:DbMigrator (sqlite)', () => {
   it('should change nothing in a dry run', async () => {
     const migrator = new DbMigrator();
     const emitted: string[] = [];
-    for (const ev of ['commit', 'rollback', 'finish'])
+    for (const ev of ['commit', 'rollback', 'finish'] as const)
       migrator.on(ev, () => emitted.push(ev));
     await migrator.execute({
       ...defaultOptions,
@@ -123,5 +123,53 @@ describe('migrator:DbMigrator (sqlite)', () => {
         }),
       /Version mismatch/,
     );
+  });
+  it('should resolve globs against the caller of execute() when baseDir is not given', async () => {
+    const otherDbFile = path.join(os.tmpdir(), 'sqb-migrator-basedir.sqlite');
+    fs.rmSync(otherDbFile, { force: true });
+    const migrator = new DbMigrator();
+    await migrator.execute({
+      ...defaultOptions,
+      connection: { dialect: 'sqlite', database: otherDbFile },
+      migrationPackage: {
+        name: 'TestSqliteNoBaseDir',
+        migrations: [
+          {
+            version: 1,
+            tasks: ['_support/test1-sqlite/v010.task.sql'],
+          },
+        ],
+      },
+    });
+    const other = new DatabaseSync(otherDbFile);
+    try {
+      const row = other
+        .prepare(`SELECT name FROM sqlite_master WHERE name='table1'`)
+        .get();
+      assert.ok(row, 'table1 was not created');
+    } finally {
+      other.close();
+      fs.rmSync(otherDbFile, { force: true });
+    }
+  });
+
+  it('should substitute an empty script variable with an empty string', async () => {
+    const migrator = new DbMigrator();
+    await migrator.execute({
+      ...defaultOptions,
+      infoSchema: '__migration_test_vars',
+      scriptVariables: { suffix: '' },
+      migrationPackage: {
+        name: 'TestSqliteEmptyVariable',
+        baseDir: '.',
+        migrations: [
+          {
+            version: 1,
+            tasks: [{ script: 'CREATE TABLE table_var$(suffix) (id INTEGER)' }],
+          },
+        ],
+      },
+    });
+    assert.strictEqual(tableExists('table_var'), true);
   });
 });

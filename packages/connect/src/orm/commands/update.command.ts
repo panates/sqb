@@ -35,7 +35,7 @@ export class UpdateCommand {
    * Builds and executes the update query.
    *
    * @returns The number of rows updated (`0` without even executing a query, if no field had a value to update).
-   * @throws {@link Error} If the entity isn't `@Entity`-decorated.
+   * @throws Error If the entity isn't `@Entity`-decorated.
    */
   static async execute(args: UpdateCommandArgs): Promise<number> {
     const { entity } = args;
@@ -74,9 +74,12 @@ export class UpdateCommand {
       else query.comment(args.comment as any);
     }
     const qr = await args.connection.execute(query, {
-      params: args.params ? [...args.params, ctx.queryParams] : ctx.queryParams,
+      // The values to set are bound as named "I$_..." params, next to the
+      // filter's params
+      params: { ...args.params, ...ctx.queryParams },
       objectRows: false,
       cursor: false,
+      prettyPrint: args.prettyPrint,
     });
     return qr.rowsAffected || 0;
   }
@@ -101,7 +104,7 @@ export class UpdateCommand {
    * name prefix/suffix applied. Fields absent from `values` (`undefined`)
    * are left unset - only fields actually present are updated.
    *
-   * @throws {@link Error} If a `notNull` column is explicitly set to `null`.
+   * @throws Error If a `notNull` column is explicitly set to `null`.
    */
   protected static async _prepareParams(
     ctx: UpdateCommandContext,

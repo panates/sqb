@@ -3,31 +3,31 @@ import { resolveEntityMeta } from '../util/orm.helper.js';
 import type { EntityMetadata } from './entity-metadata.js';
 import type { FieldMetadata } from './field-metadata.js';
 
-/** Options accepted by the `@Embedded(...)` decorator. */
+/** Options accepted by the `@Embedded(...)` decorator: `fieldNamePrefix`, `fieldNameSuffix`, `hidden` and `exclusive`. */
 export type EmbeddedFieldOptions = Partial<
   Omit<EmbeddedFieldMetadata, 'entity' | 'name' | 'kind' | 'type'>
 >;
 
 /**
- * Metadata describing one `@Embedded`-decorated field: a nested entity
- * whose own columns are flattened into (and read back from) the parent
- * entity's table row, optionally with a name prefix/suffix.
+ * Metadata of an `@Embedded` field: a nested object whose `@Column`
+ * properties are stored in columns of the parent's table.
  */
 export interface EmbeddedFieldMetadata extends FieldMetadata {
   readonly kind: 'object';
-  /** The embedded entity type (or a thunk resolving to one). */
+  /** The nested class, or a function that returns it. */
   type: TypeThunk;
-  /** Prepended to each embedded field's own table column name. */
+  /** Added before the column name of each nested column. */
   fieldNamePrefix?: string;
-  /** Appended to each embedded field's own table column name. */
+  /** Added after the column name of each nested column. */
   fieldNameSuffix?: string;
 }
 
+/** Helpers for {@link EmbeddedFieldMetadata}. */
 export namespace EmbeddedFieldMetadata {
   /**
-   * Resolves `meta.type` to its {@link EntityMetadata}.
+   * Resolves `meta.type` and returns its {@link EntityMetadata}.
    *
-   * @throws {@link Error} If `meta.type` doesn't resolve to an `@Entity`-decorated class.
+   * @throws Error If `meta.type` does not resolve to a class with entity metadata.
    */
   export async function resolveType(
     meta: EmbeddedFieldMetadata,

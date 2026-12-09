@@ -42,4 +42,16 @@ describe('connect:Repository.count()', () => {
     const c2 = await repo.count({ filter: { 'customers.countryCode': 'DE' } });
     expect(c2).toStrictEqual(1);
   });
+  it('should apply prettyPrint', async () => {
+    const repo = client.getRepository<Country>(Country);
+    const sqls: string[] = [];
+    const listener = req => sqls.push(req.sql);
+    client.on('execute', listener);
+    try {
+      await repo.count({ filter: { code: 'TR' }, prettyPrint: true });
+    } finally {
+      client.off('execute', listener);
+    }
+    expect(sqls[0]).toContain('\n');
+  });
 });

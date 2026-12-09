@@ -1,10 +1,15 @@
 import oracledb from 'oracledb';
 
-/** This package's own version, kept in step with its `package.json` by `rman version`
- *  (see `.rmanrc` `version.stamp`) - never edit it by hand. */
+/** The version of this package, the same as the `version` in its `package.json`. */
+// Kept in step with package.json by `rman version` (see `.rmanrc` `version.stamp`).
+// Never edit it by hand.
 export const version = '6.8.2';
 
-/** Maps the `oracledb` driver's `DB_TYPE_*` names to SQB's portable Oracle data type name strings. */
+/**
+ * Maps the `oracledb` driver's `DB_TYPE_*` names to SQB's Oracle data type names.
+ *
+ * @internal
+ */
 export const dataTypeNames = {
   [oracledb.DB_TYPE_BFILE.name]: 'BFILE',
   [oracledb.DB_TYPE_BINARY_DOUBLE.name]: 'BINARY_DOUBLE',
@@ -33,7 +38,12 @@ export const dataTypeNames = {
   [oracledb.DB_TYPE_VARCHAR.name]: 'VARCHAR',
 };
 
-/** Maps the `oracledb` driver's `DB_TYPE_*` names to the portable JS type name a fetched column value of that type should be reported as. */
+/**
+ * Maps the `oracledb` driver's `DB_TYPE_*` names to the JS type name reported
+ * for a fetched column of that type.
+ *
+ * @internal
+ */
 export const fetchTypeMap = {
   [oracledb.DB_TYPE_BFILE.name]: 'object',
   [oracledb.DB_TYPE_BINARY_DOUBLE.name]: 'number',
@@ -47,7 +57,7 @@ export const fetchTypeMap = {
   [oracledb.DB_TYPE_DATE.name]: 'Date',
   [oracledb.DB_TYPE_INTERVAL_DS.name]: 'string',
   [oracledb.DB_TYPE_INTERVAL_YM.name]: 'string',
-  [oracledb.DB_TYPE_LONG.name]: 'number',
+  [oracledb.DB_TYPE_LONG.name]: 'string',
   [oracledb.DB_TYPE_LONG_RAW.name]: 'Buffer',
   [oracledb.DB_TYPE_NCHAR.name]: 'string',
   [oracledb.DB_TYPE_NCLOB.name]: 'object',
@@ -55,7 +65,7 @@ export const fetchTypeMap = {
   [oracledb.DB_TYPE_NVARCHAR.name]: 'string',
   [oracledb.DB_TYPE_OBJECT.name]: 'object',
   [oracledb.DB_TYPE_RAW.name]: 'Buffer',
-  [oracledb.DB_TYPE_ROWID.name]: 'number',
+  [oracledb.DB_TYPE_ROWID.name]: 'string',
   [oracledb.DB_TYPE_TIMESTAMP.name]: 'Date',
   [oracledb.DB_TYPE_TIMESTAMP_LTZ.name]: 'Date',
   [oracledb.DB_TYPE_TIMESTAMP_TZ.name]: 'Date',

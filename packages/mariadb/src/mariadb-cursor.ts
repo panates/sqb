@@ -2,15 +2,15 @@ import type { Readable } from 'node:stream';
 import type { Adapter, RowType } from '@sqb/connect';
 
 /**
- * `@sqb/connect` {@link Adapter.Cursor} wrapping the `mariadb` driver's
- * `queryStream()` result: consumes it via its async iterator, `fetch(n)`
- * pulling up to `n` rows at a time.
+ * The {@link Adapter.Cursor} a cursor-mode query returns on MariaDB. It reads
+ * the rows of a `mariadb` query stream, `nRows` at a time.
  */
 export class MariadbCursor implements Adapter.Cursor {
   private _iterator?: AsyncIterableIterator<any>;
   private readonly _rowType: RowType;
   private readonly _stream: Readable;
 
+  /** @internal */
   constructor(
     stream: Readable,
     opts: {
@@ -22,15 +22,17 @@ export class MariadbCursor implements Adapter.Cursor {
     this._iterator = stream[Symbol.asyncIterator]();
   }
 
+  /** Whether the cursor is closed. It closes itself when the rows run out. */
   get isClosed() {
     return !this._iterator;
   }
 
+  /** Whether rows come as arrays or as objects. */
   get rowType(): RowType {
     return this._rowType;
   }
 
-  /** Stops consuming the stream - see the inline comment for why this uses the stream's own `close()` rather than just dropping the iterator. */
+  /** Closes the cursor and stops the driver's stream. Later {@link fetch} calls return `undefined`. */
   async close(): Promise<void> {
     this._iterator = undefined;
     // mariadb's stream exposes a custom close() that stops pulling further
@@ -39,7 +41,12 @@ export class MariadbCursor implements Adapter.Cursor {
     (this._stream as any).close?.();
   }
 
-  /** Pulls up to `nRows` more rows from the stream, or `undefined` once it's exhausted. */
+  /**
+   * Reads up to `nRows` more rows.
+   *
+   * @param nRows - The most rows to return.
+   * @returns The rows, or `undefined` when no rows are left or the cursor is closed.
+   */
   async fetch(nRows: number): Promise<any[] | undefined> {
     if (!this._iterator) return undefined;
     const rows: any[] = [];

@@ -4,9 +4,13 @@ import type { Cursor } from './cursor.js';
 
 /** Options for {@link Cursor.toStream}. */
 export interface CursorStreamOptions {
-  /** When true, the stream pushes row objects directly; otherwise it emits a streamed JSON array (`[row,row,...]`) as text chunks. */
+  /**
+   * When true, the stream emits one row object per `data` event. Otherwise
+   * it emits text chunks that together form one JSON array of rows.
+   * Default: `false`.
+   */
   objectMode?: boolean;
-  /** Maximum number of rows to stream before ending, regardless of how many the cursor has left. */
+  /** The most rows to stream. The stream ends after this many rows. Default: no limit. */
   limit?: number;
 }
 
@@ -14,11 +18,21 @@ const inspect = Symbol.for('nodejs.util.inspect.custom');
 const debug = _debug('sqb:cursorstream');
 
 /**
- * A Node `Readable` stream over a {@link Cursor}'s rows, created via
- * `cursor.toStream(...)`. In non-object mode, produces a valid streamed JSON
- * array of rows (`[`, each row, `,`-separated, then `]`); in object mode,
- * pushes each row as-is. Closing the stream (or it reaching EOF) closes the
- * underlying cursor.
+ * A Node.js `Readable` stream over a {@link Cursor}'s rows. Create it with
+ * `cursor.toStream()`.
+ *
+ * In object mode it emits each row as it is. Otherwise it emits text that
+ * forms one JSON array: `[`, the rows as `JSON.stringify(row)` separated by
+ * commas, then `]`. You can pipe that straight into an HTTP response.
+ *
+ * Closing the stream, or reaching its end, closes the cursor.
+ *
+ * @example
+ * ```ts
+ * const stream = cursor.toStream({ objectMode: true });
+ * stream.on('data', row => console.log(row));
+ * stream.on('end', () => console.log('done'));
+ * ```
  */
 export class CursorStream extends Readable {
   private readonly _cursor: Cursor;
@@ -27,6 +41,10 @@ export class CursorStream extends Readable {
   private _rowNum = -1;
   private _eof = false;
 
+  /**
+   * @param cursor - The cursor to read rows from.
+   * @param options - Stream options. They are also passed to `Readable`.
+   */
   constructor(cursor: Cursor, options?: CursorStreamOptions) {
     super(options);
 
@@ -43,14 +61,14 @@ export class CursorStream extends Readable {
   }
 
   /**
-   * Returns if stream is closed.
+   * `true` once the underlying cursor is closed.
    */
   get isClosed(): boolean {
     return this._cursor.isClosed;
   }
 
   /**
-   * Closes stream and releases the cursor
+   * Pauses and unpipes the stream, then closes the cursor.
    */
   close(): Promise<void> {
     this.pause();
@@ -58,14 +76,17 @@ export class CursorStream extends Readable {
     return this._cursor.close();
   }
 
+  /** Returns a short description, such as `[object CursorStream]`. */
   toString(): string {
     return '[object ' + Object.getPrototypeOf(this).constructor.name + ']';
   }
 
+  /** Returns the same text as `toString()`, for Node's `util.inspect`. */
   [inspect]() {
     return this.toString();
   }
 
+  /** Reads the next row from the cursor. Called by Node's stream machinery; do not call it yourself. */
   _read() {
     if (this._rowNum >= this._limit) {
       // Mirror the natural-EOF path below: close the JSON array (or push
@@ -113,6 +134,10 @@ export class CursorStream extends Readable {
       });
   }
 
+  /**
+   * Emits an event, like `Readable.emit`. An `error` event with no
+   * listener is dropped instead of thrown.
+   */
   emit(event: string | symbol, ...args: any[]): boolean {
     // Node's EventEmitter throws when 'error' is emitted with no listener
     // attached; guard against that specifically. Exceptions thrown by

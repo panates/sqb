@@ -7,12 +7,11 @@ import { And } from './operators/and.js';
 import { LogicalOperator } from './operators/logical-operator.js';
 import { Query } from './query.js';
 
-/**
- * A `DELETE FROM ...` query builder. Construct via the exported
- * {@link Delete} factory rather than this class directly.
- */
+// Implementation class behind the exported `Delete`; the docs are on `export interface Delete`.
 class DeleteClass extends Query {
+  /** @internal */
   _table!: TableName | Raw;
+  /** @internal */
   _where?: LogicalOperator;
 
   get _type(): SerializationType {
@@ -20,10 +19,14 @@ class DeleteClass extends Query {
   }
 
   /**
-   * Adds conditions to the `WHERE` clause, combined with the existing
-   * conditions (and each other) using `AND`.
+   * Adds conditions to the `WHERE` clause. All conditions, from every call,
+   * are joined with `AND`.
    *
-   * @param operator - One or more {@link Operator}/{@link Raw} instances, or a plain object condition resolved via {@link OperatorsMap}.
+   * @param operator - Operator elements, {@link Raw} elements, or
+   * plain-object conditions such as `{ 'id >': 5 }`. See
+   * {@link LogicalOperator} for the object form.
+   * @returns This query, for chaining.
+   * @throws TypeError If a condition is not valid or names an unknown operator; see {@link LogicalOperator.add}.
    */
   where(...operator: any[]): this {
     this._where = this._where || new And();
@@ -31,9 +34,7 @@ class DeleteClass extends Query {
     return this;
   }
 
-  /**
-   * Serializes this query into a `delete from ...` statement.
-   */
+  /** Writes the `delete from ...` statement. Called by `generate()`. */
   _serialize(ctx: SerializeContext): string {
     const o = {
       table: this._table._serialize(ctx),
@@ -46,7 +47,10 @@ class DeleteClass extends Query {
     return 'delete from ' + o.table + (o.where ? '\n' + o.where : '');
   }
 
-  /** Serializes the `WHERE` clause, or an empty string if none was set. */
+  /**
+   * Serializes the `WHERE` clause, or an empty string if none was set.
+   * @internal
+   */
   _serializeWhere(ctx: SerializeContext): string {
     if (!this._where) return '';
     const s = this._where._serialize(ctx);
@@ -57,22 +61,30 @@ class DeleteClass extends Query {
   }
 }
 
-interface DeleteCtor {
+/** Call and construct signatures of {@link Delete}. */
+export interface DeleteCtor {
+  /**
+   * Creates a `DELETE` query.
+   *
+   * @param tableName - The table, as a `[schema.]table [alias]` string, a {@link TableName} or a {@link Raw}.
+   * @throws TypeError If `tableName` is not a non-empty string, a `TableName` or a `Raw`.
+   */
   new (tableName: string | TableName | Raw): Delete;
+  /**
+   * Creates a `DELETE` query.
+   *
+   * @param tableName - The table, as a `[schema.]table [alias]` string, a {@link TableName} or a {@link Raw}.
+   * @throws TypeError If `tableName` is not a non-empty string, a `TableName` or a `Raw`.
+   */
   (tableName: string | TableName | Raw): Delete;
+  /** @internal */
   prototype: Delete;
 }
 
 /**
  * Creates a `DELETE` query builder. Callable with or without `new`.
  *
- * @param tableName - The target table name, {@link TableName}, or a {@link Raw} expression.
- * @throws {@link TypeError} If `tableName` isn't a string, `TableName`, or `Raw`.
- *
- * @example
- * ```ts
- * Delete('users').where({ id: 5 }).generate({ dialect: 'postgres' });
- * ```
+ * @see {@link DeleteCtor} for the parameters.
  */
 export const Delete = function (
   this: Delete,
@@ -100,4 +112,16 @@ export const Delete = function (
 Delete.prototype = DeleteClass.prototype;
 Delete.prototype.constructor = Delete;
 
+/**
+ * A `DELETE` query builder, written as `delete from <table> [where ...]`.
+ * Without conditions it deletes every row of the table.
+ *
+ * Create one with {@link Delete}, with or without `new`.
+ *
+ * @example
+ * ```ts
+ * Delete('customers').where(Eq('id', 1)).generate().sql;
+ * // delete from customers where id = 1
+ * ```
+ */
 export interface Delete extends DeleteClass {}

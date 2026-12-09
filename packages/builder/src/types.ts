@@ -2,8 +2,9 @@ import { DataType, SerializationType } from './enums.js';
 import type { SerializeContext } from './serialize-context.js';
 
 /**
- * Signature of a dialect-specific (or per-query, via a `serialize` event
- * hook) serialization override.
+ * A function that can replace how one part of a query is written. Used as
+ * {@link SerializerExtension.serialize} by dialects, and as a listener of a
+ * query's `'serialize'` event.
  *
  * @param ctx - The active serialization context for the current `generate()` call.
  * @param type - The {@link SerializationType} (or extension-defined string) of the fragment being serialized.
@@ -61,12 +62,15 @@ export interface SerializerExtension {
  */
 export interface GenerateOptions {
   /**
-   * Dialect that query to be generated for. Etc: postgres, oracle, sqlite ...
+   * The dialect to write the SQL for, such as `postgres`, `oracle` or
+   * `sqlite`. It takes effect only when the dialect package, such as
+   * `@sqb/postgres-dialect`, has been imported. Without it the generic SQL
+   * is written.
    */
   dialect?: string;
   /** When true, formats the generated SQL across multiple indented lines instead of a single compact line. */
   prettyPrint?: boolean;
-  /** Values to substitute for `Param`/`:name` placeholders that appear in the query. */
+  /** Values of the {@link Param} placeholders of the query, keyed by name. Values set with `Query.values()` win over these. */
   params?: Record<string, any>;
   /** Optional dialect version string, forwarded to dialect extensions that need to branch on it (e.g. syntax available only from a certain version). */
   dialectVersion?: string;
@@ -95,6 +99,17 @@ export interface ParamOptions {
 }
 
 /**
+ * A column requested with `returning()`, as listed in
+ * `GenerateResult.returningFields`.
+ */
+export interface ReturningField {
+  /** The column name. */
+  field: string;
+  /** The alias the column is returned under, if one was given. */
+  alias?: string;
+}
+
+/**
  * The result of calling `generate()` on a query: the SQL text plus enough
  * metadata to execute it against a real database driver.
  */
@@ -105,6 +120,9 @@ export interface GenerateResult {
   params?: any;
   /** Per-parameter type/array metadata, in the same shape (object or array) as `params`. */
   paramOptions?: Record<string, ParamOptions> | ParamOptions[];
-  /** The columns requested via `.returning(...)`, if any, with their optional aliases - lets a caller map result rows back to field names. */
-  returningFields?: { field: string; alias?: string }[];
+  /**
+   * The columns requested with `returning()`, if any. Each entry has the
+   * column name in `field` and its alias, if one was given, in `alias`.
+   */
+  returningFields?: ReturningField[];
 }

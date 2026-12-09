@@ -34,7 +34,7 @@ export class CreateCommand {
    * Builds and executes the insert query.
    *
    * @returns The inserted row's primary-key column values, when `args.returning` was set and the entity has a primary key; otherwise `undefined`.
-   * @throws {@link Error} If the entity isn't `@Entity`-decorated, or no insertable field had a value.
+   * @throws Error If the entity isn't `@Entity`-decorated, or no insertable field had a value.
    */
   static async execute(args: CreateCommandArgs): Promise<any> {
     const { entity } = args;
@@ -73,6 +73,7 @@ export class CreateCommand {
       params: ctx.queryParams,
       objectRows: false,
       cursor: false,
+      prettyPrint: args.prettyPrint,
     });
 
     if (args.returning && qr.fields && qr.rows?.length) {
@@ -94,7 +95,7 @@ export class CreateCommand {
    * enum validation, and required-ness checks along the way) and recursing
    * into embedded fields with their name prefix/suffix applied.
    *
-   * @throws {@link Error} If a `notNull` (and not auto-generated) column has no value.
+   * @throws Error If a `notNull` (and not auto-generated) column has no value.
    */
   protected static async _prepareParams(
     ctx: CreateCommandContext,

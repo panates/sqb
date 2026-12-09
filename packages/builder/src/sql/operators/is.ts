@@ -2,22 +2,35 @@ import { OperatorType } from '../../enums.js';
 import { SqlElement } from '../../serializable.js';
 import { CompOperator } from './comp-operator.js';
 
-/** An `IS` comparison (typically used for `IS NULL`/`IS TRUE`/`IS FALSE`-style checks). Construct via the exported {@link Is} factory rather than this class directly. */
+// Implementation class behind the exported `Is`; the docs are on `export interface Is`.
 class IsClass extends CompOperator {}
 
-interface IsCtor {
+/** Call and construct signatures of {@link Is}. */
+export interface IsCtor {
+  /**
+   * Creates an `IS` comparison, usually against `null`, `true` or `false`.
+   *
+   * @param left - The left operand: a column name, optionally followed by `[]` to mark an array column, or a {@link SqlElement}.
+   * @param right - The value or {@link SqlElement} to compare with.
+   * @throws TypeError If `left` is a string that is not a column name.
+   */
   new (left: string | SqlElement, right?: any): Is;
+  /**
+   * Creates an `IS` comparison, usually against `null`, `true` or `false`.
+   *
+   * @param left - The left operand: a column name, optionally followed by `[]` to mark an array column, or a {@link SqlElement}.
+   * @param right - The value or {@link SqlElement} to compare with.
+   * @throws TypeError If `left` is a string that is not a column name.
+   */
   (left: string | SqlElement, right?: any): Is;
+  /** @internal */
   prototype: Is;
 }
 
 /**
- * Creates an `IS` comparison (`left is right`), e.g. `Is('deletedAt', null)`
- * for `deletedAt is null`. Callable with or without `new`.
+ * Creates an `IS` comparison, usually against `null`, `true` or `false`. Callable with or without `new`.
  *
- * @param left - A `field[]` expression string (`[]` suffix marks it as an array field), or a {@link SqlElement}.
- * @param right - The value (or {@link SqlElement}) to compare against - typically `null`, `true`, or `false`.
- * @throws {@link TypeError} If `left` is a string that doesn't match the expected expression format.
+ * @see {@link IsCtor} for the parameters.
  */
 export const Is = function (this: Is, left: string | SqlElement, right?: any) {
   if (!(this instanceof Is)) return new Is(left, right);
@@ -25,7 +38,7 @@ export const Is = function (this: Is, left: string | SqlElement, right?: any) {
   this._operatorType = OperatorType.is;
   this._symbol = 'is';
   if (typeof left === 'string') {
-    const m = left.match(/^([\w\\.$]+)(\[])?/);
+    const m = left.match(/^([\w\\.$]+)(\[])?$/);
     if (!m)
       throw new TypeError(`"${left}" is not a valid expression definition`);
     this._left = m[1];
@@ -36,4 +49,19 @@ export const Is = function (this: Is, left: string | SqlElement, right?: any) {
 Is.prototype = IsClass.prototype;
 Is.prototype.constructor = Is;
 
+/**
+ * An `IS` comparison, usually against `null`, `true` or `false`, written as `left is right`.
+ *
+ * Create one with {@link Is}, with or without `new`. In a plain-object
+ * condition, use the key `'column is'`.
+ *
+ * @example
+ * ```ts
+ * Select().from('customers').where(Is('deleted_at', null));
+ * // select * from customers where deleted_at is null
+ *
+ * Select().from('customers').where({ 'deleted_at is': null });
+ * // select * from customers where deleted_at is null
+ * ```
+ */
 export interface Is extends IsClass {}

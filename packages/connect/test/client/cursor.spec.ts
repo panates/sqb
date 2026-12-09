@@ -303,4 +303,67 @@ describe('connect:Cursor', () => {
       expect(cursor!.row.customField).toStrictEqual(10);
     });
   });
+  it('should reset() clear the current row', async () => {
+    await client.acquire(async (connection: SqbConnection) => {
+      const result = await connection.execute(Select().from('customers'));
+      cursor = result && result.cursor;
+      cursor!.cached();
+      await cursor!.seek(5);
+      expect(cursor!.row).toBeDefined();
+      cursor!.reset();
+      expect(cursor!.row).toBeUndefined();
+      expect((await cursor!.next()).id).toBeDefined();
+      expect(cursor!.rowNum).toStrictEqual(1);
+    });
+  });
+
+  it('should fetchAll() return the number of rows in the result', async () => {
+    await client.acquire(async (connection: SqbConnection) => {
+      const count = (
+        await connection.execute('select count(*) as n from customers', {
+          cursor: false,
+        })
+      ).rows![0].n;
+      const result = await connection.execute(Select().from('customers'));
+      cursor = result && result.cursor;
+      cursor!.cached();
+      await cursor!.seek(3);
+      expect(await cursor!.fetchAll()).toStrictEqual(Number(count));
+      expect(cursor!.rowNum).toStrictEqual(3);
+    });
+  });
+
+  it('should a cached cursor keep moving forward after fetchAll()', async () => {
+    await client.acquire(async (connection: SqbConnection) => {
+      const result = await connection.execute(Select().from('customers'), {
+        fetchRows: 10,
+      });
+      cursor = result && result.cursor;
+      cursor!.cached();
+      const total = await cursor!.fetchAll();
+      expect(cursor!.rowNum).toStrictEqual(0);
+      let n = 0;
+      let lastId: any;
+      let row: any;
+      while ((row = await cursor!.next())) {
+        n++;
+        expect(cursor!.rowNum).toStrictEqual(n);
+        expect(row.id).not.toStrictEqual(lastId);
+        lastId = row.id;
+      }
+      expect(n).toStrictEqual(total);
+      expect(cursor!.isEof).toStrictEqual(true);
+      expect((await cursor!.prev()).id).toStrictEqual(lastId);
+      expect(cursor!.rowNum).toStrictEqual(total);
+    });
+  });
+  it('should drop a field the FieldNaming function maps to no name', async () => {
+    await client.acquire(async (connection: SqbConnection) => {
+      const result = await connection.execute('select 1 as a, 2 as b, 3 as c', {
+        namingStrategy: name => (name === 'a' ? undefined : name),
+      });
+      cursor = result.cursor!;
+      expect(await cursor.next()).toStrictEqual({ b: 2, c: 3 });
+    });
+  });
 });

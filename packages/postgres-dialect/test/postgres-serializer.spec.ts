@@ -253,6 +253,19 @@ describe('postgres-dialect:PostgresSerializer', () => {
     );
   });
 
+  it('Should throw a TypeError for "match" with an object as third argument', () => {
+    const query = sql
+      .Select()
+      .from('table1')
+      .where(sql.Match('search', sql.Param('text'), { table: 'x' }));
+    expect(() =>
+      query.generate({ dialect: 'postgres', params: { text: 'abc' } }),
+    ).toThrow(TypeError);
+    expect(() =>
+      query.generate({ dialect: 'postgres', params: { text: 'abc' } }),
+    ).toThrow(/text search configuration name/);
+  });
+
   it('Should compare array using "not in" operator', () => {
     const query = sql
       .Select()

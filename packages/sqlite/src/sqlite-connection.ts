@@ -13,17 +13,21 @@ import type {
 import { SqliteCursor } from './sqlite-cursor.js';
 
 /**
- * `@sqb/connect` {@link Adapter.Connection} wrapping a {@link
- * NativeDatabase} (Node's `node:sqlite` or Bun's `bun:sqlite`, behind a
- * common driver interface - see `./drivers/types.ts`): translates
- * `QueryRequest`s into driver calls (including cursor-mode iteration and
- * `RETURNING`-on-`INSERT`/`UPDATE` emulation, since this layer's SQL
- * generation doesn't rely on SQLite's own `RETURNING` support) and
- * normalizes results/column metadata back into SQB's portable shape.
+ * The {@link Adapter.Connection} that {@link SqliteAdapter.connect} returns.
+ * It runs SQB's query requests on a `node:sqlite` or `bun:sqlite` database
+ * and returns the results in SQB's shape. For an `INSERT` or `UPDATE` that
+ * asks for returned fields, it reads the row back with a second `SELECT`.
+ * You get it from `SqbClient`; you do not create it yourself.
+ *
+ * Columns declared as `DATE`, `DATETIME`, `TIMESTAMP` or `TIMESTAMPTZ` are
+ * reported as `Date` and their text values are read as `Date`s. A `Date`
+ * parameter is bound as its wall-time text, since neither SQLite module can
+ * bind a `Date`.
  */
 export class SqliteConnection implements Adapter.Connection {
   private intlcon?: NativeDatabase;
 
+  /** @internal */
   constructor(
     db: NativeDatabase,
     private _onClose: () => void | Promise<void>,
@@ -31,12 +35,12 @@ export class SqliteConnection implements Adapter.Connection {
     this.intlcon = db;
   }
 
-  /** SQLite has no server-side session concept - always `0`. */
+  /** Always `0`: SQLite has no server session. */
   get sessionId(): any {
     return 0;
   }
 
-  /** Releases this connection's reference to the underlying native database via the closer passed to the constructor (see {@link SqliteAdapter.connect}), closing the file once no connection references it. */
+  /** Closes the connection. A file database is closed when its last connection closes; see {@link SqliteAdapter.connect}. */
   async close() {
     if (this.intlcon) {
       this.intlcon = undefined;
@@ -82,26 +86,30 @@ export class SqliteConnection implements Adapter.Connection {
     }
   }
 
+  /** Whether a transaction is open, as the database reports it. `false` once closed. */
   getInTransaction(): boolean {
     return !!this.intlcon?.inTransaction;
   }
 
-  /** Validates the connection with a trivial `SELECT 1`. */
+  /** Checks the connection by running `select 1`. */
   async test(): Promise<void> {
     assertDefined(this.intlcon);
     this.intlcon.exec('select 1');
   }
 
   /**
-   * Executes one query. For an `INSERT`/`UPDATE` with `returningFields`,
-   * runs the statement then a synthesized follow-up `SELECT` to emulate
-   * `RETURNING` (an `INSERT` is matched back by `ROWID`, an `UPDATE` by
-   * reusing the original `WHERE` clause) - `DELETE` isn't emulated here
-   * since there's nothing left to re-select afterward. A statement that
-   * produces no result set (DDL, `PRAGMA`, ...) is simply run. Otherwise
-   * prepares and iterates the statement, wrapping it in a {@link
-   * SqliteCursor} (returned directly in cursor mode, or eagerly drained up
-   * to `fetchRows` rows otherwise).
+   * Runs one query. Starts a transaction first when `autoCommit` is off.
+   *
+   * For an `INSERT` or `UPDATE` with `returningFields` that changed exactly
+   * one row, a second `SELECT` reads the fields back: an `INSERT` by
+   * `rowid`, an `UPDATE` by its `WHERE` clause. `DELETE` returns no rows. A
+   * statement with no result set (DDL, `PRAGMA`, ...) is only run. In cursor
+   * mode the result holds a {@link SqliteCursor}; otherwise up to
+   * `fetchRows` rows are read at once.
+   *
+   * @param query - The query request.
+   * @returns The rows, fields, cursor or affected row count.
+   * @throws Error If the connection is closed, or whatever the driver throws.
    */
   async execute(query: QueryRequest): Promise<Adapter.Response> {
     assertDefined(this.intlcon);
@@ -133,7 +141,7 @@ export class SqliteConnection implements Adapter.Connection {
           return out;
         }
         if (stmtType === 'update') {
-          const m2 = query.sql.match(/where (.+)/i);
+          const m2 = query.sql.match(/\bwhere\b([\s\S]+)$/i);
           sql += m2 ? ' where ' + m2[1] : '';
           const selStmt = intlcon.prepare(sql);
           this._fillSelectResult(

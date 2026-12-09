@@ -1,20 +1,33 @@
 import { OperatorType } from '../../enums.js';
 import { LogicalOperator } from './logical-operator.js';
 
-/** Combines its conditions with `OR`. Construct via the exported {@link Or} factory rather than this class directly. */
+// Implementation class behind the exported `Or`; the docs are on `export interface Or`.
 class OrClass extends LogicalOperator {}
 
-interface OrCtor {
+/** Call and construct signatures of {@link Or}. */
+export interface OrCtor {
+  /**
+   * Creates an `OR` group.
+   *
+   * @param items - The conditions; see {@link LogicalOperator.add} for the accepted forms.
+   * @throws TypeError If a condition is not valid or names an unknown operator; see {@link LogicalOperator.add}.
+   */
   new (...items: any[]): Or;
+  /**
+   * Creates an `OR` group.
+   *
+   * @param items - The conditions; see {@link LogicalOperator.add} for the accepted forms.
+   * @throws TypeError If a condition is not valid or names an unknown operator; see {@link LogicalOperator.add}.
+   */
   (...items: any[]): Or;
+  /** @internal */
   prototype: Or;
 }
 
 /**
- * Creates an `OR`-combined group of conditions. Callable with or without
- * `new`.
+ * Creates a group of conditions joined with `OR`. Callable with or without `new`.
  *
- * @param items - Conditions to combine, same accepted forms as {@link LogicalOperator.add}.
+ * @see {@link OrCtor} for the parameters.
  */
 export const Or = function (this: Or, ...items: any[]) {
   if (!(this instanceof Or)) return new Or(...items);
@@ -25,4 +38,21 @@ export const Or = function (this: Or, ...items: any[]) {
 Or.prototype = OrClass.prototype;
 Or.prototype.constructor = Or;
 
+/**
+ * A group of conditions joined with `OR`. It is written in parentheses when it
+ * is nested in another condition.
+ *
+ * Create one with {@link Or}, with or without `new`. In a plain-object
+ * condition, use the key `or` (not case-sensitive) with an array of
+ * conditions. See {@link LogicalOperator} for the accepted conditions.
+ *
+ * @example
+ * ```ts
+ * Select().from('customers').where(Or(And(Eq('id', 1), Eq('id', 2)), Eq('id', 3)));
+ * // select * from customers where ((id = 1 and id = 2) or id = 3)
+ *
+ * Select().from('customers').where({ or: [{ id: 1 }, { id: 2 }] });
+ * // select * from customers where (id = 1 or id = 2)
+ * ```
+ */
 export interface Or extends OrClass {}

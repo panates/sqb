@@ -9,10 +9,14 @@ import {
   ILike,
   In,
   Is,
+  isIUpdate,
   IsNot,
+  isNot,
+  isUpdate,
   Like,
   Lt,
   Lte,
+  Match,
   Ne,
   Not,
   NotBetween,
@@ -26,6 +30,7 @@ import {
   Raw,
   Select,
   SerializationType,
+  Update,
 } from '../../src/index.js';
 
 describe('builder:serialize "Operators"', () => {
@@ -1164,6 +1169,234 @@ describe('builder:serialize "Operators"', () => {
       expect(() => Select().from('table1').where({ 'id non': 3 })).toThrow(
         'Unknown operator',
       );
+    });
+  });
+
+  /*
+   * Regression tests for the 2026-12 builder fixes.
+   */
+  describe('builder:between bounds', () => {
+    it('should not change the array the caller passed', () => {
+      const bounds = [10];
+      Between('id', bounds);
+      NotBetween('id', bounds);
+      expect(bounds).toStrictEqual([10]);
+    });
+
+    it('should throw TypeError for an empty array', () => {
+      expect(() => Between('id', [])).toThrow(TypeError);
+      expect(() => NotBetween('id', [])).toThrow(TypeError);
+      expect(() => Select().from('t').where({ 'id btw': [] })).toThrow(
+        TypeError,
+      );
+    });
+
+    it('should write a Raw range once', () => {
+      const query = Select()
+        .from('table1')
+        .where(Between('id', Raw('1 and 5')), NotBetween('a', Raw('2 and 3')));
+      expect(query.generate(options).sql).toStrictEqual(
+        'select * from table1 where id between 1 and 5 and a not between 2 and 3',
+      );
+    });
+
+    it('should throw TypeError for another single element', () => {
+      expect(() => Between('id', Param('p'))).toThrow(TypeError);
+      expect(() => NotBetween('id', Select('a').from('t'))).toThrow(TypeError);
+      expect(() =>
+        Select()
+          .from('table1')
+          .where({ 'id btw': Param('p') }),
+      ).toThrow(TypeError);
+      expect(
+        Select()
+          .from('table1')
+          .where(Between('id', Param('a'), Param('b')))
+          .generate(options).sql,
+      ).toStrictEqual('select * from table1 where id between :a and :b');
+    });
+  });
+
+  describe('builder:left operand validation', () => {
+    const ctors: [string, (left: string) => any][] = [
+      ['Eq', l => Eq(l, 1)],
+      ['Ne', l => Ne(l, 1)],
+      ['Gt', l => Gt(l, 1)],
+      ['Gte', l => Gte(l, 1)],
+      ['Lt', l => Lt(l, 1)],
+      ['Lte', l => Lte(l, 1)],
+      ['Between', l => Between(l, 1, 2)],
+      ['NotBetween', l => NotBetween(l, 1, 2)],
+      ['In', l => In(l, [1])],
+      ['NotIn', l => NotIn(l, [1])],
+      ['Like', l => Like(l, 'a')],
+      ['NotLike', l => NotLike(l, 'a')],
+      ['ILike', l => ILike(l, 'a')],
+      ['NotILike', l => NotILike(l, 'a')],
+      ['Is', l => Is(l, null)],
+      ['IsNot', l => IsNot(l, null)],
+      ['Match', l => Match(l, 'a')],
+    ];
+    for (const [name, fn] of ctors) {
+      it(`${name} should reject text after the column name`, () => {
+        expect(() => fn('a b')).toThrow(TypeError);
+        expect(() => fn('a; drop table t')).toThrow(TypeError);
+        expect(() => fn('a[] x')).toThrow(TypeError);
+        expect(() => fn('s.a[]')).not.toThrow();
+      });
+    }
+  });
+
+  describe('builder:empty patterns', () => {
+    it('should write an empty-string pattern', () => {
+      const query = Select()
+        .from('table1')
+        .where(Like('a', ''), Match('b', ''));
+      expect(query.generate(options).sql).toStrictEqual(
+        "select * from table1 where a like '' and b = ''",
+      );
+    });
+  });
+
+  describe('builder:nested object conditions', () => {
+    it('should expand an operator object into the operator', () => {
+      const query = Select()
+        .from('table1')
+        .where({ age: { gt: 18 } });
+      expect(query.generate(options).sql).toStrictEqual(
+        'select * from table1 where age > 18',
+      );
+    });
+
+    it('should join several operators with and', () => {
+      const query = Select()
+        .from('table1')
+        .where({ age: { '>': 18, '<': 65 }, name: { like: 'J%' } });
+      expect(query.generate(options).sql).toStrictEqual(
+        "select * from table1 where (age > 18 and age < 65) and name like 'J%'",
+      );
+    });
+
+    it('should keep the group inside an or', () => {
+      const query = Select()
+        .from('table1')
+        .where(Or({ age: { '>': 18, '<': 65 } }, { x: 1 }));
+      expect(query.generate(options).sql).toStrictEqual(
+        'select * from table1 where ((age > 18 and age < 65) or x = 1)',
+      );
+    });
+
+    it('should accept every comparison name of OperatorsMap', () => {
+      const query = Select()
+        .from('table1')
+        .where({
+          'tags[]': { in: [1, 2] },
+          b: { '!in': [3], btw: [1, 2] },
+          c: { isNot: null },
+        });
+      expect(query.generate(options).sql).toStrictEqual(
+        'select * from table1 where tags in (1,2)' +
+          ' and (b not in (3) and b between 1 and 2) and c is not null',
+      );
+    });
+
+    it('should compare with the object when no key is an operator', () => {
+      const query = Select()
+        .from('table1')
+        .where({ data: { a: 1 } }, { empty: {} });
+      expect(query.generate(options).sql).toStrictEqual(
+        `select * from table1 where data = '{"a":1}' and empty = '{}'`,
+      );
+    });
+
+    it('should throw TypeError when operator and other keys are mixed', () => {
+      expect(() =>
+        Select()
+          .from('table1')
+          .where({ data: { gt: 1, a: 2 } }),
+      ).toThrow(/mixes operator names/);
+    });
+
+    it('should not treat a Date, Buffer, array or SQL element as an operator object', () => {
+      const d = new Date(2017, 0, 15, 10, 30, 0, 0);
+      const query = Select()
+        .from('table1')
+        .where({ d, b: [1, 2], r: Raw('x'), s: Select('id').from('t2') });
+      expect(query.generate(options).sql).toStrictEqual(
+        "select * from table1 where d = '2017-01-15 10:30:00' and b in (1,2)" +
+          ' and r = x and s = (select id from t2)',
+      );
+      const buf = Buffer.from('ab');
+      expect(() =>
+        Select().from('table1').where({ buf }).generate(options),
+      ).not.toThrow(TypeError);
+    });
+
+    it('should throw TypeError for a group or exists name', () => {
+      for (const k of ['and', 'or', 'not', 'exists', '!exists', 'notExists'])
+        expect(() =>
+          Select()
+            .from('table1')
+            .where({ a: { [k]: 1 } }),
+        ).toThrow(TypeError);
+    });
+
+    it('should keep comparing to an object when the operator is explicit', () => {
+      const query = Select()
+        .from('table1')
+        .where({ 'data =': { a: 1 } });
+      expect(query.generate(options).sql).toStrictEqual(
+        `select * from table1 where data = '{"a":1}'`,
+      );
+    });
+  });
+
+  describe('builder:not and notExists keys', () => {
+    const q = Select().from('table2');
+
+    it('should accept notExists on its own', () => {
+      const query = Select().from('table1').where({ notExists: q });
+      expect(query.generate(options).sql).toStrictEqual(
+        'select * from table1 where not exists (select * from table2)',
+      );
+    });
+
+    it('should accept not on its own', () => {
+      const query = Select()
+        .from('table1')
+        .where({ not: { a: 1, 'b >': 2 } }, { not: Eq('c', 3) });
+      expect(query.generate(options).sql).toStrictEqual(
+        'select * from table1 where not (a = 1 and b > 2) and not c = 3',
+      );
+    });
+
+    it('should throw TypeError when one of them follows a column', () => {
+      for (const k of ['x not', 'x exists', 'x !exists', 'x notExists'])
+        expect(() =>
+          Select()
+            .from('table1')
+            .where({ [k]: q }),
+        ).toThrow(/takes no column/);
+    });
+
+    it('should throw TypeError when not gets a plain value', () => {
+      expect(() => Select().from('table1').where({ not: 5 })).toThrow(
+        TypeError,
+      );
+    });
+  });
+
+  describe('builder:type guards', () => {
+    it('isNot should narrow to Not', () => {
+      const v: unknown = Not(Eq('a', 1));
+      expect(isNot(v) && v._expression).toBeTruthy();
+    });
+
+    it('isUpdate should detect an Update', () => {
+      const u = Update('t', { a: 1 });
+      expect(isUpdate(u)).toStrictEqual(true);
+      expect(isUpdate(Select())).toStrictEqual(false);
+      expect(isIUpdate(u)).toStrictEqual(true);
     });
   });
 });

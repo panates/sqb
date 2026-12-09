@@ -3,10 +3,9 @@ import { readDateColumns } from './column-types.js';
 import type { NativeColumnInfo } from './drivers/types.js';
 
 /**
- * `@sqb/connect` {@link Adapter.Cursor} wrapping a `NativeStatement`'s
- * synchronous `iterate()` result: `fetch(n)` pulls up to `n` rows at a
- * time, converting each row to an array (column-ordered via the
- * statement's column metadata) when `rowType` is `'array'`.
+ * The {@link Adapter.Cursor} that {@link SqliteConnection.execute} returns in
+ * cursor mode. It steps through the statement's rows, `nRows` at a time, and
+ * reads date columns as `Date`s.
  */
 export class SqliteCursor implements Adapter.Cursor {
   private _iterator?: IterableIterator<Record<string, any>>;
@@ -14,6 +13,7 @@ export class SqliteCursor implements Adapter.Cursor {
   private readonly _columns: NativeColumnInfo[];
   private readonly _dateColumns: string[];
 
+  /** @internal */
   constructor(
     iterator: IterableIterator<Record<string, any>>,
     opts: {
@@ -28,20 +28,27 @@ export class SqliteCursor implements Adapter.Cursor {
     this._dateColumns = opts.dateColumns || [];
   }
 
+  /** Whether the cursor is closed. It closes itself when the rows run out. */
   get isClosed() {
     return !this._iterator;
   }
 
+  /** Whether rows come as arrays or as objects. */
   get rowType(): RowType {
     return this._rowType;
   }
 
-  /** Stops consuming the iterator by dropping it - SQLite's synchronous iterator has no `close()`/`return()` of its own that needs calling. */
+  /** Closes the cursor. Later {@link fetch} calls return `undefined`. */
   async close(): Promise<void> {
     this._iterator = undefined;
   }
 
-  /** Pulls up to `nRows` more rows from the iterator, or `undefined` once it's exhausted. */
+  /**
+   * Reads up to `nRows` more rows.
+   *
+   * @param nRows - The most rows to return.
+   * @returns The rows, or `undefined` when no rows are left or the cursor is closed.
+   */
   async fetch(nRows: number): Promise<any[] | undefined> {
     if (!this._iterator) return undefined;
     const rows: any[] = [];

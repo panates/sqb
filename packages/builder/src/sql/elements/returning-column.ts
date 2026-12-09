@@ -11,12 +11,9 @@ import { BaseField } from './base-field.js';
 // input.
 const RETURNING_COLUMN_PATTERN = /^([a-zA-Z_]\w*)(?: +(?:as +)?(\w+))?$/;
 
-/**
- * A `field [as alias]` column reference used in a `RETURNING` clause.
- * Construct via the exported {@link ReturningColumn} factory rather than
- * this class directly.
- */
+// Implementation class behind the exported `ReturningColumn`; the docs are on `export interface ReturningColumn`.
 class ReturningColumnClass extends BaseField {
+  /** @internal */
   _alias!: string;
 
   get _type(): SerializationType {
@@ -24,8 +21,8 @@ class ReturningColumnClass extends BaseField {
   }
 
   /**
-   * Serializes as `field [as alias]`, escaping the field name if it's a
-   * reserved word, and records this column onto `ctx.returningFields`.
+   * Writes `field [as alias]` and records the column in
+   * `ctx.returningFields`. Called by `generate()`.
    */
   _serialize(ctx: SerializeContext): string {
     const o = {
@@ -44,17 +41,30 @@ class ReturningColumnClass extends BaseField {
   }
 }
 
-interface ReturningColumnCtor {
+/** Call and construct signatures of {@link ReturningColumn}. */
+export interface ReturningColumnCtor {
+  /**
+   * Creates a `RETURNING` column.
+   *
+   * @param field - The column, as a `field [[as] alias]` string. A schema or table prefix is not allowed.
+   * @throws TypeError If `field` is not in that format.
+   */
   new (field: string): ReturningColumn;
+  /**
+   * Creates a `RETURNING` column.
+   *
+   * @param field - The column, as a `field [[as] alias]` string. A schema or table prefix is not allowed.
+   * @throws TypeError If `field` is not in that format.
+   */
   (field: string): ReturningColumn;
+  /** @internal */
   prototype: ReturningColumn;
 }
 
 /**
- * Creates a `RETURNING` column reference. Callable with or without `new`.
+ * Creates a `RETURNING` column. Callable with or without `new`.
  *
- * @param field - A `field [as alias]` string.
- * @throws {@link TypeError} If `field` doesn't match the expected column format.
+ * @see {@link ReturningColumnCtor} for the parameters.
  */
 export const ReturningColumn = function (this: ReturningColumn, field: string) {
   if (!(this instanceof ReturningColumn)) return new ReturningColumn(field);
@@ -69,4 +79,17 @@ export const ReturningColumn = function (this: ReturningColumn, field: string) {
 ReturningColumn.prototype = ReturningColumnClass.prototype;
 ReturningColumn.prototype.constructor = ReturningColumn;
 
+/**
+ * A column of a `RETURNING` clause, written as `field [as alias]`. A name that
+ * is a reserved word is double-quoted.
+ *
+ * `ReturningQuery.returning()` turns its strings into `ReturningColumn`
+ * elements, and `generate()` lists them in `GenerateResult.returningFields`.
+ *
+ * @example
+ * ```ts
+ * Insert('customers', { name: 'Jane' }).returning('id', 'name as full_name');
+ * // insert into customers (name) values ('Jane') returning id, name as full_name
+ * ```
+ */
 export interface ReturningColumn extends ReturningColumnClass {}

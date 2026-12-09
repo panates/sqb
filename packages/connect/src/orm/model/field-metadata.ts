@@ -16,13 +16,12 @@ export interface FieldMetadata {
   readonly kind: FieldKind;
 
   /**
-   * Indicates whether or not to hide this field by default when making queries.
+   * Never returned by the find methods, even when named in `projection`.
    */
   hidden?: boolean;
 
   /**
-   * Indicates whether or not to include this field by default when making queries.
-   * If this set to "true" the field must be requested using "projection" option.
+   * Left out of find results unless named in the `projection` option.
    */
   exclusive?: boolean;
 }

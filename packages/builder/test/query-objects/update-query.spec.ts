@@ -153,4 +153,12 @@ describe('builder:Serialize update query', () => {
     );
     expect(result.params).toStrictEqual({ P_1: 'a\nb', P_2: true, P_3: 1 });
   });
+
+  it('should reject Raw or Select input', () => {
+    expect(() => Update('table1', Raw('a = 1') as any)).toThrow(TypeError);
+    expect(() => Update('table1', Select().from('t2') as any)).toThrow(
+      TypeError,
+    );
+    expect(() => Update('table1', [1] as any)).toThrow(TypeError);
+  });
 });

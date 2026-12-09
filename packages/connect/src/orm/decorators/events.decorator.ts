@@ -1,20 +1,30 @@
 import { EntityMetadata } from '../model/entity-metadata.js';
 
 /**
- * Registers the decorated method under the entity's `'before-insert'`
- * lifecycle listeners (`EntityMetadata.eventListeners`).
+ * Method decorator that adds the method to the entity's `'before-insert'`
+ * listeners (`EntityMetadata.eventListeners`).
  *
- * Note: as of this version, nothing in `@sqb/connect` (no repository
- * command) actually invokes these listeners during a create/update/delete -
- * they're recorded but not currently triggered by insert/update/destroy
- * operations.
+ * The listeners are stored as metadata only: `Repository` methods do not
+ * call them.
  *
- * @throws {@link Error} If applied to a symbol-keyed property.
+ * @throws Error If applied to a symbol-keyed member, or to a member that is not a method.
+ *
+ * @example
+ * ```ts
+ * class Customer {
+ *   @BeforeInsert()
+ *   onEvent(): void {
+ *     // ...
+ *   }
+ * }
+ * ```
  */
 export function BeforeInsert(): PropertyDecorator {
   return (target: Object, propertyKey: string | symbol): void => {
     if (typeof propertyKey !== 'string')
-      throw new Error('You can define a Column for only string properties');
+      throw new Error(
+        'BeforeInsert() decorator can be used for string property keys only',
+      );
     const model = EntityMetadata.define(target.constructor);
     const fn = target.constructor.prototype[propertyKey];
     EntityMetadata.addEventListener(model, 'before-insert', fn);
@@ -22,20 +32,30 @@ export function BeforeInsert(): PropertyDecorator {
 }
 
 /**
- * Registers the decorated method under the entity's `'before-update'`
- * lifecycle listeners (`EntityMetadata.eventListeners`).
+ * Method decorator that adds the method to the entity's `'before-update'`
+ * listeners (`EntityMetadata.eventListeners`).
  *
- * Note: as of this version, nothing in `@sqb/connect` (no repository
- * command) actually invokes these listeners during a create/update/delete -
- * they're recorded but not currently triggered by insert/update/destroy
- * operations.
+ * The listeners are stored as metadata only: `Repository` methods do not
+ * call them.
  *
- * @throws {@link Error} If applied to a symbol-keyed property.
+ * @throws Error If applied to a symbol-keyed member, or to a member that is not a method.
+ *
+ * @example
+ * ```ts
+ * class Customer {
+ *   @BeforeUpdate()
+ *   onEvent(): void {
+ *     // ...
+ *   }
+ * }
+ * ```
  */
 export function BeforeUpdate(): PropertyDecorator {
   return (target: Object, propertyKey: string | symbol): void => {
     if (typeof propertyKey !== 'string')
-      throw new Error('You can define a Column for only string properties');
+      throw new Error(
+        'BeforeUpdate() decorator can be used for string property keys only',
+      );
     const model = EntityMetadata.define(target.constructor);
     const fn = target.constructor.prototype[propertyKey];
     EntityMetadata.addEventListener(model, 'before-update', fn);
@@ -43,20 +63,30 @@ export function BeforeUpdate(): PropertyDecorator {
 }
 
 /**
- * Registers the decorated method under the entity's `'before-destroy'`
- * lifecycle listeners (`EntityMetadata.eventListeners`).
+ * Method decorator that adds the method to the entity's `'before-destroy'`
+ * listeners (`EntityMetadata.eventListeners`).
  *
- * Note: as of this version, nothing in `@sqb/connect` (no repository
- * command) actually invokes these listeners during a create/update/delete -
- * they're recorded but not currently triggered by insert/update/destroy
- * operations.
+ * The listeners are stored as metadata only: `Repository` methods do not
+ * call them.
  *
- * @throws {@link Error} If applied to a symbol-keyed property.
+ * @throws Error If applied to a symbol-keyed member, or to a member that is not a method.
+ *
+ * @example
+ * ```ts
+ * class Customer {
+ *   @BeforeDestroy()
+ *   onEvent(): void {
+ *     // ...
+ *   }
+ * }
+ * ```
  */
 export function BeforeDestroy(): PropertyDecorator {
   return (target: Object, propertyKey: string | symbol): void => {
     if (typeof propertyKey !== 'string')
-      throw new Error('You can define a Column for only string properties');
+      throw new Error(
+        'BeforeDestroy() decorator can be used for string property keys only',
+      );
     const model = EntityMetadata.define(target.constructor);
     const fn = target.constructor.prototype[propertyKey];
     EntityMetadata.addEventListener(model, 'before-destroy', fn);
@@ -64,20 +94,30 @@ export function BeforeDestroy(): PropertyDecorator {
 }
 
 /**
- * Registers the decorated method under the entity's `'after-insert'`
- * lifecycle listeners (`EntityMetadata.eventListeners`).
+ * Method decorator that adds the method to the entity's `'after-insert'`
+ * listeners (`EntityMetadata.eventListeners`).
  *
- * Note: as of this version, nothing in `@sqb/connect` (no repository
- * command) actually invokes these listeners during a create/update/delete -
- * they're recorded but not currently triggered by insert/update/destroy
- * operations.
+ * The listeners are stored as metadata only: `Repository` methods do not
+ * call them.
  *
- * @throws {@link Error} If applied to a symbol-keyed property.
+ * @throws Error If applied to a symbol-keyed member, or to a member that is not a method.
+ *
+ * @example
+ * ```ts
+ * class Customer {
+ *   @AfterInsert()
+ *   onEvent(): void {
+ *     // ...
+ *   }
+ * }
+ * ```
  */
 export function AfterInsert(): PropertyDecorator {
   return (target: Object, propertyKey: string | symbol): void => {
     if (typeof propertyKey !== 'string')
-      throw new Error('You can define a Column for only string properties');
+      throw new Error(
+        'AfterInsert() decorator can be used for string property keys only',
+      );
     const model = EntityMetadata.define(target.constructor);
     const fn = target.constructor.prototype[propertyKey];
     EntityMetadata.addEventListener(model, 'after-insert', fn);
@@ -85,20 +125,30 @@ export function AfterInsert(): PropertyDecorator {
 }
 
 /**
- * Registers the decorated method under the entity's `'after-update'`
- * lifecycle listeners (`EntityMetadata.eventListeners`).
+ * Method decorator that adds the method to the entity's `'after-update'`
+ * listeners (`EntityMetadata.eventListeners`).
  *
- * Note: as of this version, nothing in `@sqb/connect` (no repository
- * command) actually invokes these listeners during a create/update/delete -
- * they're recorded but not currently triggered by insert/update/destroy
- * operations.
+ * The listeners are stored as metadata only: `Repository` methods do not
+ * call them.
  *
- * @throws {@link Error} If applied to a symbol-keyed property.
+ * @throws Error If applied to a symbol-keyed member, or to a member that is not a method.
+ *
+ * @example
+ * ```ts
+ * class Customer {
+ *   @AfterUpdate()
+ *   onEvent(): void {
+ *     // ...
+ *   }
+ * }
+ * ```
  */
 export function AfterUpdate(): PropertyDecorator {
   return (target: Object, propertyKey: string | symbol): void => {
     if (typeof propertyKey !== 'string')
-      throw new Error('You can define a Column for only string properties');
+      throw new Error(
+        'AfterUpdate() decorator can be used for string property keys only',
+      );
     const model = EntityMetadata.define(target.constructor);
     const fn = target.constructor.prototype[propertyKey];
     EntityMetadata.addEventListener(model, 'after-update', fn);
@@ -106,20 +156,30 @@ export function AfterUpdate(): PropertyDecorator {
 }
 
 /**
- * Registers the decorated method under the entity's `'after-destroy'`
- * lifecycle listeners (`EntityMetadata.eventListeners`).
+ * Method decorator that adds the method to the entity's `'after-destroy'`
+ * listeners (`EntityMetadata.eventListeners`).
  *
- * Note: as of this version, nothing in `@sqb/connect` (no repository
- * command) actually invokes these listeners during a create/update/delete -
- * they're recorded but not currently triggered by insert/update/destroy
- * operations.
+ * The listeners are stored as metadata only: `Repository` methods do not
+ * call them.
  *
- * @throws {@link Error} If applied to a symbol-keyed property.
+ * @throws Error If applied to a symbol-keyed member, or to a member that is not a method.
+ *
+ * @example
+ * ```ts
+ * class Customer {
+ *   @AfterDestroy()
+ *   onEvent(): void {
+ *     // ...
+ *   }
+ * }
+ * ```
  */
 export function AfterDestroy(): PropertyDecorator {
   return (target: Object, propertyKey: string | symbol): void => {
     if (typeof propertyKey !== 'string')
-      throw new Error('You can define a Column for only string properties');
+      throw new Error(
+        'AfterDestroy() decorator can be used for string property keys only',
+      );
     const model = EntityMetadata.define(target.constructor);
     const fn = target.constructor.prototype[propertyKey];
     EntityMetadata.addEventListener(model, 'after-destroy', fn);

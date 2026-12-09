@@ -115,7 +115,7 @@ describe('migrator:DbMigrator (transactions, postgres)', () => {
   it("should leave no trace when a run fails with transaction: 'run'", async () => {
     const migrator = new DbMigrator();
     const emitted: string[] = [];
-    for (const ev of ['task-finish', 'commit', 'rollback', 'finish'])
+    for (const ev of ['task-finish', 'commit', 'rollback', 'finish'] as const)
       migrator.on(ev, () => emitted.push(ev));
     await assert.rejects(
       () =>
@@ -137,7 +137,7 @@ describe('migrator:DbMigrator (transactions, postgres)', () => {
   it("should keep the migrations that succeeded with transaction: 'migration'", async () => {
     const migrator = new DbMigrator();
     const emitted: string[] = [];
-    for (const ev of ['commit', 'rollback', 'finish'])
+    for (const ev of ['commit', 'rollback', 'finish'] as const)
       migrator.on(ev, () => emitted.push(ev));
     await assert.rejects(
       () =>
@@ -162,7 +162,7 @@ describe('migrator:DbMigrator (transactions, postgres)', () => {
   it("should commit a successful run with transaction: 'run'", async () => {
     const migrator = new DbMigrator();
     const emitted: string[] = [];
-    for (const ev of ['commit', 'rollback', 'finish'])
+    for (const ev of ['commit', 'rollback', 'finish'] as const)
       migrator.on(ev, () => emitted.push(ev));
     assert.strictEqual(
       await migrator.execute({
@@ -188,7 +188,7 @@ describe('migrator:DbMigrator (transactions, postgres)', () => {
       'commit',
       'rollback',
       'finish',
-    ])
+    ] as const)
       migrator.on(ev, () => emitted.push(ev));
     assert.strictEqual(
       await migrator.execute({
@@ -246,7 +246,7 @@ describe('migrator:DbMigrator (transactions, postgres)', () => {
 
   it('should fail before running anything on a statement that cannot run in a transaction', async () => {
     const migrator = new DbMigrator();
-    const started: string[] = [];
+    const started: (string | undefined)[] = [];
     migrator.on('task-start', ({ task }) => started.push(task.title));
     await assert.rejects(
       () =>

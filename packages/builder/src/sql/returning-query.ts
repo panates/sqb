@@ -4,18 +4,34 @@ import { SerializeContext } from '../serialize-context.js';
 import { ReturningColumn } from './elements/returning-column.js';
 import { Query } from './query.js';
 
-/**
- * Abstract base for queries that support a `RETURNING` clause
- * ({@link Insert} and {@link Update}). Not meant to be constructed directly.
- */
+// Implementation class behind the exported `ReturningQuery`; the docs are on `export interface ReturningQuery`.
 class ReturningQueryClass extends Query {
+  /** @internal */
   _returningColumns?: ReturningColumn[];
 
   /**
-   * Sets the `RETURNING` column list, requesting the given columns of each
-   * affected row back from the database.
+   * Sets the `RETURNING` columns: the columns of each affected row that the
+   * database sends back. Replaces the columns of a previous call; a call
+   * with no columns clears them.
    *
-   * @param columns - Column names, each parsed as `field [as alias]`.
+   * `generate()` lists the columns in `GenerateResult.returningFields`.
+   * Dialects without a `RETURNING` clause write their own form or leave it
+   * out.
+   *
+   * @param columns - Column names, each a `field [[as] alias]` string. Falsy values are skipped.
+   * @returns This query, for chaining.
+   * @throws TypeError If a column is not in that format.
+   *
+   * @example
+   * ```ts
+   * const result = Insert('customers', { id: 1, name: 'aaa' })
+   *   .returning('id', 'update as u1')
+   *   .generate();
+   * result.sql;
+   * // insert into customers (id, name) values (1, 'aaa') returning id, "update" as u1
+   * result.returningFields;
+   * // [{ field: 'id', alias: undefined }, { field: 'update', alias: 'u1' }]
+   * ```
    */
   returning(...columns: string[]): this {
     if (!columns) return this;
@@ -50,18 +66,30 @@ class ReturningQueryClass extends Query {
   }
 }
 
-interface ReturningQueryCtor {
+/** Call and construct signatures of {@link ReturningQuery}. */
+export interface ReturningQueryCtor {
+  /**
+   * Base constructor that {@link Insert} and {@link Update} call. Use one of
+   * them instead.
+   *
+   * @throws TypeError If called directly rather than through a subclass.
+   */
   new (): ReturningQuery;
+  /**
+   * Base constructor that {@link Insert} and {@link Update} call. Use one of
+   * them instead.
+   *
+   * @throws TypeError If called directly rather than through a subclass.
+   */
   (): ReturningQuery;
+  /** @internal */
   prototype: ReturningQuery;
 }
 
 /**
- * Abstract base constructor for queries that support a `RETURNING` clause.
- * Not meant to be constructed directly - use {@link Insert} or
- * {@link Update}.
+ * Base of {@link Insert} and {@link Update}. Cannot be used on its own.
  *
- * @throws {@link TypeError} If instantiated directly rather than through a subclass.
+ * @see {@link ReturningQueryCtor} for the parameters.
  */
 export const ReturningQuery = function (this: ReturningQuery) {
   if (!(this instanceof ReturningQuery)) return new ReturningQuery();
@@ -76,4 +104,8 @@ export const ReturningQuery = function (this: ReturningQuery) {
 ReturningQuery.prototype = ReturningQueryClass.prototype;
 ReturningQuery.prototype.constructor = ReturningQuery;
 
+/**
+ * Base of the query builders that have a `RETURNING` clause: {@link Insert}
+ * and {@link Update}.
+ */
 export interface ReturningQuery extends ReturningQueryClass {}

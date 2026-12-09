@@ -2,19 +2,15 @@ import { SerializationType } from '../../enums.js';
 import { SerializeContext } from '../../serialize-context.js';
 import { BaseField } from './base-field.js';
 
-const GROUP_COLUMN_PATTERN = /^((?:[a-zA-Z][\w$]*\.){0,2})([\w$]*)$/;
+const GROUP_COLUMN_PATTERN = /^((?:[a-zA-Z][\w$]*\.){0,2})([\w$]+)$/;
 
-/**
- * A `[schema.][table.]field` column reference used in a `GROUP BY` clause.
- * Construct via the exported {@link GroupColumn} factory rather than this
- * class directly.
- */
+// Implementation class behind the exported `GroupColumn`; the docs are on `export interface GroupColumn`.
 class GroupColumnClass extends BaseField {
   get _type(): SerializationType {
     return SerializationType.GROUP_COLUMN;
   }
 
-  /** Serializes as `[schema.][table.]field`, escaping the field name if it's a reserved word. */
+  /** Writes the column. Called by `generate()`. */
   _serialize(ctx: SerializeContext): string {
     const o = {
       schema: this._schema,
@@ -33,17 +29,30 @@ class GroupColumnClass extends BaseField {
   }
 }
 
-interface GroupColumnCtor {
+/** Call and construct signatures of {@link GroupColumn}. */
+export interface GroupColumnCtor {
+  /**
+   * Creates a `GROUP BY` column.
+   *
+   * @param value - The column, as a `[schema.][table.]field` string.
+   * @throws TypeError If `value` is not in that format.
+   */
   new (value: string): GroupColumn;
+  /**
+   * Creates a `GROUP BY` column.
+   *
+   * @param value - The column, as a `[schema.][table.]field` string.
+   * @throws TypeError If `value` is not in that format.
+   */
   (value: string): GroupColumn;
+  /** @internal */
   prototype: GroupColumn;
 }
 
 /**
- * Creates a `GROUP BY` column reference. Callable with or without `new`.
+ * Creates a `GROUP BY` column. Callable with or without `new`.
  *
- * @param value - A `[schema.][table.]field` string.
- * @throws {@link TypeError} If `value` doesn't match the expected column format.
+ * @see {@link GroupColumnCtor} for the parameters.
  */
 export const GroupColumn = function (this: GroupColumn, value: string) {
   if (!(this instanceof GroupColumn)) return new GroupColumn(value);
@@ -62,4 +71,17 @@ export const GroupColumn = function (this: GroupColumn, value: string) {
 GroupColumn.prototype = GroupColumnClass.prototype;
 GroupColumn.prototype.constructor = GroupColumn;
 
+/**
+ * A column of a `GROUP BY` clause, written as `[schema.][table.]field`. A field
+ * name that is a reserved word is double-quoted.
+ *
+ * {@link Select.groupBy} turns its strings into `GroupColumn` elements. Create
+ * one yourself with {@link GroupColumn}, with or without `new`.
+ *
+ * @example
+ * ```ts
+ * Select().from('customers').groupBy('country');
+ * // select * from customers group by country
+ * ```
+ */
 export interface GroupColumn extends GroupColumnClass {}

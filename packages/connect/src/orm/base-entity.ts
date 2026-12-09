@@ -3,17 +3,30 @@ import { REPOSITORY_KEY } from './orm.const.js';
 import type { Repository } from './repository.class.js';
 
 /**
- * Optional convenience base class for `@Entity`-decorated model classes,
- * adding an `instance.destroy()`/`instance.exists()` pair that delegate to
- * whichever `Repository` last loaded/attached to the instance. Extending it
- * is entirely optional - a plain `@Entity`-decorated class works just as
- * well with a `Repository` obtained separately via `client.getRepository(...)`.
+ * An optional base class for entity classes. It adds a constructor that
+ * copies column values from an object. A plain `@Entity` class works with
+ * repositories just as well.
+ *
+ * @example
+ * ```ts
+ * @Entity('countries')
+ * export class Country extends BaseEntity {
+ *   @PrimaryKey()
+ *   @Column()
+ *   declare code: string;
+ *
+ *   @Column()
+ *   declare name: string;
+ * }
+ *
+ * const country = new Country({ code: 'TR', name: 'Türkiye' });
+ * ```
  */
 export class BaseEntity {
   private [REPOSITORY_KEY]?: Repository<any>;
 
   /**
-   * @param partial - Initial column values to assign onto the instance (only known column fields are copied; everything else is ignored).
+   * @param partial - Initial values. Only the entity's column fields are copied; other properties are ignored.
    */
   constructor(partial?: any) {
     const fields = Entity.getColumnFieldNames(
@@ -25,18 +38,33 @@ export class BaseEntity {
     }
   }
 
-  /** Deletes this record via the repository it was loaded through. Returns `false` if no repository is attached. */
+  /**
+   * Meant to delete this row through the repository the instance was loaded
+   * through. Repositories do not attach themselves to the objects they
+   * return, so this always resolves to `false`.
+   *
+   * @returns `true` if the row was deleted; `false` if it was not, or the instance has no repository.
+   * @deprecated Use `Repository.delete()` with the primary key instead. Will be removed in 7.0.0.
+   */
   async destroy(): Promise<boolean> {
     const repo = this[REPOSITORY_KEY];
-    return !!(repo && repo.delete(this));
+    return !!(repo && (await repo.delete(this)));
   }
 
-  /** Checks whether this record still exists, via the repository it was loaded through. Returns `false` if no repository is attached. */
+  /**
+   * Meant to check through the repository the instance was loaded through
+   * whether this row still exists. Repositories do not attach themselves to
+   * the objects they return, so this always resolves to `false`.
+   *
+   * @returns `true` if the row exists; `false` if it does not, or the instance has no repository.
+   * @deprecated Use `Repository.exists()` with the primary key instead. Will be removed in 7.0.0.
+   */
   async exists(): Promise<boolean> {
     const repo = this[REPOSITORY_KEY];
-    return !!(repo && repo.exists(this));
+    return !!(repo && (await repo.exists(this)));
   }
 
+  /** Returns the value `JSON.stringify` uses for this instance: the instance itself. */
   toJSON(): any {
     // this method is a placeholder and will be overwritten by declareEntity() method
     return this;

@@ -1,27 +1,26 @@
 import { Association } from './association.js';
 
 /**
- * One hop in a (possibly multi-hop) association chain, as built by
- * {@link LinkChain} for a `@Link().toOne(...).toMany(...)`-style
- * declaration. Each node is a full {@link Association} in its own right
- * (source/target/keys), linked to its neighbors via `prior`/`next`.
+ * One hop of a `@Link` chain such as `@Link().toOne(A).toMany(B)`. Each
+ * hop is an {@link Association} of its own, linked to its neighbors by
+ * `prior` and `next`.
  */
 export class AssociationNode extends Association {
   /** The previous hop in the chain, if this isn't the first. */
   prior?: AssociationNode;
   /** The next hop in the chain, if this isn't the last. */
   next?: AssociationNode;
-  /** Extra filter conditions applied at this hop (from `.where(...)` in the `@Link` chain). */
+  /** Extra conditions for this hop, from the `where` argument of `.toOne()` or `.toMany()`. */
   conditions?: any[];
 
-  /** Walks `prior` links back to the first node in the chain. */
+  /** Returns the first hop of the chain. */
   getFirst(): AssociationNode {
     let l: AssociationNode = this;
     while (l.prior) l = l.prior;
     return l;
   }
 
-  /** Walks `next` links forward to the last node in the chain. */
+  /** Returns the last hop of the chain. */
   getLast(): AssociationNode {
     let l: AssociationNode = this;
     while (l.next) l = l.next;

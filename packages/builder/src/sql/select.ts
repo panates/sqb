@@ -16,27 +16,27 @@ import { LogicalOperator } from './operators/logical-operator.js';
 import { Query } from './query.js';
 import type { Union } from './union.js';
 
-/**
- * A `SELECT` query builder. Build one up fluently with `.addColumn()`,
- * `.from()`, `.join()`, `.where()`, `.groupBy()`, `.orderBy()`,
- * `.limit()`/`.offset()`, then call `.generate()` (inherited from
- * {@link Query}) to produce SQL text.
- *
- * A `Select` can also be embedded as a sub-select: pass it directly as a
- * `.from()`/`.join()` table argument or a comparison operator's operand
- * (call `.as(alias)` first when embedding it as a `FROM`/column
- * sub-select, since an alias is required there).
- */
+// Implementation class behind the exported `Select`; the docs are on `export interface Select`.
 class SelectClass extends Query {
+  /** @internal */
   _tables?: SqlElement[];
+  /** @internal */
   _columns?: SqlElement[];
+  /** @internal */
   _joins?: Join[];
+  /** @internal */
   _where?: LogicalOperator;
+  /** @internal */
   _groupBy?: (GroupColumn | SqlElement)[];
+  /** @internal */
   _orderBy?: (OrderColumn | SqlElement)[];
+  /** @internal */
   _limit?: number;
+  /** @internal */
   _offset?: number;
+  /** @internal */
   _alias?: string;
+  /** @internal */
   _distinct?: boolean;
 
   get _type(): SerializationType {
@@ -44,10 +44,21 @@ class SelectClass extends Query {
   }
 
   /**
-   * Adds one or more columns to the `SELECT` column list. With no columns
-   * ever added, the query serializes to `select *`.
+   * Adds columns to the column list. With no columns the query selects `*`.
    *
-   * @param column - Column names (accepts a single comma-separated string, e.g. `'id, name as n'`), nested arrays of names, or {@link SqlElement} expressions (e.g. a {@link Field}, {@link Count}, sub-`Select`). Falsy entries are ignored.
+   * @param column - Column strings, arrays of them, or SQL elements such as
+   * {@link Field}, {@link Count} or a sub-query {@link Select}. A string may
+   * hold several columns separated by commas, each in the {@link Field}
+   * format, such as `'id, name as n'`. Falsy values are skipped.
+   * @returns This query, for chaining.
+   * @throws TypeError If a column string is not in the `Field` format.
+   *
+   * @example
+   * ```ts
+   * Select().addColumn('id', 'given_name family_name');
+   * Select().addColumn(['id', 'name']); // same as addColumn('id', 'name')
+   * Select().addColumn('id, given_name, gender'); // three columns
+   * ```
    */
   addColumn(...column: (string | string[] | SqlElement)[]): this {
     const self = this;
@@ -74,12 +85,25 @@ class SelectClass extends Query {
   }
 
   /**
-   * Defines the `FROM` part of the query, replacing any tables set by a
-   * previous call.
+   * Sets the tables of the `FROM` clause. Replaces the tables of a previous
+   * call.
    *
-   * @param table - Table names (parsed as `[schema.]table [as alias]`), or {@link TableName}/{@link Raw}/sub-`Select`/`Union` instances. A sub-select requires an alias (set via `.as(...)`).
+   * @param table - Table strings in the {@link TableName} format
+   * (`[schema.]table [[as] alias]`), {@link TableName} or {@link Raw}
+   * elements, sub-query {@link Select}s, or {@link Union}s. A sub-query or a
+   * union is written in parentheses and needs an alias, set with
+   * {@link Select.as | as()} or {@link Union.as | as()}; without one
+   * `generate()` throws a `TypeError`. Falsy values are skipped.
+   * @returns This query, for chaining.
+   * @throws TypeError If a table string is not in the `TableName` format.
+   *
+   * @example
+   * ```ts
+   * Select().from('customers');
+   * Select().from('schema1.customers c', Raw('LATERAL func()'));
+   * ```
    */
-  from(...table: (string | TableName | Raw | SelectClass | Union)[]): this {
+  from(...table: (string | TableName | Raw | Select | Union)[]): this {
     this._tables = [];
     for (const arg of table) {
       if (!arg) continue;
@@ -95,10 +119,18 @@ class SelectClass extends Query {
   }
 
   /**
-   * Adds one or more `JOIN` clauses (e.g. {@link InnerJoin},
-   * {@link LeftJoin}) to the query, in the order given.
+   * Adds `JOIN` clauses, such as {@link InnerJoin} or {@link LeftJoin}, after
+   * the joins of previous calls.
    *
-   * @throws {@link TypeError} If an argument isn't a `Join` instance.
+   * @param join - The joins. Falsy values are skipped.
+   * @returns This query, for chaining.
+   * @throws TypeError If an argument is not a {@link Join}.
+   *
+   * @example
+   * ```ts
+   * Select().from('t1').join(InnerJoin('t2').on(Eq('t2.id', Field('t1.id'))));
+   * // select * from t1 inner join t2 on t2.id = t1.id
+   * ```
    */
   join(...join: Join[]): this {
     this._joins = this._joins || [];
@@ -111,10 +143,20 @@ class SelectClass extends Query {
   }
 
   /**
-   * Adds conditions to the `WHERE` clause, combined with the existing
-   * conditions (and each other) using `AND`.
+   * Adds conditions to the `WHERE` clause. All conditions, from every call,
+   * are joined with `AND`.
    *
-   * @param condition - One or more {@link Operator}/{@link Raw} instances, or a plain object condition (e.g. `{ age: { gt: 18 } }`) resolved via {@link OperatorsMap}.
+   * @param condition - Operator elements, {@link Raw} elements, or
+   * plain-object conditions such as `{ 'age >': 18 }`. See
+   * {@link LogicalOperator} for the object form.
+   * @returns This query, for chaining.
+   * @throws TypeError If a condition is not valid or names an unknown operator; see {@link LogicalOperator.add}.
+   *
+   * @example
+   * ```ts
+   * Select().from('customers').where(Eq('active', true)).where({ country: 'US' });
+   * // select * from customers where active = true and country = 'US'
+   * ```
    */
   where(...condition: (SqlElement | Object)[]): this {
     this._where = this._where || new And();
@@ -123,9 +165,11 @@ class SelectClass extends Query {
   }
 
   /**
-   * Adds one or more columns to the `GROUP BY` clause.
+   * Adds columns to the `GROUP BY` clause.
    *
-   * @param field - Column names or {@link SqlElement} expressions.
+   * @param field - Column strings in the {@link GroupColumn} format, or SQL elements. Falsy values are skipped.
+   * @returns This query, for chaining.
+   * @throws TypeError If a string is not in the `GroupColumn` format.
    */
   groupBy(...field: (string | SqlElement)[]): this {
     this._groupBy = this._groupBy || [];
@@ -137,9 +181,19 @@ class SelectClass extends Query {
   }
 
   /**
-   * Adds one or more columns to the `ORDER BY` clause.
+   * Adds columns to the `ORDER BY` clause.
    *
-   * @param field - Column names (a leading `-`, or a trailing `desc`/`dsc`/`descending`, sorts that column descending), or {@link SqlElement} expressions.
+   * @param field - Column strings in the {@link OrderColumn} format, or SQL
+   * elements. A leading `-`, or a trailing `desc`, `dsc` or `descending`,
+   * sorts descending. Falsy values are skipped.
+   * @returns This query, for chaining.
+   * @throws TypeError If a string is not in the `OrderColumn` format.
+   *
+   * @example
+   * ```ts
+   * Select().from('customers').orderBy('-created_at', 'name asc');
+   * // select * from customers order by created_at desc, name
+   * ```
    */
   orderBy(...field: (string | SqlElement)[]): this {
     this._orderBy = this._orderBy || [];
@@ -151,8 +205,11 @@ class SelectClass extends Query {
   }
 
   /**
-   * Sets the alias this query is embedded under, required whenever it's
-   * used as a sub-select in a `FROM`, `JOIN`, or column position.
+   * Sets the alias of the query. A sub-query needs one when it is a column,
+   * a `from()` table or a join table.
+   *
+   * @param alias - The alias.
+   * @returns This query, for chaining.
    */
   as(alias: string): this {
     this._alias = alias;
@@ -160,9 +217,11 @@ class SelectClass extends Query {
   }
 
   /**
-   * Sets the `LIMIT` (maximum row count) for the query.
+   * Sets the maximum number of rows. Only a dialect writes it, in its own
+   * form (`LIMIT`, `FETCH FIRST`, ...); without a dialect it is left out.
    *
-   * @param limit - Coerced to an integer.
+   * @param limit - The row count, converted to an integer.
+   * @returns This query, for chaining.
    */
   limit(limit: number): this {
     this._limit = coerceToInt(limit);
@@ -170,9 +229,11 @@ class SelectClass extends Query {
   }
 
   /**
-   * Sets the `OFFSET` (row skip count) for the query.
+   * Sets the number of rows to skip. Only a dialect writes it, in its own
+   * form; without a dialect it is left out.
    *
-   * @param offset - Coerced to an integer.
+   * @param offset - The row count, converted to an integer.
+   * @returns This query, for chaining.
    */
   offset(offset: number): this {
     this._offset = coerceToInt(offset);
@@ -180,7 +241,9 @@ class SelectClass extends Query {
   }
 
   /**
-   * Adds the `DISTINCT` keyword to the query.
+   * Makes the query `SELECT DISTINCT`.
+   *
+   * @returns This query, for chaining.
    */
   distinct(): this {
     this._distinct = true;
@@ -188,25 +251,33 @@ class SelectClass extends Query {
   }
 
   /**
-   * Registers a listener for the `'fetch'` event. This query never emits it
-   * itself - it exists so a consumer (e.g. `@sqb/connect`) executing the
-   * query can notify listeners as rows are fetched.
+   * Adds a listener for the `'fetch'` event. The builder never emits it;
+   * `@sqb/connect` calls the listener once for each fetched row when it runs
+   * the query.
+   *
+   * @param listener - The listener.
+   * @returns This query, for chaining.
    */
   onFetch(listener: (...args: any[]) => void): this {
     this.on('fetch', listener);
     return this;
   }
 
-  /** One-time variant of {@link onFetch}. */
+  /**
+   * Adds a one-time listener for the `'fetch'` event; see {@link Select.onFetch}.
+   *
+   * @param listener - The listener.
+   * @returns This query, for chaining.
+   */
   onceFetch(listener: (...args: any[]) => void): this {
     this.once('fetch', listener);
     return this;
   }
 
   /**
-   * Serializes this query into a `select ...` statement, assembling the
-   * column/from/join/where/group-by/order-by fragments produced by the
-   * `__serialize*` helpers below.
+   * Writes the `select ...` statement. Called by `generate()`.
+   *
+   * @throws TypeError If a sub-query in the column list or in `from()` has no alias.
    */
   _serialize(ctx: SerializeContext): string {
     const o = {
@@ -289,12 +360,17 @@ class SelectClass extends Query {
         const s = t._serialize(ctx);
         /* istanbul ignore else */
         if (s) {
-          if (isSelect(t)) {
-            if (!t._alias)
-              throw new TypeError('Alias required for sub-select in "from"');
+          if (isSelect(t) || t._type === SerializationType.UNION_QUERY) {
+            const alias = (t as Select | Union)._alias;
+            if (!alias)
+              throw new TypeError(
+                isSelect(t)
+                  ? 'Alias required for sub-select in "from"'
+                  : 'Alias required for union in "from"',
+              );
             arr.push({
               source: t,
-              text: '\n\t(' + s + ') ' + t._alias,
+              text: '\n\t(' + s + ') ' + alias,
             });
           } else
             arr.push({
@@ -368,25 +444,30 @@ class SelectClass extends Query {
   }
 }
 
-interface SelectCtor {
+/** Call and construct signatures of {@link Select}. */
+export interface SelectCtor {
+  /**
+   * Creates a `SELECT` query.
+   *
+   * @param column - The first columns; see {@link Select.addColumn} for the accepted forms. They can also be added later.
+   * @throws TypeError If a column string is not in the {@link Field} format.
+   */
   new (...column: (string | string[] | SqlElement)[]): Select;
+  /**
+   * Creates a `SELECT` query.
+   *
+   * @param column - The first columns; see {@link Select.addColumn} for the accepted forms. They can also be added later.
+   * @throws TypeError If a column string is not in the {@link Field} format.
+   */
   (...column: (string | string[] | SqlElement)[]): Select;
+  /** @internal */
   prototype: Select;
 }
 
 /**
  * Creates a `SELECT` query builder. Callable with or without `new`.
  *
- * @param column - Initial columns to select, same accepted forms as {@link SelectClass.addColumn}; may be omitted and added later via `.addColumn(...)`.
- *
- * @example
- * ```ts
- * Select('id', 'name')
- *   .from('users')
- *   .where({ active: true })
- *   .orderBy('name')
- *   .generate({ dialect: 'postgres' });
- * ```
+ * @see {@link SelectCtor} for the parameters.
  */
 export const Select = function (
   this: Select,
@@ -400,4 +481,30 @@ export const Select = function (
 Select.prototype = SelectClass.prototype;
 Select.prototype.constructor = Select;
 
+/**
+ * A `SELECT` query builder.
+ *
+ * Build the query with {@link Select.addColumn | addColumn()},
+ * {@link Select.from | from()}, {@link Select.join | join()},
+ * {@link Select.where | where()}, {@link Select.groupBy | groupBy()},
+ * {@link Select.orderBy | orderBy()}, {@link Select.limit | limit()} and
+ * {@link Select.offset | offset()}, then call `generate()`.
+ * With no columns the query selects `*`.
+ *
+ * A `Select` can also be a sub-query: a column, a `from()` table, a join table,
+ * or an operand of a comparison. As a column, a `from()` table or a join table
+ * it needs an alias, set with {@link Select.as | as()}.
+ *
+ * Create one with {@link Select}, with or without `new`.
+ *
+ * @example
+ * ```ts
+ * Select('id', 'name')
+ *   .from('customers')
+ *   .where({ active: true, 'age >': 18 })
+ *   .orderBy('name')
+ *   .generate().sql;
+ * // select id, name from customers where active = true and age > 18 order by name
+ * ```
+ */
 export interface Select extends SelectClass {}

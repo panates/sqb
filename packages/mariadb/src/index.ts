@@ -1,12 +1,30 @@
 /**
- * `@sqb/mariadb` - `@sqb/connect` database driver for MariaDB, backed by the
- * `mariadb` npm package.
+ * MariaDB adapter for `@sqb/connect`, built on the `mariadb` driver.
  *
- * Importing this package (even without using any of its exports) registers
- * {@link MariadbAdapter} with `@sqb/connect`'s `AdapterRegistry` as a side
- * effect (and, via `@sqb/mariadb-dialect`, `@sqb/builder`'s
- * `SerializerRegistry`), making `new SqbClient({ dialect: 'mariadb', ... })`
- * work.
+ * Importing the package registers a {@link MariadbAdapter} with
+ * `AdapterRegistry`. It also imports `@sqb/mariadb-dialect`, so the builder can
+ * write MariaDB SQL. After the import, a `SqbClient` with `dialect: 'mariadb'`
+ * (or `driver: 'mariadb'`) connects through this adapter.
+ *
+ * Each connection sets the session's `time_zone` to the process's time
+ * zone. Set `driverOptions.sessionTimeZone` to choose another zone, or to
+ * `false` to leave it alone; see {@link MariadbAdapter.connect}.
+ *
+ * @example
+ * ```ts
+ * import '@sqb/mariadb';
+ * import { SqbClient } from '@sqb/connect';
+ *
+ * const client = new SqbClient({
+ *   dialect: 'mariadb',
+ *   host: 'localhost',
+ *   database: 'mydb',
+ *   user: 'myuser',
+ *   password: 'mypassword',
+ * });
+ * ```
+ *
+ * @packageDocumentation
  */
 import '@sqb/mariadb-dialect';
 import { AdapterRegistry } from '@sqb/connect';

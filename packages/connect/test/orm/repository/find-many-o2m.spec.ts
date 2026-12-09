@@ -5,6 +5,7 @@ import { Continent } from '../../_support/continent.entity.js';
 import { Country } from '../../_support/country.entity.js';
 import { Customer } from '../../_support/customer.entity.js';
 import { initClient } from '../../_support/init-client.js';
+import { Parent } from '../../_support/parent.entity.js';
 
 describe('connect:Repository.findMany() (OneToMany)', () => {
   let client: SqbClient;
@@ -312,5 +313,24 @@ describe('connect:Repository.findMany() (OneToMany)', () => {
         }
       }
     });
+  });
+  it('should return to-many rows when the projection has no other field', async () => {
+    const repo = client.getRepository(Continent);
+    const rows = await repo.findMany({ projection: ['countries'] });
+    expect(rows.length).toBeGreaterThan(0);
+    for (const continent of rows) {
+      expect(continent).toBeInstanceOf(Continent);
+      expect(Array.isArray(continent.countries)).toBeTruthy();
+      expect(continent.countries!.length).toBeGreaterThan(0);
+    }
+  });
+  it('should keep to-many rows of a to-one object with no other field', async () => {
+    const repo = client.getRepository(Parent);
+    const rows = await repo.findMany({
+      projection: ['id', 'child.grandchildren'],
+      filter: { id: 1 },
+    });
+    expect(rows.length).toStrictEqual(1);
+    expect(rows[0].child!.grandchildren!.map(x => x.id)).toStrictEqual([1, 2]);
   });
 });

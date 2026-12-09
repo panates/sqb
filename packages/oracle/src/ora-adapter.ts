@@ -7,22 +7,35 @@ import oracledb from 'oracledb';
 import { clientConfigurationToDriver } from './helpers.js';
 import { OraConnection } from './ora-connection.js';
 
-/** `@sqb/connect` {@link ClientConfiguration} plus the Oracle-specific driver options `@sqb/oracle` understands. */
+/** The `@sqb/connect` {@link ClientConfiguration} that {@link OraAdapter.connect} accepts. */
 export interface OraClientConfiguration extends ClientConfiguration {
+  /**
+   * Options for `oracledb.getConnection()`. Every key is passed to the
+   * driver, and a key here wins over `user` and `password` from the
+   * configuration.
+   */
   driverOptions?: {
-    /** Skips {@link initOracleClient} (locating and loading Oracle's native client libraries) when set, e.g. when the driver's Thin mode is used instead. */
+    /**
+     * Has no effect. The Oracle Client libraries are looked up once, when
+     * `@sqb/oracle` is imported, whatever this is set to.
+     *
+     * @deprecated Has no effect.
+     */
     direct?: boolean;
   };
 }
 
 /**
- * `@sqb/connect` {@link Adapter} for Oracle Database, wrapping the
- * `oracledb` npm package. Registered automatically as a side effect of
- * importing this package - see `index.ts`.
+ * The `@sqb/connect` {@link Adapter} for Oracle Database, built on the
+ * `oracledb` driver. Importing `@sqb/oracle` registers one instance with
+ * `AdapterRegistry`, so you do not create it yourself.
  */
 export class OraAdapter implements Adapter {
+  /** The driver name, `'oracledb'`. Matches `ClientConfiguration.driver`. */
   driver = 'oracledb';
+  /** The dialect name, `'oracle'`. Matches `ClientConfiguration.dialect`. */
   dialect = 'oracle';
+  /** Cursors and schemas are supported. */
   features: Adapter.Features = {
     cursor: true,
     schema: true,
@@ -30,12 +43,29 @@ export class OraAdapter implements Adapter {
   };
 
   /**
-   * Opens a new `oracledb` connection (initializing Oracle's native client
-   * libraries first, unless `driverOptions.direct` is set), reads back its
-   * session id (`v$mystat.sid`) for {@link OraConnection.sessionId}, and
-   * switches to `config.schema` if one was given.
+   * Opens one `oracledb` connection.
    *
-   * @throws {@link Error} whatever the driver throws for a failed connection or schema switch - the connection is closed first if already open
+   * The driver's connection attributes are built like this:
+   *
+   * - `user` and `password` come from `config`, then every key of
+   *   `config.driverOptions` is copied over them.
+   * - When `config.host` is set, `connectString` is built as
+   *   `host:port/database`. `host` may be a URL such as
+   *   `user:password@dbhost:1521/ORCLPDB1`. `config.port` and
+   *   `config.database` win over the URL's port and path, and the port
+   *   defaults to `1521`. A user name or password in the URL is used only
+   *   when none is set otherwise and `driverOptions.externalAuth` is not set.
+   * - Without `config.host`, `port` and `database` are not used; give
+   *   `driverOptions.connectString` instead.
+   *
+   * After connecting, it reads the session ID ({@link OraConnection.sessionId})
+   * and, when `config.schema` is set, switches to that schema.
+   *
+   * @param config - The client configuration.
+   * @returns The opened connection, wrapped in an {@link OraConnection}.
+   * @throws Error Whatever the driver throws when it cannot connect, read the
+   *   session ID or set the schema. An opened connection is closed before the
+   *   error is rethrown.
    */
   async connect(config: OraClientConfiguration): Promise<Adapter.Connection> {
     const cfg = clientConfigurationToDriver(config);

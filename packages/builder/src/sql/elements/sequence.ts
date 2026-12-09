@@ -2,15 +2,13 @@ import { SerializationType } from '../../enums.js';
 import { SqlElement } from '../../serializable.js';
 import { SerializeContext } from '../../serialize-context.js';
 
-/**
- * A sequence getter expression: `currval('name')` (the sequence's current
- * value), or `nextval('name')` when `.next(true)` is set (advances the
- * sequence and returns its new value). Construct via the exported
- * {@link Sequence} factory rather than this class directly.
- */
+// Implementation class behind the exported `Sequence`; the docs are on `export interface Sequence`.
 class SequenceClass extends SqlElement {
+  /** @internal */
   _expression!: string;
+  /** @internal */
   _next!: boolean;
+  /** @internal */
   _alias?: string;
 
   get _type(): SerializationType {
@@ -18,8 +16,10 @@ class SequenceClass extends SqlElement {
   }
 
   /**
-   * Selects between `nextval` (`true`, advances the sequence) and `currval`
-   * (`false`, reads without advancing).
+   * Chooses between the next value and the current value.
+   *
+   * @param value - `true` for `nextval` (advances the sequence), `false` for `currval`.
+   * @returns This expression, for chaining.
    */
   next(value: boolean): this {
     this._next = value;
@@ -27,17 +27,18 @@ class SequenceClass extends SqlElement {
   }
 
   /**
-   * Sets an alias for this expression when used as a `SELECT` column.
+   * Sets the alias, written after the expression when it is a column of a
+   * {@link Select}.
+   *
+   * @param alias - The column alias.
+   * @returns This expression, for chaining.
    */
   as(alias: string): this {
     this._alias = alias;
     return this;
   }
 
-  /**
-   * Serializes as `nextval('name')`/`currval('name')`, or an empty string
-   * if no sequence name was given.
-   */
+  /** Writes the expression, or nothing when the name is empty. Called by `generate()`. */
   _serialize(ctx: SerializeContext): string {
     if (!this._expression) return '';
 
@@ -52,25 +53,38 @@ class SequenceClass extends SqlElement {
   protected __defaultSerialize(ctx: SerializeContext, o: any): string {
     return (
       (o.next ? 'nextval' : 'currval') +
-      "('" +
-      o.genName +
-      "')" +
+      '(' +
+      ctx.anyToSQL(String(o.genName)) +
+      ')' +
       (o.alias ? ' ' + o.alias : '')
     );
   }
 }
 
-interface SequenceCtor {
+/** Call and construct signatures of {@link Sequence}. */
+export interface SequenceCtor {
+  /**
+   * Creates a sequence value.
+   *
+   * @param expression - The sequence name. It is written as a quoted string literal, so quotes in it are escaped.
+   * @param next - `true` for the next value (`nextval`). Omitted or `false` for the current value (`currval`).
+   */
   new (expression: string, next?: boolean): Sequence;
+  /**
+   * Creates a sequence value.
+   *
+   * @param expression - The sequence name. It is written as a quoted string literal, so quotes in it are escaped.
+   * @param next - `true` for the next value (`nextval`). Omitted or `false` for the current value (`currval`).
+   */
   (expression: string, next?: boolean): Sequence;
+  /** @internal */
   prototype: Sequence;
 }
 
 /**
- * Creates a sequence getter expression. Callable with or without `new`.
+ * Creates a sequence value. Callable with or without `new`.
  *
- * @param expression - The sequence name.
- * @param next - `true` for `nextval(...)`; omitted/`false` for `currval(...)`.
+ * @see {@link SequenceCtor} for the parameters.
  */
 export const Sequence = function (
   this: Sequence,
@@ -86,4 +100,20 @@ export const Sequence = function (
 Sequence.prototype = SequenceClass.prototype;
 Sequence.prototype.constructor = Sequence;
 
+/**
+ * A sequence value, written as `nextval('name')` or `currval('name')`,
+ * followed by the alias. Dialects without these functions write their own
+ * form.
+ *
+ * Create one with {@link Sequence}, with or without `new`.
+ *
+ * @example
+ * ```ts
+ * Insert('customers', { id: Sequence('customers_id_seq', true), name: 'Jane' });
+ * // insert into customers (id, name) values (nextval('customers_id_seq'), 'Jane')
+ *
+ * Sequence('customers_id_seq').next(true).as('id');
+ * // nextval('customers_id_seq') id
+ * ```
+ */
 export interface Sequence extends SequenceClass {}

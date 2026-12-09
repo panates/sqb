@@ -54,4 +54,13 @@ describe('builder:serialize "GroupColumnClass"', () => {
       'does not match group column format',
     );
   });
+
+  it('should reject an empty field name', () => {
+    expect(() => Select().from('table1').groupBy('a.')).toThrow(
+      'does not match group column format',
+    );
+    expect(() => Select().from('table1').groupBy('s.t.')).toThrow(
+      'does not match group column format',
+    );
+  });
 });

@@ -3,22 +3,18 @@ import { SqlElement } from '../../serializable.js';
 import { SerializeContext } from '../../serialize-context.js';
 import { CompOperator } from './comp-operator.js';
 
-/**
- * A dialect-defined full-text/pattern match comparison. Has no
- * standard-SQL meaning on its own (serializes as `=` by default via
- * `_symbol`) - a dialect extension is expected to override its
- * serialization (e.g. into a full-text search predicate), using
- * `customArgs` for any dialect-specific configuration it needs. Construct
- * via the exported {@link Match} factory rather than this class directly.
- */
+// Implementation class behind the exported `Match`; the docs are on `export interface Match`.
 class MatchClass extends CompOperator {
-  /** Dialect-specific extra arguments consulted by a `SerializerExtension` overriding this operator's serialization. */
+  /** Extra arguments for the dialect, passed to serializer extensions as `customArgs`. */
   customArgs?: any;
 
-  /** Serializes as `<left> = <right>` by default; expected to be overridden per dialect. Serializes to an empty string if the pattern is empty. */
+  /**
+   * Passes the comparison, with `customArgs`, to `ctx.serialize()`.
+   * Written as `<left> = <right>` unless a dialect overrides it.
+   * @internal
+   */
   __serialize(ctx: SerializeContext, o: any): string {
-    if (!o.right.expression) return '';
-    if (o.right && typeof o.right.expression !== 'string')
+    if (typeof o.right.expression !== 'string')
       o.right.expression = String(o.right.expression);
     o.customArgs = this.customArgs;
     return ctx.serialize(this._type, o, (_ctx: SerializeContext, _o) =>
@@ -27,29 +23,42 @@ class MatchClass extends CompOperator {
   }
 }
 
-interface MatchCtor {
+/** Call and construct signatures of {@link Match}. */
+export interface MatchCtor {
+  /**
+   * Creates a match comparison.
+   *
+   * @param left - The left operand: a column name, optionally followed by `[]` to mark an array column, or a {@link SqlElement}.
+   * @param right - The search value, or a {@link SqlElement}. `''` is written as an empty string literal.
+   * @param customArgs - Extra arguments for the dialect, such as the text search configuration on PostgreSQL or the FTS5 table on SQLite.
+   * @throws TypeError If `left` is a string that is not a column name.
+   */
   new (
     left: string | SqlElement,
     right?: string | SqlElement,
     customArgs?: any,
   ): Match;
+  /**
+   * Creates a match comparison.
+   *
+   * @param left - The left operand: a column name, optionally followed by `[]` to mark an array column, or a {@link SqlElement}.
+   * @param right - The search value, or a {@link SqlElement}. `''` is written as an empty string literal.
+   * @param customArgs - Extra arguments for the dialect, such as the text search configuration on PostgreSQL or the FTS5 table on SQLite.
+   * @throws TypeError If `left` is a string that is not a column name.
+   */
   (
     left: string | SqlElement,
     right?: string | SqlElement,
     customArgs?: any,
   ): Match;
+  /** @internal */
   prototype: Match;
 }
 
 /**
- * Creates a dialect-defined match comparison, intended to be given
- * dialect-specific meaning (e.g. full-text search) by a
- * `SerializerExtension`. Callable with or without `new`.
+ * Creates a dialect-defined match comparison. Callable with or without `new`.
  *
- * @param left - A `field[]` expression string (`[]` suffix marks it as an array field), or a {@link SqlElement}.
- * @param right - The value/pattern to match against, or a {@link SqlElement}.
- * @param customArgs - Extra dialect-specific configuration, read by the dialect's serializer override.
- * @throws {@link TypeError} If `left` is a string that doesn't match the expected expression format.
+ * @see {@link MatchCtor} for the parameters.
  */
 export const Match = function (
   this: Match,
@@ -63,7 +72,7 @@ export const Match = function (
   this._symbol = '=';
   this.customArgs = customArgs;
   if (typeof left === 'string') {
-    const m = left.match(/^([\w\\.$]+)(\[])?/);
+    const m = left.match(/^([\w\\.$]+)(\[])?$/);
     if (!m)
       throw new TypeError(`"${left}" is not a valid expression definition`);
     this._left = m[1];
@@ -74,4 +83,25 @@ export const Match = function (
 Match.prototype = MatchClass.prototype;
 Match.prototype.constructor = Match;
 
+/**
+ * A match comparison whose meaning the dialect decides, such as a full-text
+ * search.
+ *
+ * Without a dialect override it is written as `left = right`.
+ * `@sqb/postgres-dialect` writes `left @@ plainto_tsquery('<config>', right)`,
+ * with `customArgs` as the text search configuration (default `simple`).
+ * `@sqb/sqlite-dialect` writes an FTS5 lookup, with `customArgs` as the FTS5
+ * table name; without it, `left MATCH right`.
+ *
+ * Create one with {@link Match}, with or without `new`. In a plain-object
+ * condition, use the key `'column match'`.
+ *
+ * @example
+ * ```ts
+ * Select().from('articles').where(Match('body', 'search terms'));
+ * // without a dialect: select * from articles where body = 'search terms'
+ *
+ * Select().from('articles').where({ 'body match': 'search terms' });
+ * ```
+ */
 export interface Match extends MatchClass {}

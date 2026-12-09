@@ -191,7 +191,9 @@ export type EntityFilter<T> =
     : {
         [P in EntityColumnPath<T>]?: EntityFilterValue<PathValue<T, P>>;
       } & {
+        /** Filters that must all match. */
         and?: EntityFilterInput<T>;
+        /** Filters of which at least one must match. */
         or?: EntityFilterInput<T>;
         [key: string]: unknown;
       };
@@ -294,12 +296,20 @@ export type CheckedOptions<T, O> =
   IsAny<T> extends true
     ? unknown
     : {
-        sort?: O extends { sort?: infer S }
+        /** Each literal `sort` item must be a field path of `T`, with an optional `+` or `-` prefix. */
+        sort?: O extends {
+          /** The `sort` option as given. */
+          sort?: infer S;
+        }
           ? string extends ElementOf<NonNullable<S>>
             ? unknown
             : CheckedList<S, `${'' | '+' | '-'}${EntityPath<T>}`>
           : unknown;
-        projection?: O extends { projection?: infer P }
+        /** Each literal `projection` item must be a field path of `T`; each segment may have a `+` or `-` prefix. */
+        projection?: O extends {
+          /** The `projection` option as given. */
+          projection?: infer P;
+        }
           ? string extends ElementOf<NonNullable<P>>
             ? unknown
             : P extends readonly unknown[]
@@ -308,7 +318,11 @@ export type CheckedOptions<T, O> =
                 }
               : CheckedProjectionString<P, EntityPath<T>>
           : unknown;
-        filter?: O extends { filter?: infer F }
+        /** Each literal key of a plain-object `filter` must be a column path of `T`, with an optional operator, and its value must fit the column. */
+        filter?: O extends {
+          /** The `filter` option as given. */
+          filter?: infer F;
+        }
           ? F extends EntityFilterInput<T>
             ? EntityFilterInput<T> extends F
               ? unknown

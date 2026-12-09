@@ -61,4 +61,12 @@ describe('builder:serialize "StringAGG"', () => {
       `select string_agg(a,'&' order by a, b) from table1`,
     );
   });
+
+  it('should escape the delimiter as a string literal', () => {
+    const query = Select(StringAgg('a', "x' or '1'='1")).from('table1');
+    const result = query.generate(options);
+    expect(result.sql).toStrictEqual(
+      `select string_agg(a,'x'' or ''1''=''1') from table1`,
+    );
+  });
 });

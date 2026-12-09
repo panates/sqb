@@ -3,45 +3,77 @@ import type { ModuleMetadata } from '@nestjs/common/interfaces/index.js';
 import type { ClientConfiguration } from '@sqb/connect';
 
 /**
- * `@sqb/connect` {@link ClientConfiguration} plus the NestJS-specific
- * options `@sqb/nestjs` reads on top of it.
+ * The connection options of `@sqb/nestjs`: a `@sqb/connect`
+ * {@link ClientConfiguration} with two NestJS-specific options.
+ *
+ * Options can also come from environment variables, such as `SQB_HOST` or
+ * `SQB_POOL_MAX`. See {@link SqbModuleOptions.envPrefix}.
  */
 export interface SqbClientConnectionOptions extends ClientConfiguration {
   /**
-   * Number of ms to wait closing connection on shutdown
-   * Default: 10
+   * How long, in milliseconds, to wait on application shutdown for
+   * connections in use to be released before they are terminated. If not
+   * set, shutdown waits until all connections are released.
    */
   shutdownWaitMs?: number;
 
   /**
-   * If `true`, will not connect to database on application start
-   * Default: `false`
+   * If `true`, the module does not connect on application bootstrap; the
+   * pool connects on first use. If `false` (the default), the module tests
+   * the connection on bootstrap, and application startup fails when the
+   * database cannot be reached.
    */
   lazyConnect?: boolean;
 }
 
-/** Options common to both the synchronous and factory-based module registration forms. */
+/** Options common to {@link SqbModuleOptions} and {@link SqbModuleAsyncOptions}. */
 interface BaseModuleOptions {
-  /** Injection token the `SqbClient` provider is registered under. Defaults to the `SqbClient` class itself. */
+  /**
+   * The injection token of the `SqbClient` provider. Defaults to the
+   * `SqbClient` class, so you can inject the client by type. Use a custom
+   * token (for example a string) to register more than one connection.
+   */
   token?: InjectionToken;
-  /** Prefix used to read connection options from environment variables (e.g. `SQB_HOST`) for any option not given explicitly. Defaults to `'SQB_'`. */
+  /**
+   * The prefix of the environment variables that connection options are
+   * read from, for example `SQB_HOST`, `SQB_PORT`, `SQB_DATABASE`,
+   * `SQB_USER`, `SQB_PASSWORD` or `SQB_POOL_MAX`. Defaults to `'SQB_'`.
+   */
   envPrefix?: string;
+  /**
+   * The logger for connection messages: a NestJS `LoggerService`
+   * instance, or a string, which creates a NestJS `Logger` with that string
+   * as its context. Defaults to a NestJS `Logger` with the context `'SQB'`.
+   */
   logger?: LoggerService | string;
-  /** Registers the module as a NestJS global module (available everywhere without re-importing). */
+  /**
+   * Has no effect. The providers of the module are always global, so you
+   * can inject the `SqbClient` in any module without importing `SqbModule`
+   * again.
+   */
   global?: boolean;
 }
 
-/** Options for {@link SqbModule.forRoot}: connection options are given directly as `useValue`. */
+/** Options for {@link SqbModule.forRoot}, which takes the connection options as a value. */
 export interface SqbModuleOptions extends BaseModuleOptions {
+  /** The connection options of the `SqbClient`. */
   useValue?: SqbClientConnectionOptions;
 }
 
-/** Options for {@link SqbModule.forRootAsync}: connection options are produced by an injected factory function, e.g. to read them from a NestJS `ConfigService`. */
+/**
+ * Options for {@link SqbModule.forRootAsync}, which gets the connection
+ * options from a factory, for example to read them from a NestJS
+ * `ConfigService`.
+ */
 export interface SqbModuleAsyncOptions
   extends BaseModuleOptions, Partial<Pick<ModuleMetadata, 'imports'>> {
-  /** Providers to inject as arguments into `useFactory`. */
+  /** The providers to pass to `useFactory` as arguments, in order. */
   inject?: any[];
-  /** Produces the connection options, optionally asynchronously, from the providers listed in `inject`. */
+  /**
+   * Returns the connection options, or a promise of them. It gets the
+   * providers listed in `inject`. Required: {@link SqbModule.forRootAsync}
+   * throws without it.
+   */
   useFactory?: (
     ...args: any[]
   ) => Promise<SqbClientConnectionOptions> | SqbClientConnectionOptions;

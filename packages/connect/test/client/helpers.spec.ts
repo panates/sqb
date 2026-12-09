@@ -198,4 +198,88 @@ describe('connect:Helpers', () => {
       expect(rows[0][2]).toStrictEqual(null);
     });
   });
+  describe('connect:FieldNaming that drops a field', () => {
+    const dropFirst = (name: string) =>
+      name === 'field_name1' ? undefined : name.toUpperCase();
+    const freshArrayRows = () => [
+      ['a', 'b', null],
+      ['c', 'd', null],
+    ];
+    const freshObjectRows = () => [
+      { field_name1: 'a', field_name2: 'b', field_name3: null },
+      { field_name1: 'c', field_name2: 'd', field_name3: null },
+    ];
+
+    it('should compact the field list', () => {
+      const fields = wrapAdapterFields(adapterFields, dropFirst);
+      expect(fields.values().map(f => [f.name, f.index])).toStrictEqual([
+        ['FIELD_NAME2', 0],
+        ['FIELD_NAME3', 1],
+      ]);
+      expect(fields.get(0).name).toStrictEqual('FIELD_NAME2');
+      expect(fields.get('field_name1')).toBeUndefined();
+    });
+
+    it('should build object rows from array rows', () => {
+      const fields = wrapAdapterFields(adapterFields, dropFirst);
+      const rows = normalizeRowsToObjectRows(fields, 'array', freshArrayRows());
+      expect(rows).toStrictEqual([
+        { FIELD_NAME2: 'b', FIELD_NAME3: null },
+        { FIELD_NAME2: 'd', FIELD_NAME3: null },
+      ]);
+    });
+
+    it('should build object rows from object rows', () => {
+      const fields = wrapAdapterFields(adapterFields, dropFirst);
+      const rows = normalizeRowsToObjectRows(
+        fields,
+        'object',
+        freshObjectRows(),
+      );
+      expect(rows).toStrictEqual([
+        { FIELD_NAME2: 'b', FIELD_NAME3: null },
+        { FIELD_NAME2: 'd', FIELD_NAME3: null },
+      ]);
+    });
+
+    it('should build array rows from array rows', () => {
+      const fields = wrapAdapterFields(adapterFields, dropFirst);
+      const rows = normalizeRowsToArrayRows(fields, 'array', freshArrayRows());
+      expect(rows).toStrictEqual([
+        ['b', null],
+        ['d', null],
+      ]);
+    });
+
+    it('should drop the last field of object rows', () => {
+      const fields = wrapAdapterFields(adapterFields, name =>
+        name === 'field_name3' ? '' : name,
+      );
+      const rows = normalizeRowsToObjectRows(
+        fields,
+        'object',
+        freshObjectRows(),
+      );
+      expect(rows[0]).toStrictEqual({ field_name1: 'a', field_name2: 'b' });
+      const arrRows = normalizeRowsToArrayRows(
+        fields,
+        'array',
+        freshArrayRows(),
+      );
+      expect(arrRows[0]).toStrictEqual(['a', 'b']);
+    });
+
+    it('should build array rows from object rows', () => {
+      const fields = wrapAdapterFields(adapterFields, dropFirst);
+      const rows = normalizeRowsToArrayRows(
+        fields,
+        'object',
+        freshObjectRows(),
+      );
+      expect(rows).toStrictEqual([
+        ['b', null],
+        ['d', null],
+      ]);
+    });
+  });
 });

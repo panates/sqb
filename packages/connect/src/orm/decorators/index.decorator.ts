@@ -2,17 +2,41 @@ import { EntityMetadata } from '../model/entity-metadata.js';
 import type { IndexMetadata } from '../model/index-metadata.js';
 
 /**
- * Declares an index on the entity: as a class decorator, on one or more
- * named columns; as a property decorator, on the decorated column alone.
+ * Class decorator that records an index on one or more properties. It only
+ * records metadata (in `EntityMetadata.indexes`); it creates no database
+ * index.
  *
- * @param fields - Column name(s) to index (class-decorator form only).
- * @param options - Index options (`name`, `unique`); `columns` is supplied automatically.
- * @throws {@link Error} If used as a class decorator without column name(s), or as a property decorator on a symbol-keyed or non-property target.
+ * @param fields - The property name or names in the index.
+ * @param options - Index options (`name`, `unique`).
+ * @throws Error If `fields` is not a string or an array.
+ *
+ * @example
+ * ```ts
+ * @Entity('customers')
+ * @Index(['countryCode', 'city'], { name: 'idx_customer_location' })
+ * class Customer {}
+ * ```
  */
 export function Index(
   fields: string | string[],
   options?: Omit<IndexMetadata, 'columns'>,
 ): ClassDecorator;
+/**
+ * Property decorator that records an index on the decorated property. It
+ * only records metadata; it creates no database index.
+ *
+ * @param options - Index options (`name`, `unique`).
+ * @throws Error If applied to a symbol-keyed property.
+ *
+ * @example
+ * ```ts
+ * class Customer {
+ *   @Index({ unique: true })
+ *   @Column()
+ *   declare email: string;
+ * }
+ * ```
+ */
 export function Index(
   options?: Omit<IndexMetadata, 'columns'>,
 ): PropertyDecorator;

@@ -2,27 +2,39 @@ import { OperatorType } from '../../enums.js';
 import { SqlElement } from '../../serializable.js';
 
 /**
- * Base contract for every comparison/logical operator element
- * ({@link CompOperator}'s and {@link LogicalOperator}'s subclasses, and
- * {@link Not}), used in `WHERE`/`ON`/`HAVING`/`CASE WHEN` conditions.
+ * Base of every condition element: the comparisons ({@link CompOperator}),
+ * the groups ({@link And}, {@link Or}) and {@link Not}. Conditions are used
+ * in `where()`, `Join.on()` and `Case.when()`.
  */
 export interface Operator extends SqlElement {
-  /** Which concrete operator this is (e.g. `eq`, `gt`, `and`) - see {@link OperatorType}. */
+  /** @internal */
   _operatorType: OperatorType;
 }
 
-interface OperatorCtor {
+/** Call and construct signatures of {@link Operator}. */
+export interface OperatorCtor {
+  /**
+   * Base constructor that operator elements call. Use a concrete operator
+   * such as {@link Eq}, {@link And} or {@link Not} instead.
+   *
+   * @throws TypeError If called directly rather than through a subclass.
+   */
   new (): Operator;
+  /**
+   * Base constructor that operator elements call. Use a concrete operator
+   * such as {@link Eq}, {@link And} or {@link Not} instead.
+   *
+   * @throws TypeError If called directly rather than through a subclass.
+   */
   (): Operator;
+  /** @internal */
   prototype: Operator;
 }
 
 /**
- * Abstract constructor for operator elements. Not meant to be constructed
- * directly - use a concrete operator such as {@link Eq}, {@link And}, or
- * {@link Not}.
+ * Base of every condition element. Cannot be used on its own.
  *
- * @throws {@link TypeError} If instantiated directly rather than through a subclass.
+ * @see {@link OperatorCtor} for the signatures.
  */
 export const Operator = function (this: Operator) {
   if (!(this instanceof Operator)) return new Operator();

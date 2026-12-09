@@ -1,7 +1,9 @@
 import {
   Eq,
+  ILike,
   In,
   Ne,
+  NotILike,
   NotIn,
   Param,
   Select,
@@ -76,6 +78,27 @@ describe('oracle-dialect:OracleSerializer', () => {
       expect(result.sql).toStrictEqual('select test.nextval from dual');
     });
 
+    it('should accept a schema-qualified or quoted sequence name', () => {
+      expect(
+        Select(Sequence('app.seq_1$', true)).generate({ dialect: 'oracle' })
+          .sql,
+      ).toStrictEqual('select app.seq_1$.nextval from dual');
+      expect(
+        Select(Sequence('"My Seq"')).generate({ dialect: 'oracle' }).sql,
+      ).toStrictEqual('select "My Seq".currval from dual');
+    });
+
+    it('should reject a sequence name that is not an identifier', () => {
+      expect(() =>
+        Select(
+          Sequence('s1.nextval from dual; drop table t1; --', true),
+        ).generate({ dialect: 'oracle' }),
+      ).toThrow(TypeError);
+      expect(() =>
+        Select(Sequence('"a"" b"')).generate({ dialect: 'oracle' }),
+      ).toThrow(TypeError);
+    });
+
     it('should serialize date-time with "to_date()" function', () => {
       const query = Select()
         .from('table1')
@@ -119,6 +142,13 @@ describe('oracle-dialect:OracleSerializer', () => {
       const result = query.generate({ dialect: 'oracle' });
       expect(result.sql).toStrictEqual(
         `select listagg(abc,',') within group (order by null) from table1`,
+      );
+    });
+
+    it('should escape the listagg delimiter as a string literal', () => {
+      const query = Select(StringAgg('abc', "x' or '1'='1")).from('table1');
+      expect(query.generate({ dialect: 'oracle' }).sql).toStrictEqual(
+        `select listagg(abc,'x'' or ''1''=''1') within group (order by null) from table1`,
       );
     });
 
@@ -530,5 +560,18 @@ describe('oracle-dialect:OracleSerializer', () => {
         'select * from table1\nOFFSET 4 ROWS FETCH NEXT 10 ROWS ONLY',
       );
     });
+  });
+  it('should write ILike as lower() like lower(), as oracle has no ILIKE', () => {
+    const query = Select()
+      .from('table1')
+      .where(
+        ILike('name', Param('p')),
+        NotILike('code', 'a!%', { escape: '!' }),
+      );
+    const result = query.generate({ dialect: 'oracle', params: { p: 'Ab%' } });
+    expect(result.sql).toStrictEqual(
+      'select * from table1 where lower(name) like lower(:p) and ' +
+        "lower(code) not like lower('a!%') escape '!'",
+    );
   });
 });

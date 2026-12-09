@@ -1,8 +1,8 @@
 import _debug from 'debug';
 import DoublyLinked from 'doublylinked';
+import { AsyncEventEmitter } from 'node-events-async';
 import { TaskQueue } from 'power-tasks';
 import { coerceToInt } from 'putil-varhelpers';
-import { AsyncEventEmitter, TypedEventEmitterClass } from 'strict-typed-events';
 import type { Adapter } from './adapter.js';
 import { CursorStream, type CursorStreamOptions } from './cursor-stream.js';
 import type { FieldInfoMap } from './field-info-map.js';
@@ -17,7 +17,7 @@ import type { ObjectRow, QueryRequest } from './types.js';
 const debug = _debug('sqb:cursor');
 
 /** Events emitted by a {@link Cursor}. */
-interface CursorEvents {
+export interface CursorEvents {
   /** Emitted once the cursor is closed. */
   close: () => void;
   /** Emitted when fetching rows from the driver fails. */
@@ -33,18 +33,38 @@ interface CursorEvents {
 }
 
 /**
- * A unidirectional (optionally cache-backed bidirectional) result-set
- * cursor, returned when a query is executed with `{ cursor: true }`. Wraps
- * the driver-level {@link Adapter.Cursor}, adding row prefetching/caching,
- * seeking, and (via {@link Cursor.toStream}) a Node `Readable` stream.
+ * Reads a query result row by row instead of loading every row into
+ * `QueryResult.rows`. Returned in `QueryResult.cursor` when a query runs
+ * with `{ cursor: true }`.
  *
- * A cursor keeps its owning connection open (or, if acquired through
- * `SqbClient.execute()`, keeps the pooled connection retained) until it's
- * closed - always `close()` a cursor once done with it.
+ * A cursor moves forward only. Call {@link Cursor.cached} before reading
+ * to keep fetched rows in memory, which lets it move backward too. Rows are
+ * fetched from the database in batches of `fetchRows` (default 100).
+ *
+ * The cursor keeps its connection in use until it is closed. It closes
+ * itself after the last row; otherwise call `close()` when done.
+ *
+ * You do not create a `Cursor` yourself.
+ *
+ * Events (see {@link CursorEvents}): `move`, `fetch`, `eof`, `reset`,
+ * `close` and `error`.
+ *
+ * @example
+ * ```ts
+ * const { cursor } = await client.execute('select * from customers', {
+ *   cursor: true,
+ * });
+ * try {
+ *   let row;
+ *   while ((row = await cursor!.next())) {
+ *     console.log(row);
+ *   }
+ * } finally {
+ *   await cursor!.close();
+ * }
+ * ```
  */
-export class Cursor extends TypedEventEmitterClass<CursorEvents>(
-  AsyncEventEmitter,
-) {
+export class Cursor extends AsyncEventEmitter<CursorEvents> {
   private readonly _connection: SqbConnection;
   private readonly _fields: FieldInfoMap;
   private readonly _prefetchRows: number;
@@ -59,6 +79,15 @@ export class Cursor extends TypedEventEmitterClass<CursorEvents>(
   private _row: any;
   private _cache?: DoublyLinked;
 
+  /**
+   * Wraps a driver cursor. `SqbConnection.execute()` calls this; you do not
+   * need to.
+   *
+   * @param connection - The connection the query ran on.
+   * @param fields - Field metadata of the result.
+   * @param adapterCursor - The driver cursor.
+   * @param request - The executed request; its `fetchRows`, `objectRows` and other options apply to fetched rows.
+   */
   constructor(
     connection: SqbConnection,
     fields: FieldInfoMap,
@@ -74,56 +103,56 @@ export class Cursor extends TypedEventEmitterClass<CursorEvents>(
   }
 
   /**
-   * Returns the Connection instance
+   * The connection this cursor runs on.
    */
   get connection() {
     return this._connection;
   }
 
   /**
-   * Returns if cursor is before first record.
+   * `true` while the cursor is before the first row.
    */
   get isBof(): boolean {
     return !this._rowNum;
   }
 
   /**
-   * Returns if cursor is closed.
+   * `true` once the cursor is closed.
    */
   get isClosed(): boolean {
     return !this._intlcur;
   }
 
   /**
-   * Returns if cursor is after last record.
+   * `true` once the cursor has moved past the last row.
    */
   get isEof(): boolean {
     return this._fetchedAll && this.rowNum > this._fetchedRows;
   }
 
   /**
-   * Returns number of fetched record count from database.
+   * The number of rows fetched from the database so far.
    */
   get fetchedRows(): number {
     return this._fetchedRows;
   }
 
   /**
-   * Returns object instance which contains information about fields.
+   * Metadata of the result's fields.
    */
   get fields(): FieldInfoMap {
     return this._fields;
   }
 
   /**
-   * Returns current row
+   * The current row, or `undefined` before the first row and after the last.
    */
   get row(): any {
     return this._row;
   }
 
   /**
-   * Returns current row number.
+   * The current row number, starting at 1. It is 0 before the first row.
    */
   get rowNum(): number {
     return this._rowNum;
@@ -135,7 +164,7 @@ export class Cursor extends TypedEventEmitterClass<CursorEvents>(
    * without it, the cursor can only move forward. Must be called before any
    * rows have been fetched.
    *
-   * @throws {@link Error} If rows have already been fetched.
+   * @throws Error If rows have already been fetched.
    */
   cached(): void {
     if (this.fetchedRows)
@@ -144,7 +173,10 @@ export class Cursor extends TypedEventEmitterClass<CursorEvents>(
   }
 
   /**
-   * Closes cursor
+   * Closes the cursor and emits `close`. The connection is released if
+   * nothing else holds it. Does nothing if the cursor is already closed.
+   *
+   * @throws Error If the driver fails to close the cursor. An `error` event is emitted first.
    */
   async close(): Promise<void> {
     if (!this._intlcur) return;
@@ -161,28 +193,37 @@ export class Cursor extends TypedEventEmitterClass<CursorEvents>(
   }
 
   /**
-   * If cache is enabled, this call fetches and keeps all records in the internal cache.
-   * Otherwise it throws error. Once all all records fetched,
-   * you can close Cursor safely and can continue to use it in memory.
-   * Returns number of fetched rows
+   * Fetches all remaining rows into the cache, then moves back to the row
+   * the cursor was on. Needs the cache (see {@link Cursor.cached}). The
+   * driver cursor is closed afterward, but the cursor keeps moving in both
+   * directions over the cached rows.
    *
-   * @throws {@link Error} If the cache wasn't enabled via {@link Cursor.cached}.
+   * @returns The total number of rows in the result, which are now all in the cache.
+   * @throws Error If the cache was not enabled with {@link Cursor.cached}.
    */
   async fetchAll(): Promise<number> {
     if (!this._cache)
       throw new Error('fetchAll() method needs cache to be enabled');
     const n = this.rowNum;
-    const v = await this._seek(Number.MAX_SAFE_INTEGER, true);
+    await this._seek(Number.MAX_SAFE_INTEGER, true);
     await this._seek(n - this.rowNum, true);
-    return v;
+    return this._fetchedRows;
   }
 
   /**
-   * Moves cursor to given row number.
-   * cursor can move both forward and backward if cache enabled.
-   * Otherwise it throws error.
+   * Moves the cursor to a row number and returns that row. Moving to an
+   * earlier row needs the cache.
    *
-   * @throws {@link Error} If moving backward is required but the cache wasn't enabled via {@link Cursor.cached}.
+   * @param rowNum - The row number to move to, starting at 1.
+   * @returns The row at `rowNum`, or `undefined` if there is none.
+   * @throws Error If moving backward and the cache was not enabled with {@link Cursor.cached}.
+   *
+   * @example
+   * ```ts
+   * cursor.cached();
+   * await cursor.seek(10);
+   * const row = await cursor.moveTo(3);
+   * ```
    */
   async moveTo(rowNum: number): Promise<ObjectRow> {
     await this._seek(rowNum - this.rowNum);
@@ -190,8 +231,11 @@ export class Cursor extends TypedEventEmitterClass<CursorEvents>(
   }
 
   /**
-   * Moves cursor forward by one row and returns that row.
-   * And also it allows iterating over rows easily.
+   * Moves the cursor forward by one row and returns that row. After the
+   * last row it returns `undefined`, emits `eof`, and the cursor closes
+   * itself.
+   *
+   * @returns The next row, or `undefined` at the end.
    */
   async next(): Promise<ObjectRow> {
     debug('next');
@@ -200,10 +244,10 @@ export class Cursor extends TypedEventEmitterClass<CursorEvents>(
   }
 
   /**
-   *  Moves cursor back by one row and returns that row.
-   *  And also it allows iterating over rows easily.
+   * Moves the cursor back by one row and returns that row.
    *
-   * @throws {@link Error} If the cache wasn't enabled via {@link Cursor.cached}.
+   * @returns The previous row, or `undefined` before the first row.
+   * @throws Error If the cache was not enabled with {@link Cursor.cached}.
    */
   async prev(): Promise<ObjectRow> {
     await this._seek(-1);
@@ -211,24 +255,25 @@ export class Cursor extends TypedEventEmitterClass<CursorEvents>(
   }
 
   /**
-   * Moves cursor before first row. (Required cache enabled)
+   * Moves the cursor before the first row and emits `reset`. Needs the cache.
    *
-   * @throws {@link Error} If the cache wasn't enabled via {@link Cursor.cached}.
+   * @throws Error If the cache was not enabled with {@link Cursor.cached}.
    */
   reset() {
     if (!this._cache)
       throw new Error('reset() method needs cache to be enabled');
     this._cache.reset();
     this._rowNum = 0;
+    this._row = undefined;
     this.emit('reset');
   }
 
   /**
-   * Moves cursor by given step. If caching is enabled,
-   * cursor can move both forward and backward. Otherwise it throws error.
+   * Moves the cursor by `step` rows and returns the row it lands on.
    *
-   * @param step - Number of rows to move; positive moves forward, negative moves backward (requires the cache to be enabled).
-   * @throws {@link Error} If moving backward is required but the cache wasn't enabled via {@link Cursor.cached}.
+   * @param step - Number of rows to move. Positive moves forward, negative moves backward (needs the cache).
+   * @returns The row the cursor lands on, or `undefined` if there is none.
+   * @throws Error If `step` is negative and the cache was not enabled with {@link Cursor.cached}.
    */
   async seek(step: number): Promise<ObjectRow> {
     await this._seek(step);
@@ -236,33 +281,46 @@ export class Cursor extends TypedEventEmitterClass<CursorEvents>(
   }
 
   /**
-   * Wraps this cursor in a Node `Readable` stream, emitting either row
-   * objects (`objectMode: true`) or a streamed JSON array of rows.
+   * Wraps this cursor in a Node.js `Readable` stream. The stream emits row
+   * objects (`objectMode: true`) or the text of a JSON array of rows.
+   *
+   * @param options - Stream options.
+   * @returns A new {@link CursorStream}.
+   *
+   * @example
+   * ```ts
+   * const stream = cursor.toStream({ objectMode: true });
+   * stream.on('data', row => console.log(row));
+   * ```
    */
   toStream(options?: CursorStreamOptions): CursorStream {
     return new CursorStream(this, options);
   }
 
+  /** Returns a short description, such as `[object Cursor]`. */
   toString() {
     return '[object ' + Object.getPrototypeOf(this).constructor.name + ']';
   }
 
+  /** Returns the same text as `toString()`. */
   inspect() {
     return this.toString();
   }
 
+  // Shared by moveTo/next/prev/seek: walks the cache (if enabled), then the
+  // prefetch buffer, fetching more rows from the driver via _fetchRows as
+  // needed.
   /**
-   * Internal implementation of row movement, shared by `moveTo`/`next`/
-   * `prev`/`seek`: walks the cache (if enabled), then the prefetch buffer,
-   * fetching more rows from the driver via {@link Cursor._fetchRows} as
-   * needed. Not intended to be called directly - use the public movement
-   * methods instead.
+   * Moves the cursor by `step` rows. Use `seek()` instead.
    *
-   * @param silent - When true, suppresses the `'move'` event for this step (used by `fetchAll()`'s own bookkeeping).
+   * @param silent - When true, no `move` event is emitted.
+   * @internal
    */
   async _seek(step: number, silent?: boolean): Promise<number> {
     step = coerceToInt(step, 0);
-    if (!step || (step > 0 && this.isClosed)) return this.rowNum;
+    // A closed cursor can still move forward over its cached rows
+    if (!step || (step > 0 && this.isClosed && !this._cache))
+      return this.rowNum;
 
     if (step < 0 && !this._cache)
       throw new Error('To move cursor back, it needs cache to be enabled');
@@ -298,13 +356,14 @@ export class Cursor extends TypedEventEmitterClass<CursorEvents>(
             _this._rowNum++;
             step--;
           }
+          if (!step) return;
           if (_this._fetchedAll) {
             _this._rowNum++;
             _this.emit('eof');
             return;
           }
-
-          if (!step || _this._fetchedAll) return;
+          // Closed with close() before the end: nothing more to read
+          if (_this.isClosed) return;
 
           await _this._fetchRows();
         }
@@ -314,13 +373,14 @@ export class Cursor extends TypedEventEmitterClass<CursorEvents>(
     return this._rowNum;
   }
 
+  // Fetches up to _prefetchRows rows from the driver cursor, normalizes and
+  // caches them, and emits a 'fetch' event per row - or marks the cursor
+  // exhausted and closes it once the driver returns no more rows. Throws if
+  // the cursor is already closed.
   /**
-   * Fetches the next batch of rows (up to `_prefetchRows`) from the driver
-   * cursor, normalizes and caches them, and emits a `'fetch'` event per
-   * row - or marks the cursor exhausted and closes it once the driver
-   * returns no more rows. Not intended to be called directly.
+   * Fetches the next batch of rows from the driver.
    *
-   * @throws {@link Error} If the cursor is already closed.
+   * @internal
    */
   async _fetchRows(): Promise<void> {
     if (!this._intlcur) throw new Error('Cursor is closed');

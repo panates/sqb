@@ -1,7 +1,9 @@
 import {
   Eq,
+  ILike,
   In,
   Insert,
+  NotILike,
   Param,
   Select,
   SerializerRegistry,
@@ -154,6 +156,19 @@ describe('mariadb-dialect:MariadbSerializer', () => {
       .generate({ dialect: 'mariadb', strictParams: true });
     expect(select.sql).toStrictEqual(
       'select * from table1 where a in (:P_1_1,:P_1_2)',
+    );
+  });
+  it('should write ILike as lower() like lower(), as mariadb has no ILIKE', () => {
+    const query = Select()
+      .from('table1')
+      .where(
+        ILike('name', Param('p')),
+        NotILike('code', 'a!%', { escape: '!' }),
+      );
+    const result = query.generate({ dialect: 'mariadb', params: { p: 'Ab%' } });
+    expect(result.sql).toStrictEqual(
+      'select * from table1 where lower(name) like lower(:p) and ' +
+        "lower(code) not like lower('a!%') escape '!'",
     );
   });
 });

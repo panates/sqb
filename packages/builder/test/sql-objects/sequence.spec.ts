@@ -30,4 +30,12 @@ describe('builder:serialize "Sequence Getter"', () => {
     const result = query.generate(options);
     expect(result.sql).toStrictEqual(`select nextval('test') col1`);
   });
+
+  it('should escape the sequence name as a string literal', () => {
+    const query = Select(Sequence("seq1'); drop table t1; --", true));
+    const result = query.generate(options);
+    expect(result.sql).toStrictEqual(
+      `select nextval('seq1''); drop table t1; --')`,
+    );
+  });
 });

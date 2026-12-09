@@ -1,22 +1,25 @@
-/** Describes one index (or the primary key, when `primary` is set) on an entity, as declared via `@Index`/`@PrimaryKey`. */
+/**
+ * An index of an entity, recorded by `@Index` or `@PrimaryKey`. Metadata
+ * only: no database index is created.
+ */
 export interface IndexMetadata {
   /**
-   *  Columns of the index
+   * The property names in the index.
    */
   columns: string[];
 
   /**
-   *  Name of the index
+   * The index name.
    */
   name?: string;
 
   /**
-   * Specifies if index is unique
+   * The index is unique.
    */
   unique?: boolean;
 
   /**
-   * Specifies if index is primary
+   * The index is the primary key. `@PrimaryKey` sets it; an entity has at most one.
    */
   primary?: boolean;
 }

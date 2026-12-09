@@ -31,4 +31,19 @@ describe('connect:Repository.deleteMany()', () => {
     rows = await repo.findMany({ filter: { city: values.city } });
     expect(rows.length).toStrictEqual(0);
   });
+  it('should apply prettyPrint', async () => {
+    const repo = client.getRepository<Customer>(Customer);
+    const sqls: string[] = [];
+    const listener = req => sqls.push(req.sql);
+    client.on('execute', listener);
+    try {
+      await repo.deleteMany({
+        filter: { city: 'no-such-city' },
+        prettyPrint: true,
+      });
+    } finally {
+      client.off('execute', listener);
+    }
+    expect(sqls[0]).toContain('\n');
+  });
 });

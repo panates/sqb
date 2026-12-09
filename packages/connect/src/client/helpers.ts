@@ -43,24 +43,41 @@ export function applyNamingStrategy(
 }
 
 /**
+ * The column position of a field in the driver's array rows, when it differs
+ * from `FieldInfo.index` because the naming strategy dropped an earlier field.
+ */
+const sourceIndexes = new WeakMap<FieldInfo, number>();
+/** Field maps the naming strategy dropped a field from. */
+const mapsWithDroppedFields = new WeakSet<FieldInfoMap>();
+
+/**
  * Converts a driver's raw {@link Adapter.Field} list into a
  * {@link FieldInfoMap}, applying the given naming strategy to each field
- * name (a field is dropped if the strategy maps it to a falsy name).
+ * name. A field the strategy maps to a falsy name is dropped, and the
+ * fields after it move up, so `FieldInfo.index` is the position in the
+ * normalized rows.
  */
 export function wrapAdapterFields(
   oldFields: Adapter.Field[],
   fieldNaming?: FieldNaming,
 ): FieldInfoMap {
-  const mapFieldInfo = (f: Adapter.Field, index: number): Maybe<FieldInfo> => {
-    const name = applyNamingStrategy(f.fieldName, fieldNaming);
-    if (name) return { ...f, name, index } as FieldInfo;
-  };
   const result = new FieldInfoMap();
   oldFields.forEach((f, i) => {
-    const x = mapFieldInfo(f, i);
-    if (x) result.add(x);
+    const name = applyNamingStrategy(f.fieldName, fieldNaming);
+    if (!name) {
+      mapsWithDroppedFields.add(result);
+      return;
+    }
+    const field = { ...f, name, index: result.values().length } as FieldInfo;
+    result.add(field);
+    if (field.index !== i) sourceIndexes.set(field, i);
   });
   return result;
+}
+
+/** The position of `f`'s value in a driver's array row. */
+function sourceIndex(f: FieldInfo): number {
+  return sourceIndexes.get(f) ?? f.index;
 }
 
 /**
@@ -118,14 +135,14 @@ function normalizeRows(
       return (oldRows as ArrayRowset).map((row: ArrayRow) => {
         const r = {};
         for (const f of fields.values()) {
-          const v = coerceValue(row[f.index], f);
+          const v = coerceValue(row[sourceIndex(f)], f);
           if (v !== undefined) r[f.name] = v;
         }
         return r;
       }) as ObjectRowset;
     }
 
-    let hasFieldNaming = false;
+    let hasFieldNaming = mapsWithDroppedFields.has(fields);
     for (const f of fields.values()) {
       if (f.name !== f.fieldName) {
         hasFieldNaming = true;
@@ -156,6 +173,13 @@ function normalizeRows(
   }
 
   if (rowType === 'array') {
+    // A field was dropped: build new rows without its column
+    if (mapsWithDroppedFields.has(fields)) {
+      const fieldList = fields.values();
+      return (oldRows as ArrayRowset).map((row: ArrayRow) =>
+        fieldList.map(f => coerceValue(row[sourceIndex(f)], f)),
+      );
+    }
     (oldRows as ArrayRowset).forEach((row: ArrayRow) => {
       for (const [i, v] of row.entries()) {
         row[i] = coerceValue(v, fields.get(i));

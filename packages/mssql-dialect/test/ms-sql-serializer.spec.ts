@@ -1,7 +1,9 @@
 import {
   Eq,
+  ILike,
   In,
   Insert,
+  NotILike,
   Param,
   Select,
   SerializerRegistry,
@@ -146,6 +148,19 @@ describe('mssql-dialect:MSSqlSerializer', () => {
       .generate({ dialect: 'mssql', strictParams: true });
     expect(select.sql).toStrictEqual(
       "select * from table1 where a in ('one','two')",
+    );
+  });
+  it('should write ILike as lower() like lower(), as mssql has no ILIKE', () => {
+    const query = Select()
+      .from('table1')
+      .where(
+        ILike('name', Param('p')),
+        NotILike('code', 'a!%', { escape: '!' }),
+      );
+    const result = query.generate({ dialect: 'mssql', params: { p: 'Ab%' } });
+    expect(result.sql).toStrictEqual(
+      'select * from table1 where lower(name) like lower(@p) and ' +
+        "lower(code) not like lower('a!%') escape '!'",
     );
   });
 });
