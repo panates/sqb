@@ -1,6 +1,18 @@
 # Changelog
 
-<!-- rman:documented-up-to 51062560b8204025ad4bd355263ea16d5029aca1 -->
+<!-- rman:documented-up-to 6cf6f507f5ee8704426a520633b7957859e7eb27 -->
+
+## v6.9.1 (2026-12-09)
+
+### 🐛 Bug Fixes
+
+- **packages:** Keep TSDoc in the published type declarations (63dc7cb)
+
+### 🧹 Chores
+
+- **deps:** upgrade node-events-async to 2.0.1 and mysql2 to 3.26.4 (04d67a0)
+
+---
 
 ## v6.9.0 (2026-12-09)
 
