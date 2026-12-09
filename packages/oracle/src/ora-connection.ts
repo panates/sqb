@@ -28,6 +28,7 @@ export class OraConnection implements Adapter.Connection {
    */
   constructor(
     conn: oracledb.Connection,
+    /** The Oracle session ID (`SID`) of the connection. */
     public sessionId: string,
   ) {
     this.intlcon = conn;

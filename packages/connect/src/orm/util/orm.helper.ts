@@ -22,12 +22,14 @@ export function isColumnField(f: any): f is ColumnFieldMetadata {
 }
 
 /** Type guard for an {@link EmbeddedFieldMetadata}. */
-export const isEmbeddedField = (f: any): f is EmbeddedFieldMetadata =>
-  !!(f && f.name && f.kind === 'object');
+export function isEmbeddedField(f: any): f is EmbeddedFieldMetadata {
+  return !!(f && f.name && f.kind === 'object');
+}
 
 /** Type guard for an {@link AssociationFieldMetadata}. */
-export const isAssociationField = (f: any): f is AssociationFieldMetadata =>
-  !!(f && f.name && f.kind === 'association');
+export function isAssociationField(f: any): f is AssociationFieldMetadata {
+  return !!(f && f.name && f.kind === 'association');
+}
 
 /**
  * Resolves a {@link TypeThunk} to its entity class, calling it first if it's

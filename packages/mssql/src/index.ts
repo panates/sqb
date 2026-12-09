@@ -23,6 +23,7 @@
  *
  * @packageDocumentation
  */
+
 import '@sqb/mssql-dialect';
 import { AdapterRegistry } from '@sqb/connect';
 import { MssqlAdapter } from './mssql-adapter.js';

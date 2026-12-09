@@ -109,6 +109,7 @@ export class SqbConnection extends AsyncEventEmitter<SqbConnectionEvents> {
    * @param options - Per-acquisition connection options (e.g. `autoCommit`).
    */
   constructor(
+    /** The `SqbClient` this connection was acquired from. */
     public readonly client: SqbClient,
     adapterConnection: Adapter.Connection,
     options?: ConnectionOptions,

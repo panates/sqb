@@ -302,8 +302,8 @@ importers:
         specifier: ^4.18.1
         version: 4.18.1
       node-events-async:
-        specifier: ^2.0.0
-        version: 2.0.0
+        specifier: ^2.0.1
+        version: 2.0.1
       power-tasks:
         specifier: ^1.14.2
         version: 1.14.2
@@ -416,8 +416,8 @@ importers:
         specifier: ^3.3.3
         version: 3.3.3
       node-events-async:
-        specifier: ^2.0.0
-        version: 2.0.0
+        specifier: ^2.0.1
+        version: 2.0.1
       ts-gems:
         specifier: ^4.0.6
         version: 4.0.6
@@ -441,8 +441,8 @@ importers:
         specifier: ^12.8.4
         version: 12.8.4(supports-color@8.1.1)
       mysql2:
-        specifier: ^3.26.3
-        version: 3.26.3(@types/node@26.6.11)
+        specifier: ^3.26.4
+        version: 3.26.4(@types/node@26.6.11)
       oracledb:
         specifier: ^26.1.0
         version: 26.1.0
@@ -519,8 +519,8 @@ importers:
         specifier: ^30.5.2
         version: 30.5.2
       mysql2:
-        specifier: ^3.26.3
-        version: 3.26.3(@types/node@26.6.11)
+        specifier: ^3.26.4
+        version: 3.26.4(@types/node@26.6.11)
 
   packages/mysql-dialect:
     dependencies:
@@ -2650,8 +2650,8 @@ packages:
     resolution: {integrity: sha512-BsqOzYGVq49JcW2IzoSAxeKYRevb+dGGPPWleOR8Lrlk4igwxu1/9pwSXlByhCb7MVZDrNJFC0IBP5/O5nLYRw==}
     engines: {node: '>= 10.16.0'}
 
-  mysql2@3.26.3:
-    resolution: {integrity: sha512-L1wnFCebKgf4fe65PQ9LWhfl5E0v71Sw6kyk0ig9yCTKT3kcWi0Bucpy6xt9xPYmIRUfWQGRCr3r4Uhd3eisUQ==}
+  mysql2@3.26.4:
+    resolution: {integrity: sha512-BNb7IMf9YLc6sQ0atVCRmFPn0khChpsrsFq9OtmMGfOG8FDGHDP9yHrtniXcsrqGNHpI73Ar22VohguFXhC/0w==}
     engines: {node: '>= 8.0'}
     peerDependencies:
       '@types/node': '>= 8'
@@ -2675,8 +2675,8 @@ packages:
     resolution: {integrity: sha512-z/RTVL3/FIaNqptlkiLx+49vEuoO3lkLeYEWDmWSkDMOo52XVnr7jyd4Zq/bizdkPiqBOOp7/1BrK6MTEYx2nw==}
     engines: {node: '>=20.0'}
 
-  node-events-async@2.0.0:
-    resolution: {integrity: sha512-xg7553WRCZQzZOtUEZ7YUSXX/XNhRzdc0er5MOag9DlpYnw5PQBbuaZGqoNA9povwF6lqM1SB9Fp9CrddLCJwQ==}
+  node-events-async@2.0.1:
+    resolution: {integrity: sha512-dGtAV3FUarae4CWTJpujWV7H3bz1JNTcNlltA7oYTwEZlANvevMA986EzMTxNXSB+kcZoGWB3LUsg8TDwZpSKw==}
     engines: {node: '>=22'}
 
   npm-install-checks@9.0.0:
@@ -5152,7 +5152,7 @@ snapshots:
       busboy: 1.6.0
       type-is: 1.6.18
 
-  mysql2@3.26.3(@types/node@26.6.11):
+  mysql2@3.26.4(@types/node@26.6.11):
     dependencies:
       '@types/node': 26.6.11
       aws-ssl-profiles: 1.1.2
@@ -5177,7 +5177,7 @@ snapshots:
       putil-promisify: 1.10.1
       tslib: 2.9.1
 
-  node-events-async@2.0.0:
+  node-events-async@2.0.1:
     dependencies:
       tslib: 2.9.1
 

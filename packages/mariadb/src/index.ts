@@ -26,6 +26,7 @@
  *
  * @packageDocumentation
  */
+
 import '@sqb/mariadb-dialect';
 import { AdapterRegistry } from '@sqb/connect';
 import { MariadbAdapter } from './mariadb-adapter.js';

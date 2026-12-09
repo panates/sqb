@@ -20,6 +20,7 @@
  *
  * @packageDocumentation
  */
+
 import '@sqb/sqlite-dialect';
 import { AdapterRegistry } from '@sqb/connect';
 import { SqliteAdapter } from './sqlite-adapter.js';

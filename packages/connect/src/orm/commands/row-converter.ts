@@ -62,7 +62,9 @@ export class RowConverter {
    * @param parent - The enclosing converter, if this one converts a nested (embedded/associated) object - used only for circular-reference detection.
    */
   constructor(
+    /** The entity class this converter builds instances of. */
     public resultType: Type,
+    /** The enclosing converter of a nested object, used to detect circular references. */
     public parent?: RowConverter,
   ) {}
 
