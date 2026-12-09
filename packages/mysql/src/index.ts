@@ -26,6 +26,7 @@
  *
  * @packageDocumentation
  */
+
 import '@sqb/mysql-dialect';
 import { AdapterRegistry } from '@sqb/connect';
 import { MysqlAdapter } from './mysql-adapter.js';

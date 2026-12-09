@@ -169,6 +169,7 @@ export class SerializeContext implements GenerateOptions {
    * @param opts - The options of the call, copied onto the context.
    */
   constructor(
+    /** The query being generated. Nested elements can read it. */
     readonly rootQuery: Query,
     opts?: GenerateOptions,
   ) {

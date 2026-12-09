@@ -48,6 +48,7 @@
  *
  * @packageDocumentation
  */
+
 import { SerializerRegistry } from '@sqb/builder';
 import { MysqlSerializer } from './mysql-serializer.js';
 

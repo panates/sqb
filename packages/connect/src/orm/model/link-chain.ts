@@ -20,6 +20,7 @@ export class LinkChain<T> {
    * @param many - Whether the first hop is a to-many relation.
    */
   constructor(
+    /** The entity the first hop points to. */
     public target: TypeThunk<T>,
     targetKey?: keyof T,
     sourceKey?: string,

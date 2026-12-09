@@ -38,6 +38,7 @@
  *
  * @packageDocumentation
  */
+
 import { SerializerRegistry } from '@sqb/builder';
 import { PostgresSerializer } from './postgres-serializer.js';
 
