@@ -1,6 +1,18 @@
 # Changelog
 
-<!-- rman:documented-up-to 6cf6f507f5ee8704426a520633b7957859e7eb27 -->
+<!-- rman:documented-up-to 58817f6b18fc5493b5072c431f60f7752626272e -->
+
+## v6.10.0 (2026-12-15)
+
+### ✨ Features
+
+- **connect:** add SqbConnection.getDriverConnection() to reach the driver's own connection (60344e3)
+
+### 🧹 Chores
+
+- **deps:** upgrade the Panates shared configs to their new majors, lightning-pool to 4.15.2, mysql2 to 3.27.0 and patch updates (bdc2e98)
+
+---
 
 ## v6.9.1 (2026-12-09)
 
