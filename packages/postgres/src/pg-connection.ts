@@ -55,6 +55,11 @@ export class PgConnection implements Adapter.Connection {
     this.intlcon = conn;
   }
 
+  /** The `postgrejs` `Connection` this wraps, or `undefined` once closed. */
+  get driverConnection(): Connection | undefined {
+    return this.intlcon;
+  }
+
   /** The backend process ID of the session, or `undefined` once closed. */
   get sessionId(): any {
     return this.intlcon && this.intlcon.processID;

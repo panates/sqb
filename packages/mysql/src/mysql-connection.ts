@@ -122,6 +122,11 @@ export class MysqlConnection implements Adapter.Connection {
     this._appliedTimeZone = offset;
   }
 
+  /** The `mysql2/promise` `Connection` this wraps, or `undefined` once closed. */
+  get driverConnection(): MysqlDriverConnection | undefined {
+    return this.intlcon;
+  }
+
   /** The server's thread ID for this connection, or `undefined` once closed. */
   get sessionId(): any {
     return (this.intlcon as any)?.connection?.threadId;

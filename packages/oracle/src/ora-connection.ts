@@ -40,6 +40,11 @@ export class OraConnection implements Adapter.Connection {
     this.serverVersion = conn.oracleServerVersionString;
   }
 
+  /** The `oracledb` `Connection` this wraps, or `undefined` once closed. */
+  get driverConnection(): oracledb.Connection | undefined {
+    return this.intlcon;
+  }
+
   /** Closes the underlying `oracledb` connection. */
   async close() {
     if (!this.intlcon) return;

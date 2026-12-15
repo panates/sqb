@@ -35,6 +35,11 @@ export class SqliteConnection implements Adapter.Connection {
     this.intlcon = db;
   }
 
+  /** The `node:sqlite` database this wraps, or `undefined` once closed. */
+  get driverConnection(): NativeDatabase | undefined {
+    return this.intlcon;
+  }
+
   /** Always `0`: SQLite has no server session. */
   get sessionId(): any {
     return 0;

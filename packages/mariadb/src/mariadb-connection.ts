@@ -120,6 +120,11 @@ export class MariadbConnection implements Adapter.Connection {
     this._appliedTimeZone = offset;
   }
 
+  /** The `mariadb` `Connection` this wraps, or `undefined` once closed. */
+  get driverConnection(): MariadbDriverConnection | undefined {
+    return this.intlcon;
+  }
+
   /** The server's thread ID for this connection, or `undefined` once closed. */
   get sessionId(): any {
     return this.intlcon?.threadId;
