@@ -475,6 +475,15 @@ export function initAdapterTests(
     expect(r.objRows[0].city).toStrictEqual(newCity);
   });
 
+  it('should expose the driver connection until it is closed', async () => {
+    connection = await adapter.connect(clientConfig);
+    const driverConnection = connection.driverConnection;
+    expect(driverConnection).toBeDefined();
+    expect(connection.driverConnection).toBe(driverConnection);
+    await connection.close();
+    expect(connection.driverConnection).toBeUndefined();
+  });
+
   it('should call startTransaction() more than one', async () => {
     connection = await adapter.connect(clientConfig);
     await connection.startTransaction();

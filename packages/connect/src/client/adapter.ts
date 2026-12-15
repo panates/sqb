@@ -35,6 +35,12 @@ export namespace Adapter {
   export interface Connection {
     /** Driver-specific session/connection identifier, used for logging. */
     sessionId: any;
+    /**
+     * The driver's own connection object this adapter connection runs its
+     * queries on, or `undefined` once closed.
+     * `SqbConnection.getDriverConnection()` returns it.
+     */
+    readonly driverConnection?: unknown;
     /** Executes one query/statement and returns its result. */
     execute: (request: QueryRequest) => Promise<Response>;
     /** Closes the physical connection. */

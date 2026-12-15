@@ -128,6 +128,45 @@ export class SqbConnection extends AsyncEventEmitter<SqbConnectionEvents> {
   }
 
   /**
+   * Returns the driver's own connection object behind this connection, for
+   * driver features SQB does not cover, such as `copyFromRows()` of
+   * `postgrejs`. Returns `undefined` after the connection is released, or
+   * when the adapter does not expose one.
+   *
+   * It is the connection SQB runs its queries on, so work done through it
+   * takes part in the open transaction. What it is depends on the adapter:
+   * a `postgrejs` `Connection`, a `mysql2/promise` `Connection`, a `mariadb`
+   * `Connection`, an `oracledb` `Connection`, a `node:sqlite` `DatabaseSync`,
+   * or for `mssql` the open `Transaction`, else the connection's
+   * `ConnectionPool`.
+   *
+   * `T` is not checked: pass the type of the driver you use. Calls made on
+   * the driver connection bypass SQB's task queue, so do not run them while
+   * an `execute()` on this connection is in progress. Start and end
+   * transactions with this class's `startTransaction()`, `commit()` and
+   * `rollback()`, so `inTransaction` stays correct.
+   *
+   * @example
+   * ```ts
+   * import type { Connection } from 'postgrejs';
+   *
+   * const connection = await client.acquire();
+   * try {
+   *   await connection.startTransaction();
+   *   await connection
+   *     .getDriverConnection<Connection>()!
+   *     .copyFromRows('staging', rows);
+   *   await connection.commit();
+   * } finally {
+   *   await connection.release();
+   * }
+   * ```
+   */
+  getDriverConnection<T = unknown>(): T | undefined {
+    return this._intlcon?.driverConnection as T | undefined;
+  }
+
+  /**
    * The current reference count. The connection goes back to the pool
    * when it reaches 0.
    */

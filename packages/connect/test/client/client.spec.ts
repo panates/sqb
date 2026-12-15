@@ -1,6 +1,7 @@
 import { DataType, Insert, Param, Select } from '@sqb/builder';
-import { SqbClient } from '@sqb/connect';
+import { SqbClient, type SqbConnection } from '@sqb/connect';
 import { expect } from 'expect';
+import { Connection } from 'postgrejs';
 import { initClient } from '../_support/init-client.js';
 
 describe('connect:Client', () => {
@@ -286,6 +287,38 @@ describe('connect:Client', () => {
     const c2 = (await client.execute('select count(*) from customers')).rows[0]
       .count;
     expect(c2).toStrictEqual(c);
+  });
+
+  it('should getDriverConnection() return the driver connection in the open transaction', async () => {
+    let released!: SqbConnection;
+    await client.acquire(async connection => {
+      released = connection;
+      const driverConnection = connection.getDriverConnection<Connection>();
+      expect(driverConnection).toBeInstanceOf(Connection);
+      await connection.execute(
+        'create temporary table driver_copy_test (id int4, name text)',
+      );
+      await connection.startTransaction();
+      const { rowCount } = await driverConnection!.copyFromRows(
+        'driver_copy_test',
+        [
+          [1, 'a'],
+          [2, 'b'],
+        ],
+      );
+      expect(rowCount).toStrictEqual(2);
+      const r = await connection.execute(
+        'select count(*) as n from driver_copy_test',
+      );
+      expect(Number(r.rows[0].n)).toStrictEqual(2);
+      await connection.rollback();
+      const r2 = await connection.execute(
+        'select count(*) as n from driver_copy_test',
+      );
+      expect(Number(r2.rows[0].n)).toStrictEqual(0);
+      await connection.execute('drop table driver_copy_test');
+    });
+    expect(released.getDriverConnection()).toBeUndefined();
   });
 
   it('should get and set active schema of connection', async () => {

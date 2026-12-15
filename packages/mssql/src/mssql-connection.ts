@@ -61,6 +61,16 @@ export class MssqlConnection implements Adapter.Connection {
     this.intlcon = pool;
   }
 
+  /**
+   * The open `mssql` `Transaction`, or the `ConnectionPool` this wraps when
+   * no transaction is open; `undefined` once closed. Requests made on the
+   * pool may run on different physical connections, so only work done
+   * through the transaction is tied to this connection.
+   */
+  get driverConnection(): Transaction | ConnectionPool | undefined {
+    return this._transaction ?? this.intlcon;
+  }
+
   /** Always `undefined`: the `mssql` pool does not expose a session ID. */
   get sessionId(): any {
     return undefined;

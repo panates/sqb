@@ -23,6 +23,11 @@ export class SqljsConnection implements Adapter.Connection {
     this.intlcon = db;
   }
 
+  /** The `sql.js` `Database` this wraps, or `undefined` once closed. */
+  get driverConnection(): Database | undefined {
+    return this.intlcon;
+  }
+
   /** SQLite has no server-side session concept - always `0`. */
   get sessionId(): any {
     return 0;
