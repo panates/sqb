@@ -10,7 +10,7 @@
     "test": "mocha"
   },
   "dependencies": {
-    "fast-tokenizer": "^1.10.3",
+    "fast-tokenizer": "^1.10.4",
     "tslib": "^2.9.1"
   },
   "devDependencies": {

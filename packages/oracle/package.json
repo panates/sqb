@@ -20,7 +20,7 @@
   },
   "devDependencies": {
     "@sqb/adapter-tests": "workspace:^",
-    "@types/oracledb": "^26.0.1",
+    "@types/oracledb": "^26.1.0",
     "expect": "^30.5.2",
     "oracledb": "^26.1.0"
   },
