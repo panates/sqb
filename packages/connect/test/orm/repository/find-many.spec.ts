@@ -1,4 +1,4 @@
-import { Eq, Param } from '@sqb/builder';
+import { Case, Desc, Eq, Field, Param, Raw } from '@sqb/builder';
 import { Entity, SqbClient } from '@sqb/connect';
 import { expect } from 'expect';
 import { Country } from '../../_support/country.entity.js';
@@ -257,5 +257,43 @@ describe('connect:Repository.findMany()', () => {
     const rows = await repo.findMany({ sort: ['id'], limit: 10 });
     expect(rows[0].gender).toStrictEqual('Male');
     expect(rows[1].gender).toStrictEqual('Female');
+  });
+
+  it('should sort by an SQL expression', async () => {
+    /* A ranking cannot be written as a field path, so `sort` takes an SQL
+       element too. The value inside it is bound, not interpolated:
+       `SqbConnection` always generates with `strictParams`. */
+    const repo = client.getRepository(Customer);
+    let request: any;
+    client.once('execute', req => (request = req));
+    const rank = Case().when(Eq('T.id', 3)).then(0).else(1);
+    const rows = await repo.findMany({
+      projection: ['id'],
+      sort: [rank, 'id'],
+      limit: 3,
+    });
+    expect(request.sql).toStrictEqual(
+      'select T.ID as T_ID from customers T' +
+        ' order by case when T.id = $1 then 0 else 1 end, T.ID LIMIT 3',
+    );
+    expect(request.params).toStrictEqual([3]);
+    /* Row 3 first, then the rest in id order. */
+    expect(rows.map(r => r.id)).toStrictEqual([3, 1, 2]);
+  });
+
+  it('should sort by an SQL expression, descending', async () => {
+    const repo = client.getRepository(Customer);
+    let request: any;
+    client.once('execute', req => (request = req));
+    const rows = await repo.findMany({
+      projection: ['id'],
+      sort: [Desc(Raw('T.id % 10')), Desc(Field('T.id'))],
+      limit: 2,
+    });
+    expect(request.sql).toStrictEqual(
+      'select T.ID as T_ID from customers T order by T.id % 10 desc, T.id desc LIMIT 2',
+    );
+    /* Highest `id % 10` first: 99 and 89 both give 9, so the id breaks the tie. */
+    expect(rows.map(r => r.id)).toStrictEqual([99, 89]);
   });
 });

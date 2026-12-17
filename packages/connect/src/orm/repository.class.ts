@@ -1,4 +1,4 @@
-import type { TableName } from '@sqb/builder';
+import type { SqlElement, TableName } from '@sqb/builder';
 import { AsyncEventEmitter } from 'node-events-async';
 import type { PartialDTO, PatchDTO, StrictOmit, Type } from 'ts-gems';
 import { FieldInfoMap } from '../client/field-info-map.js';
@@ -124,10 +124,13 @@ export namespace Repository {
   /** Options for {@link Repository.findOne}. */
   export interface FindOneOptions<T = any> extends FindOptions<T> {
     /**
-     * Field paths to sort by. A leading `-` sorts descending, `+` or no
-     * prefix ascending.
+     * What to sort by: an entity field path, where a leading `-` sorts
+     * descending and `+` or no prefix ascending, or an SQL element, which
+     * is written into `ORDER BY` as it serializes. Wrap an element in
+     * {@link Asc} or {@link Desc} to give it a direction; the main table's
+     * alias is `T`, the same one a filter uses.
      */
-    sort?: readonly EntitySortField<T>[];
+    sort?: readonly (EntitySortField<T> | SqlElement)[];
     /** Number of matching rows to skip before returning results. */
     offset?: number;
   }
