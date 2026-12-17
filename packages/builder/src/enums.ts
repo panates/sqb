@@ -63,6 +63,8 @@ export enum SerializationType {
   GROUP_COLUMN = 'group_column',
   /** An {@link OrderColumn}. */
   ORDER_COLUMN = 'order_column',
+  /** An {@link OrderExpression}. */
+  ORDER_EXPRESSION = 'order_expression',
   /** A {@link ReturningColumn}. */
   RETURNING_COLUMN = 'returning_column',
   /** A {@link TableName}. */

@@ -1,4 +1,11 @@
-import { And, In, Param, Select, TableName } from '@sqb/builder';
+import {
+  And,
+  In,
+  Param,
+  Select,
+  type SqlElement,
+  TableName,
+} from '@sqb/builder';
 import type { SqbConnection } from '../../client/sqb-connection.js';
 import { isAssociationNode } from '../../type-guards.js';
 import { AssociationNode } from '../model/association-node.js';
@@ -62,7 +69,7 @@ export class FindCommand {
     }
   > = {};
   private _filter = And();
-  private _sort?: string[];
+  private _sort?: (string | SqlElement)[];
 
   protected constructor(
     selectEntity: EntityMetadata,
@@ -155,7 +162,7 @@ export class FindCommand {
       converter?: RowConverter;
       entity?: EntityMetadata;
       projection?: FieldsProjection | string | readonly string[];
-      sort?: readonly string[];
+      sort?: readonly (string | SqlElement)[];
       prefix?: string;
       suffix?: string;
     } = {},
@@ -171,10 +178,12 @@ export class FindCommand {
     const defaultFields =
       !projection || !Object.values(projection).find(p => !p.sign);
 
-    const sortFields =
-      opts.sort && opts.sort.length
-        ? opts.sort.map(x => x.toLowerCase())
-        : undefined;
+    /* Only the string paths name entity fields, and only those can carry a
+       sub-field a nested `addFields` has to include. An SQL element sorts
+       the main query and says nothing about a nested one. */
+    const sortFields = opts.sort
+      ?.filter(x => typeof x === 'string')
+      .map(x => x.toLowerCase());
     const prefix = opts.prefix || '';
     const suffix = opts.suffix || '';
 
@@ -319,11 +328,20 @@ export class FindCommand {
    * association is silently dropped (sorting by a multi-row relation isn't
    * meaningful for the parent row).
    *
+   * An SQL element is not a path: it is passed to `ORDER BY` as it
+   * serializes, so an expression can be sorted by (wrap it in `Asc` or
+   * `Desc` from `@sqb/builder` to give it a direction). The main table's
+   * alias is {@link FindCommand.mainAlias}, the same `T` a filter uses.
+   *
    * @throws Error If a sort path doesn't resolve to a real, sortable (column) field.
    */
-  async sort(sortFields: readonly string[]): Promise<void> {
-    const out: string[] = [];
+  async sort(sortFields: readonly (string | SqlElement)[]): Promise<void> {
+    const out: (string | SqlElement)[] = [];
     for (const item of sortFields) {
+      if (typeof item !== 'string') {
+        out.push(item);
+        continue;
+      }
       const m = item.match(SORT_ORDER_PATTERN);
       if (!m) throw new Error(`"${item}" is not a valid order expression`);
 
