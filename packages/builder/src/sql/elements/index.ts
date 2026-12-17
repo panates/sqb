@@ -1,6 +1,7 @@
 /**
  * Column references (`Field`, `TableName`, `GroupColumn`, `OrderColumn`,
- * `ReturningColumn`), expressions (`Case`, `Coalesce`, `Count`, `Max`,
+ * `ReturningColumn`), sort items (`Asc`, `Desc`), expressions (`Case`,
+ * `Coalesce`, `Count`, `Max`,
  * `Min`, `Lower`, `Upper`, `Sequence`, `StringAgg`, `Raw`, `Param`), and
  * `JOIN` clauses (`Join` and its fixed-type subclasses) - the building
  * blocks queries are assembled from.
@@ -24,6 +25,7 @@ export * from './lower.js';
 export * from './max.js';
 export * from './min.js';
 export * from './order-column.js';
+export * from './order-expression.js';
 export * from './param.js';
 export * from './raw.js';
 export * from './returning-column.js';
