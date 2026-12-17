@@ -1,6 +1,19 @@
 # Changelog
 
-<!-- rman:documented-up-to 58817f6b18fc5493b5072c431f60f7752626272e -->
+<!-- rman:documented-up-to 5d2654b62952e7421739a82866fcab50d6e70c5d -->
+
+## v6.11.0 (2026-12-17)
+
+### ✨ Features
+
+- **builder:** sort by an expression with Asc and Desc (e39814c)
+- **connect:** accept an SQL element in a repository sort (76f5843)
+
+### 🧹 Chores
+
+- **deps:** upgrade dependencies (a7d7121)
+
+---
 
 ## v6.10.0 (2026-12-15)
 
