@@ -1,6 +1,18 @@
 # Changelog
 
-<!-- rman:documented-up-to 5d2654b62952e7421739a82866fcab50d6e70c5d -->
+<!-- rman:documented-up-to 05f56aa6bfe8df7b6b1b1d94cbeaf8c5ddf40d65 -->
+
+## v6.11.1 (2026-12-18)
+
+### 🐛 Bug Fixes
+
+- **connect:** require lightning-pool 4.15.3, which keeps a closed pool closed (42da1ed)
+
+### 🧹 Chores
+
+- **deps:** upgrade dependencies (a82674f)
+
+---
 
 ## v6.11.0 (2026-12-17)
 
