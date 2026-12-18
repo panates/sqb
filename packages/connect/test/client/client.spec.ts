@@ -74,6 +74,17 @@ describe('connect:Client', () => {
     await client.test();
   });
 
+  it('should reject a query after close() instead of reopening the pool', async () => {
+    const _client = new SqbClient({ dialect });
+    await _client.execute('select 1');
+    await _client.close(0);
+    expect(_client.isClosed).toStrictEqual(true);
+    await expect(_client.execute('select 1')).rejects.toThrow('Pool is closed');
+    await expect(_client.acquire()).rejects.toThrow('Pool is closed');
+    expect(_client.isClosed).toStrictEqual(true);
+    expect(_client.pool.size).toStrictEqual(0);
+  });
+
   it('should execute a raw select query', async () => {
     const result = await client.execute('select * from customers', {
       objectRows: false,
