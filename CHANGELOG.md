@@ -1,6 +1,19 @@
 # Changelog
 
-<!-- rman:documented-up-to 05f56aa6bfe8df7b6b1b1d94cbeaf8c5ddf40d65 -->
+<!-- rman:documented-up-to bf647a82303810879e0d77c06246b38b10114134 -->
+
+## v6.11.2 (2026-12-20)
+
+### 🐛 Bug Fixes
+
+- **postgres-dialect:** write NotIn against an array as != ALL, not != ANY (98c15ea)
+- **connect:** map property names to columns inside a Not() filter (6d53b7d)
+
+### 🧹 Chores
+
+- **deps:** upgrade dependencies (0afbd41)
+
+---
 
 ## v6.11.1 (2026-12-18)
 
