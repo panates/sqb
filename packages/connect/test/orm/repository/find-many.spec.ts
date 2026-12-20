@@ -1,4 +1,15 @@
-import { Case, Desc, Eq, Field, Param, Raw } from '@sqb/builder';
+import {
+  Case,
+  Desc,
+  Eq,
+  Field,
+  In,
+  Not,
+  NotIn,
+  Or,
+  Param,
+  Raw,
+} from '@sqb/builder';
 import { Entity, SqbClient } from '@sqb/connect';
 import { expect } from 'expect';
 import { Country } from '../../_support/country.entity.js';
@@ -295,5 +306,80 @@ describe('connect:Repository.findMany()', () => {
     );
     /* Highest `id % 10` first: 99 and 89 both give 9, so the id breaks the tie. */
     expect(rows.map(r => r.id)).toStrictEqual([99, 89]);
+  });
+
+  it('should exclude every listed value with NotIn', async () => {
+    const repo = client.getRepository(Customer);
+    const total = await repo.count();
+    let request: any;
+    client.once('execute', req => (request = req));
+    const rows = await repo.findMany({
+      projection: ['id'],
+      filter: NotIn('id', [1, 2]),
+      limit: 1000,
+    });
+    /* `!= ANY` would be true for a row unless it equals every element. */
+    expect(request.sql).toStrictEqual(
+      'select T.ID as T_ID from customers T where T.ID != ALL($1) LIMIT 1000',
+    );
+    expect(request.params).toStrictEqual([[1, 2]]);
+    const ids = rows.map(r => r.id);
+    expect(ids).not.toContain(1);
+    expect(ids).not.toContain(2);
+    expect(rows.length).toStrictEqual(total - 2);
+  });
+
+  it('should map property names to columns inside Not()', async () => {
+    const repo = client.getRepository(Customer);
+    const excluded = ['DE', 'US'];
+    let request: any;
+    client.once('execute', req => (request = req));
+    const rows = await repo.findMany({
+      projection: ['id', 'countryCode'],
+      filter: Not(In('countryCode', excluded)),
+      limit: 1000,
+    });
+    expect(request.sql).toStrictEqual(
+      'select T.ID as T_ID, T.COUNTRY_CODE as T_COUNTRY_CODE from customers T' +
+        ' where not T.country_code = ANY($1) LIMIT 1000',
+    );
+    const matching = await repo.count({
+      filter: In('countryCode', excluded),
+    });
+    expect(matching).toBeGreaterThan(0);
+    expect(rows.length).toStrictEqual((await repo.count()) - matching);
+    for (const row of rows) expect(excluded).not.toContain(row.countryCode);
+  });
+
+  it('should map property names inside Not() of a group and of an association path', async () => {
+    const repo = client.getRepository(Customer);
+    let request: any;
+    client.once('execute', req => (request = req));
+    await repo.findMany({
+      projection: ['id'],
+      filter: Not(Or(Eq('countryCode', 'DE'), Eq('countryCode', 'US'))),
+      limit: 1,
+    });
+    expect(request.sql).toStrictEqual(
+      'select T.ID as T_ID from customers T' +
+        ' where not (T.country_code = $1 or T.country_code = $2) LIMIT 1',
+    );
+
+    client.once('execute', req => (request = req));
+    const rows = await repo.findMany({
+      projection: ['id', 'countryCode'],
+      filter: Not(Eq('country.phoneCode', '+1')),
+      limit: 1000,
+    });
+    expect(request.sql).toStrictEqual(
+      'select T.ID as T_ID, T.COUNTRY_CODE as T_COUNTRY_CODE from customers T' +
+        ' where not exists (select 1 from countries K' +
+        ' where K.code = T.country_code and K.phone_code = $1) LIMIT 1000',
+    );
+    const matching = await repo.count({
+      filter: Eq('country.phoneCode', '+1'),
+    });
+    expect(matching).toBeGreaterThan(0);
+    expect(rows.length).toStrictEqual((await repo.count()) - matching);
   });
 });

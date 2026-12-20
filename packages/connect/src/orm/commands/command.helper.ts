@@ -6,9 +6,11 @@ import {
   InnerJoin,
   isCompOperator,
   isLogicalOperator,
+  isNot,
   type Join,
   LeftOuterJoin,
   LogicalOperator,
+  Not,
   OperatorType,
   Or,
   Raw,
@@ -189,6 +191,25 @@ export async function prepareFilter(
       const logOp: LogicalOperator = new ctor();
       await prepareFilter(entityDef, item, logOp, tableAlias);
       trgOp.add(logOp);
+      continue;
+    }
+    // A negation wraps a condition whose property names need the same
+    // translation, so translate the inner condition and negate the result.
+    if (isNot(item)) {
+      const inner = item._expression;
+      let negated: LogicalOperator;
+      if (isLogicalOperator(inner)) {
+        const ctor = Object.getPrototypeOf(inner).constructor;
+        negated = new ctor();
+      } else negated = And();
+      await prepareFilter(entityDef, inner, negated, tableAlias);
+      trgOp.add(
+        Not(
+          !isLogicalOperator(inner) && negated._items.length === 1
+            ? negated._items[0]
+            : negated,
+        ),
+      );
       continue;
     }
     if (isCompOperator(item)) {
