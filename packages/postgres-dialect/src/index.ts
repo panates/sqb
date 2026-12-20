@@ -14,7 +14,7 @@
  * - A comparison with `null` (or a parameter that is `null`) becomes
  *   `is null` / `is not null`, and the unused parameter is dropped.
  * - `In` / `NotIn` against an array column becomes `= ANY(...)` /
- *   `!= ANY(...)`, or the `&&` overlap operator when both sides are arrays.
+ *   `!= ALL(...)`, or the `&&` overlap operator when both sides are arrays.
  * - `Match` becomes full-text search: `col @@ plainto_tsquery('simple', ...)`.
  *   The third argument of `Match` names another text search configuration;
  *   it must be a string, and an object throws a `TypeError`.
