@@ -76,7 +76,7 @@ const reservedWords = new Set([
  * PostgreSQL-specific quirks the base serializer can't cover: `LIMIT`/
  * `OFFSET` pagination, `= NULL`/`<> NULL` rewritten as `IS`/`IS NOT NULL`
  * (removing the now-unused positional parameter), `IN`/`NOT IN` against a
- * PostgreSQL array column rewritten as `= ANY(...)`/`!= ANY(...)` or the
+ * PostgreSQL array column rewritten as `= ANY(...)`/`!= ALL(...)` or the
  * `&&` overlap operator, `MATCH` rewritten as full-text search via `@@`/
  * `plainto_tsquery`, and PostgreSQL's positional `$1, $2, ...` parameter
  * placeholders (rather than named binds).
@@ -137,7 +137,7 @@ export class PostgresSerializer implements SerializerExtension {
    *   array first, since PostgreSQL array columns need an actual array
    *   bind even for a single value.
    * - `IN`/`NOT IN` against a PostgreSQL array is rewritten: array column
-   *   vs. a scalar param becomes `= ANY(...)`/`!= ANY(...)` (either side,
+   *   vs. a scalar param becomes `= ANY(...)`/`!= ALL(...)` (either side,
    *   whichever is the array); array column vs. an array param becomes
    *   the `&&` overlap operator instead (with the array side negated via
    *   a leading `not` for `NOT IN`) - PostgreSQL has no direct `IN`
@@ -214,14 +214,19 @@ export class PostgresSerializer implements SerializerExtension {
         o.operatorType === OperatorType.in ||
         o.operatorType === OperatorType.notIn
       ) {
+        /* "Not in" holds when the value differs from every element, so it
+         * takes ALL: `x != ANY(arr)` is true as soon as one element differs,
+         * which is nearly every row. */
+        const notIn = o.operatorType === OperatorType.notIn;
+        const quantifier = notIn ? 'ALL(' : 'ANY(';
         if (o.left.isArray && !o.right.isArray && o.right.isParam) {
           const left = o.left;
           const right = o.right;
-          left.expression = 'ANY(' + left.expression + ')';
+          left.expression = quantifier + left.expression + ')';
           return defFn(ctx, {
             ...o,
             operatorType: OperatorType.eq,
-            symbol: o.operatorType === OperatorType.notIn ? '!=' : '=',
+            symbol: notIn ? '!=' : '=',
             left: right,
             right: left,
           });
@@ -232,11 +237,11 @@ export class PostgresSerializer implements SerializerExtension {
           return defFn(ctx, { ...o, symbol: '&&' });
         }
         if (!o.left.isArray && o.right.isArray && o.right.isParam) {
-          o.right.expression = 'ANY(' + o.right.expression + ')';
+          o.right.expression = quantifier + o.right.expression + ')';
           return defFn(ctx, {
             ...o,
             operatorType: OperatorType.eq,
-            symbol: o.operatorType === OperatorType.notIn ? '!=' : '=',
+            symbol: notIn ? '!=' : '=',
           });
         }
       }

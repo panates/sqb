@@ -193,7 +193,7 @@ describe('postgres-dialect:PostgresSerializer', () => {
       .values({ id: [1, 2, 3] });
     const result = query.generate({ dialect: 'postgres' });
     expect(result.sql).toStrictEqual(
-      'select * from table1 where ID != ANY($1)',
+      'select * from table1 where ID != ALL($1)',
     );
     expect(result.params).toStrictEqual([[1, 2, 3]]);
   });
@@ -220,7 +220,7 @@ describe('postgres-dialect:PostgresSerializer', () => {
       .values({ id: [1, 2, 3] });
     const result = query.generate({ dialect: 'postgres' });
     expect(result.sql).toStrictEqual(
-      'select * from table1 where ID != ANY($1)',
+      'select * from table1 where ID != ALL($1)',
     );
     expect(result.params).toStrictEqual([[1, 2, 3]]);
   });
@@ -305,6 +305,32 @@ describe('postgres-dialect:PostgresSerializer', () => {
       'select * from table1 where $1 = ANY(ids)',
     );
     expect(result.params).toStrictEqual([1]);
+  });
+
+  it('Should compare "not in" with ALL if expression is array but value is not', () => {
+    const query = sql
+      .Select()
+      .from('table1')
+      .where({ 'ids[] !in': sql.Param('id') })
+      .values({ id: 1 });
+    const result = query.generate({ dialect: 'postgres' });
+    expect(result.sql).toStrictEqual(
+      'select * from table1 where $1 != ALL(ids)',
+    );
+    expect(result.params).toStrictEqual([1]);
+  });
+
+  it('Should negate the overlap if both expression and value are arrays in "not in"', () => {
+    const query = sql
+      .Select()
+      .from('table1')
+      .where({ 'ids[] !in': sql.Param('ids') })
+      .values({ ids: [1, 2, 3] });
+    const result = query.generate({ dialect: 'postgres' });
+    /* NOT binds looser than &&, so this is not (ids && $1). */
+    expect(result.sql).toStrictEqual(
+      'select * from table1 where not ids && $1',
+    );
   });
 
   /*
