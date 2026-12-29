@@ -47,7 +47,7 @@ import { SqbClient } from '@sqb/connect';
 
 const client = new SqbClient({
   driver: 'sqlite',
-  database: '/path/to/database.db', // or ':memory:' (optionally suffixed, e.g. ':memory:test1')
+  database: '/path/to/database.db', // or ':memory:' (optionally named, e.g. ':memory:test-1')
 });
 ```
 

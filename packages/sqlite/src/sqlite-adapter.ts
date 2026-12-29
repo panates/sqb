@@ -53,9 +53,11 @@ export class SqliteAdapter implements Adapter {
    * - A file path is resolved against the current working directory.
    *   Connections to the same file share one database handle, and the file
    *   is closed when the last of them closes.
-   * - `':memory:'` or `':memory:name'` opens an in-memory database. Each name
-   *   is a separate database, and connections with the same name share it.
-   *   It stays open when its connections close; call
+   * - `':memory:'` or `':memory:name'` opens an in-memory database. The name
+   *   is all the text after `':memory:'`, and any characters are allowed, so
+   *   a value that starts with `':memory:'` never opens a file. Each name is
+   *   a separate database, and connections with the same name share it. It
+   *   stays open when its connections close; call
    *   {@link closeMemoryDatabase} to close it.
    *
    * @param config - The client configuration.
@@ -67,9 +69,10 @@ export class SqliteAdapter implements Adapter {
     if (!config.database)
       throw new Error('You must provide a sqlite database file');
 
-    let dbName = '';
-    const isMemory = /^:memory:(\w+)?$/.test(config.database);
-    dbName = isMemory ? config.database : path.resolve(config.database);
+    // Any text after the prefix is the name, so that a name such as
+    // `:memory:my-db` does not fall through to a file path.
+    const isMemory = config.database.startsWith(':memory:');
+    const dbName = isMemory ? config.database : path.resolve(config.database);
 
     let entry = dbCache.get(dbName);
     if (!entry) {
