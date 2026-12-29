@@ -103,6 +103,8 @@ export enum SerializationType {
   DATE_VALUE = 'date_value',
   /** A string written as a literal. Objects are written as JSON strings through this type too. */
   STRING_VALUE = 'string_value',
+  /** A `Buffer` or another `Uint8Array` written as a binary literal. */
+  BINARY_VALUE = 'binary_value',
   /** A boolean written as a literal. */
   BOOLEAN_VALUE = 'boolean_value',
   /** A number written as a literal. */

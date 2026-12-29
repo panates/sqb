@@ -156,6 +156,8 @@ export class OracleSerializer implements SerializerExtension {
         return this._serializeStringValue(ctx, o, defFn);
       case SerializationType.DATE_VALUE:
         return this._serializeDateValue(ctx, o, defFn);
+      case SerializationType.BINARY_VALUE:
+        return this._serializeBinaryValue(ctx, o);
       case SerializationType.BOOLEAN_VALUE:
         return this._serializeBooleanValue(ctx, o);
       case SerializationType.RETURNING_BLOCK:
@@ -169,6 +171,16 @@ export class OracleSerializer implements SerializerExtension {
       default:
         break;
     }
+  }
+
+  /**
+   * Writes bytes as `hextoraw('6162')`, a `RAW` that Oracle also converts
+   * into a `BLOB` column. Oracle reads no `X'..'` literal. No bytes give
+   * `hextoraw('')`, which Oracle stores as `NULL`, as it does an empty
+   * string.
+   */
+  private _serializeBinaryValue(ctx: SerializeContext, o: Uint8Array): string {
+    return "hextoraw('" + ctx.binaryToHex(o) + "')";
   }
 
   /**

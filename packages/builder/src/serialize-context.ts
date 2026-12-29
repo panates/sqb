@@ -246,6 +246,11 @@ export class SerializeContext implements GenerateOptions {
     do {
       name = 'P_' + ++this.strictParamGenId;
     } while (name in this.params);
+    /* A plain Uint8Array is not read as binary by every driver: mssql
+       rejects it as an invalid string and oracledb binds it as a VECTOR. A
+       Buffer over the same memory binds as bytes everywhere. */
+    if (value instanceof Uint8Array && !Buffer.isBuffer(value))
+      value = Buffer.from(value.buffer, value.byteOffset, value.byteLength);
     this.params[name] = value;
     this.orgParams[name] = value;
     return Param({
@@ -263,6 +268,9 @@ export class SerializeContext implements GenerateOptions {
    *   `SerializationType.ARRAY`.
    * - A {@link SqlElement} as its own SQL, in parentheses when it is a query
    *   or an {@link And}/{@link Or} group.
+   * - A `Buffer` or another `Uint8Array` through
+   *   `SerializationType.BINARY_VALUE`, as a binary literal; see
+   *   {@link SerializeContext.binaryToSQL}.
    * - A `Date` or a Temporal value through `SerializationType.DATE_VALUE`, a
    *   string through `STRING_VALUE`, a boolean through `BOOLEAN_VALUE` and a
    *   number through `NUMBER_VALUE`, so that a dialect can write its own
@@ -291,6 +299,14 @@ export class SerializeContext implements GenerateOptions {
             ? '(' + s + ')'
             : s
           : /* istanbul ignore next */ '';
+      }
+      /* Before the JSON fallback: a Buffer's JSON text is
+         `{"type":"Buffer","data":[...]}`, which a binary column takes as
+         its bytes without an error. */
+      if (v instanceof Uint8Array) {
+        return this.serialize(SerializationType.BINARY_VALUE, v, () =>
+          this.binaryToSQL(v),
+        );
       }
       if (v instanceof Date) {
         return this.serialize(SerializationType.DATE_VALUE, v, () =>
@@ -337,6 +353,32 @@ export class SerializeContext implements GenerateOptions {
     }
     if (isSqlElement(v)) return v._serialize(this);
     return v;
+  }
+
+  /**
+   * Writes bytes as the standard SQL binary literal, `X'6162'`, which MySQL,
+   * MariaDB and SQLite read. A dialect whose server reads it differently
+   * replaces it through `SerializationType.BINARY_VALUE`: PostgreSQL takes
+   * `X'..'` as a bit string, SQL Server and Oracle do not read it at all.
+   *
+   * @param val - The bytes.
+   * @returns The literal.
+   */
+  binaryToSQL(val: Uint8Array): string {
+    return "X'" + this.binaryToHex(val) + "'";
+  }
+
+  /**
+   * Writes bytes as lowercase hexadecimal digits, two per byte, for a
+   * dialect that builds its own binary literal.
+   *
+   * @param val - The bytes.
+   * @returns The digits, with no prefix or quotes; empty for no bytes.
+   */
+  binaryToHex(val: Uint8Array): string {
+    return Buffer.from(val.buffer, val.byteOffset, val.byteLength).toString(
+      'hex',
+    );
   }
 
   /**
@@ -670,10 +712,12 @@ export function expandArrayParam(
 
 /**
  * Tells whether a value of an `Insert` or an `Update` is bound as a
- * parameter under `strictParams`: a string, number, boolean or bigint, or an
- * array. `null`, a {@link SqlElement}, a `Date`, a `Buffer` and a plain
- * object are written as literals, because a driver cannot be relied on to
- * bind them the way the literal would be written.
+ * parameter under `strictParams`: a string, number, boolean or bigint, an
+ * array, or bytes (a `Buffer` or another `Uint8Array`). `null`, a
+ * {@link SqlElement}, a `Date` and a plain object are written as literals,
+ * because a driver cannot be relied on to bind them the way the literal
+ * would be written. Bytes are bound because every supported driver binds a
+ * `Buffer` as exactly those bytes, and a binary literal is twice their size.
  *
  * @param v - The value.
  *
@@ -681,5 +725,6 @@ export function expandArrayParam(
  */
 export function isStrictParamValue(v: any): boolean {
   if (v == null || isSqlElement(v)) return false;
+  if (v instanceof Uint8Array) return true;
   return typeof v !== 'object' || Array.isArray(v);
 }

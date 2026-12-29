@@ -1,5 +1,6 @@
 import {
   ILike,
+  Insert,
   Match,
   NotILike,
   Param,
@@ -144,6 +145,15 @@ describe('sqlite-dialect:SqliteSerializer', () => {
     expect(result.sql).toStrictEqual(
       'select * from table1 where lower(name) like lower(:p) and ' +
         "lower(code) not like lower('a!%') escape '!'",
+    );
+  });
+
+  it('should write a Buffer as a binary literal', () => {
+    /* the standard blob literal. */
+    const query = Insert('table1', { b: Buffer.from([0, 255, 39, 92]) });
+    const result = query.generate({ dialect: 'sqlite' });
+    expect(result.sql).toStrictEqual(
+      "insert into table1 (b) values (X'00ff275c')",
     );
   });
 });

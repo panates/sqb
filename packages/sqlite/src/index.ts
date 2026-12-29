@@ -14,7 +14,7 @@
  *
  * const client = new SqbClient({
  *   dialect: 'sqlite',
- *   database: './mydb.sqlite', // or ':memory:'
+ *   database: './mydb.sqlite', // or ':memory:', or a named ':memory:my-db'
  * });
  * ```
  *

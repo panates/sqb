@@ -410,4 +410,13 @@ describe('postgres-dialect:PostgresSerializer', () => {
       { field: 'id', alias: undefined },
     ]);
   });
+
+  it('should write a Buffer as a binary literal', () => {
+    /* a `bytea`, the same whatever `standard_conforming_strings` is. */
+    const query = sql.Insert('table1', { b: Buffer.from([0, 255, 39, 92]) });
+    const result = query.generate({ dialect: 'postgres' });
+    expect(result.sql).toStrictEqual(
+      "insert into table1 (b) values (decode('00ff275c', 'hex'))",
+    );
+  });
 });

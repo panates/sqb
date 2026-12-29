@@ -17,6 +17,8 @@
  *   literal list, `in (1,2)`, and is not bound.
  * - A comparison with `null` becomes `is null` / `is not null`.
  * - Booleans are written as `1` and `0`.
+ * - A `Buffer` or `Uint8Array` literal is written as a binary constant,
+ *   `0x6162`.
  * - A string in ISO form with a `T` (`'2026-12-04T14:05:22Z'`) is read as a
  *   `Date` and written as a date literal, so a `Z` or an offset in it is
  *   turned into the process's local wall time.

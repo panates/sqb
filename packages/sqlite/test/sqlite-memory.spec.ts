@@ -17,6 +17,11 @@ describe('sqlite:in-memory databases', () => {
     await closeMemoryDatabase(':memory:mem1');
     await closeMemoryDatabase(':memory:mem2');
     await closeMemoryDatabase(':memory:race');
+    await closeMemoryDatabase(':memory:mem-3.x');
+    await closeMemoryDatabase(':memory:shared name/4');
+    // The old name check opened these as files in the working directory.
+    for (const f of [':memory:mem-3.x', ':memory:shared name/4'])
+      fs.rmSync(f, { force: true, recursive: true });
   });
 
   it('should keep a named in-memory database in memory', async () => {
@@ -59,6 +64,59 @@ describe('sqlite:in-memory databases', () => {
     } finally {
       await c1.close();
       await c2.close();
+    }
+  });
+
+  it('should keep an in-memory database whose name has punctuation in memory', async () => {
+    const client = open(':memory:mem-3.x');
+    await client.execute('create table t3 (id integer primary key)');
+    expect(fs.existsSync(':memory:mem-3.x')).toBe(false);
+  });
+
+  it('should share and close an in-memory database whose name has punctuation', async () => {
+    const name = ':memory:shared name/4';
+    const adapter = new SqliteAdapter();
+    const c1 = await adapter.connect({ database: name });
+    const c2 = await adapter.connect({ database: name });
+    try {
+      await c1.execute({
+        sql: 'create table t4 (id integer primary key)',
+        autoCommit: true,
+      });
+      await c1.execute({
+        sql: 'insert into t4 (id) values (1)',
+        autoCommit: true,
+      });
+      const r = await c2.execute({
+        sql: 'select id from t4',
+        autoCommit: true,
+        objectRows: true,
+      });
+      expect(r.rows).toEqual([{ id: 1 }]);
+    } finally {
+      await c1.close();
+      await c2.close();
+    }
+    // Closing the connections keeps the data; closeMemoryDatabase drops it.
+    const c3 = await adapter.connect({ database: name });
+    try {
+      const r = await c3.execute({
+        sql: 'select count(*) as n from t4',
+        autoCommit: true,
+        objectRows: true,
+      });
+      expect(r.rows).toEqual([{ n: 1 }]);
+    } finally {
+      await c3.close();
+    }
+    await closeMemoryDatabase(name);
+    const c4 = await adapter.connect({ database: name });
+    try {
+      await expect(
+        c4.execute({ sql: 'select id from t4', autoCommit: true }),
+      ).rejects.toThrow(/no such table/);
+    } finally {
+      await c4.close();
     }
   });
 });

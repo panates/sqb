@@ -1,6 +1,7 @@
 import { expect } from 'expect';
 import {
   And,
+  backslashEscapedStringToSQL,
   Between,
   Eq,
   Exists,
@@ -30,6 +31,8 @@ import {
   Raw,
   Select,
   SerializationType,
+  type SerializerExtension,
+  SerializerRegistry,
   Update,
 } from '../../src/index.js';
 
@@ -569,20 +572,31 @@ describe('builder:serialize "Operators"', () => {
          standard SQL. MySQL and MariaDB read a backslash inside a literal as
          an escape, so `escape '\\'` there left the literal open and the
          server rejected the statement - the escape character is quoted by the
-         dialect for that reason. */
-      const query = Select()
-        .from('table1')
-        .where(Like('name', 'a%', { escape: '\\' }));
-      expect(query.generate({ dialect: 'mysql' }).sql).toStrictEqual(
-        "select * from table1 where name like 'a%' escape '\\\\'",
-      );
-      expect(query.generate({ dialect: 'mariadb' }).sql).toStrictEqual(
-        "select * from table1 where name like 'a%' escape '\\\\'",
-      );
-      /* Every other dialect keeps the standard single backslash. */
-      expect(query.generate({ dialect: 'postgres' }).sql).toStrictEqual(
-        "select * from table1 where name like 'a%' escape '\\'",
-      );
+         dialect for that reason. This extension stands in for those dialects,
+         which are not a dependency of this package; their own specs check the
+         real output. */
+      const ext: SerializerExtension = {
+        dialect: 'backslash-test',
+        serialize: (_ctx, type, o) => {
+          if (type === SerializationType.STRING_VALUE && typeof o === 'string')
+            return backslashEscapedStringToSQL(o);
+        },
+      };
+      SerializerRegistry.register(ext);
+      try {
+        const query = Select()
+          .from('table1')
+          .where(Like('name', 'a%', { escape: '\\' }));
+        expect(query.generate({ dialect: 'backslash-test' }).sql).toStrictEqual(
+          "select * from table1 where name like 'a%' escape '\\\\'",
+        );
+        /* A dialect with no string hook keeps the standard single backslash. */
+        expect(query.generate(options).sql).toStrictEqual(
+          "select * from table1 where name like 'a%' escape '\\'",
+        );
+      } finally {
+        SerializerRegistry.unRegister(ext);
+      }
     });
 
     it('should double a quote used as the escape character', () => {

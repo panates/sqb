@@ -104,11 +104,23 @@ export class PostgresSerializer implements SerializerExtension {
         return this._serializeComparison(ctx, o, defFn);
       case SerializationType.DATE_VALUE:
         return this._serializeDateValue(ctx, o, defFn);
+      case SerializationType.BINARY_VALUE:
+        return this._serializeBinaryValue(ctx, o);
       case SerializationType.EXTERNAL_PARAMETER:
         return this._serializeParameter(ctx, o, defFn);
       default:
         return undefined;
     }
+  }
+
+  /**
+   * Writes bytes as `decode('6162', 'hex')`, a `bytea`. PostgreSQL reads the
+   * standard `X'6162'` as a bit string, and the `'\x6162'` text form depends
+   * on `standard_conforming_strings`; `decode` reads the same whatever the
+   * session's settings.
+   */
+  private _serializeBinaryValue(ctx: SerializeContext, o: Uint8Array): string {
+    return "decode('" + ctx.binaryToHex(o) + "', 'hex')";
   }
 
   /** Appends PostgreSQL's `LIMIT`/`OFFSET` pagination clause when the query has a `limit`/`offset` - both are supported independently, so unlike some other dialects no extra rewriting is needed for an offset-only query. */
