@@ -3,6 +3,7 @@ import {
   ILike,
   In,
   Insert,
+  Like,
   NotILike,
   Param,
   Select,
@@ -144,6 +145,17 @@ describe('mysql-dialect:MysqlSerializer', () => {
     const result = query.generate({ dialect: 'mysql' });
     expect(result.sql).toStrictEqual(
       "insert into table1 (b) values (X'00ff275c')",
+    );
+  });
+
+  it('should double a backslash used as the LIKE escape character', () => {
+    /* MySQL reads a backslash inside a literal as an escape, so the
+       standard `escape '\\'` would leave the literal open. */
+    const query = Select()
+      .from('table1')
+      .where(Like('name', 'a%', { escape: '\\' }));
+    expect(query.generate({ dialect: 'mysql' }).sql).toStrictEqual(
+      "select * from table1 where name like 'a%' escape '\\\\'",
     );
   });
 });
