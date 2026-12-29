@@ -171,4 +171,13 @@ describe('mariadb-dialect:MariadbSerializer', () => {
         "lower(code) not like lower('a!%') escape '!'",
     );
   });
+
+  it('should write a Buffer as a binary literal', () => {
+    /* the standard hex literal. */
+    const query = Insert('table1', { b: Buffer.from([0, 255, 39, 92]) });
+    const result = query.generate({ dialect: 'mariadb' });
+    expect(result.sql).toStrictEqual(
+      "insert into table1 (b) values (X'00ff275c')",
+    );
+  });
 });

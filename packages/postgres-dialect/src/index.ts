@@ -22,6 +22,8 @@
  *   `'2026-12-04 14:05:22+03:00'`, so a `timestamptz` column stores the
  *   right moment. A `timestamp`, `date` or `time` column ignores the offset.
  *   A `Date` parameter is passed to the driver unchanged.
+ * - A `Buffer` or `Uint8Array` literal is written as
+ *   `decode('6162', 'hex')`, a `bytea`.
  * - A Temporal value keeps the base builder text: `PlainDate` and
  *   `PlainDateTime` without an offset, `Instant` and `ZonedDateTime` with
  *   one.

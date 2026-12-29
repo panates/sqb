@@ -198,4 +198,36 @@ describe('builder:Serialize insert query', () => {
       P_3: ['x', 'y'],
     });
   });
+
+  /* panates/sqb#151: a Buffer reached the statement as its JSON text. */
+  it('should write a Buffer or Uint8Array as a binary literal, not as JSON', () => {
+    const query = Insert('table1', {
+      a: Buffer.from([0, 255, 39, 92]),
+      b: new Uint8Array([97, 98]),
+      c: Buffer.from('xaby').subarray(1, 3),
+      d: Buffer.alloc(0),
+    });
+    const result = query.generate(options);
+    expect(result.sql).toStrictEqual(
+      "insert into table1 (a, b, c, d) values (X'00ff275c', X'6162', X'6162', X'')",
+    );
+  });
+
+  it('should bind a Buffer as a param if strictParams=true', () => {
+    const buf = Buffer.from('ab');
+    const query = Insert('table1', { b: buf });
+    const result = query.generate({ ...options, strictParams: true });
+    expect(result.sql).toStrictEqual('insert into table1 (b) values (:P_1)');
+    expect(result.params.P_1).toBe(buf);
+  });
+
+  it('should bind a Uint8Array as a Buffer if strictParams=true', () => {
+    /* mssql and oracledb do not read a plain Uint8Array as bytes. */
+    const bytes = new Uint8Array([120, 97, 98, 121]).subarray(1, 3);
+    const query = Insert('table1', { b: bytes });
+    const result = query.generate({ ...options, strictParams: true });
+    expect(result.sql).toStrictEqual('insert into table1 (b) values (:P_1)');
+    expect(Buffer.isBuffer(result.params.P_1)).toStrictEqual(true);
+    expect(result.params.P_1.toString('hex')).toStrictEqual('6162');
+  });
 });

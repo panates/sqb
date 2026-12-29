@@ -163,4 +163,13 @@ describe('mssql-dialect:MSSqlSerializer', () => {
         "lower(code) not like lower('a!%') escape '!'",
     );
   });
+
+  it('should write a Buffer as a binary literal', () => {
+    /* SQL Server's binary constant. */
+    const query = Insert('table1', { b: Buffer.from([0, 255, 39, 92]) });
+    const result = query.generate({ dialect: 'mssql' });
+    expect(result.sql).toStrictEqual(
+      'insert into table1 (b) values (0x00ff275c)',
+    );
+  });
 });

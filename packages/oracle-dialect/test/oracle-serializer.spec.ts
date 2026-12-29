@@ -2,6 +2,7 @@ import {
   Eq,
   ILike,
   In,
+  Insert,
   Ne,
   NotILike,
   NotIn,
@@ -572,6 +573,15 @@ describe('oracle-dialect:OracleSerializer', () => {
     expect(result.sql).toStrictEqual(
       'select * from table1 where lower(name) like lower(:p) and ' +
         "lower(code) not like lower('a!%') escape '!'",
+    );
+  });
+
+  it('should write a Buffer as a binary literal', () => {
+    /* Oracle reads no X'..' literal. */
+    const query = Insert('table1', { b: Buffer.from([0, 255, 39, 92]) });
+    const result = query.generate({ dialect: 'oracle' });
+    expect(result.sql).toStrictEqual(
+      "insert into table1 (b) values (hextoraw('00ff275c'))",
     );
   });
 });

@@ -180,6 +180,8 @@ export class MSSqlSerializer implements SerializerExtension {
         return this._serializeBooleanValue(ctx, o);
       case SerializationType.STRING_VALUE:
         return this._serializeStringValue(ctx, o, defFn);
+      case SerializationType.BINARY_VALUE:
+        return '0x' + ctx.binaryToHex(o);
       case SerializationType.RETURNING_BLOCK:
         return this._serializeReturning();
       case SerializationType.EXTERNAL_PARAMETER:

@@ -2,6 +2,7 @@ import {
   Eq,
   ILike,
   In,
+  Insert,
   NotILike,
   Param,
   Select,
@@ -134,6 +135,15 @@ describe('mysql-dialect:MysqlSerializer', () => {
     expect(result.sql).toStrictEqual(
       'select * from table1 where lower(name) like lower(:p) and ' +
         "lower(code) not like lower('a!%') escape '!'",
+    );
+  });
+
+  it('should write a Buffer as a binary literal', () => {
+    /* the standard hex literal. */
+    const query = Insert('table1', { b: Buffer.from([0, 255, 39, 92]) });
+    const result = query.generate({ dialect: 'mysql' });
+    expect(result.sql).toStrictEqual(
+      "insert into table1 (b) values (X'00ff275c')",
     );
   });
 });

@@ -161,4 +161,28 @@ describe('builder:Serialize update query', () => {
     );
     expect(() => Update('table1', [1] as any)).toThrow(TypeError);
   });
+
+  /* panates/sqb#151: a Buffer reached the statement as its JSON text. */
+  it('should write a Buffer as a binary literal in set and where', () => {
+    const query = Update('table1', { b: Buffer.from('ab') }).where(
+      Eq('b', Buffer.from('cd')),
+    );
+    const result = query.generate(options);
+    expect(result.sql).toStrictEqual(
+      "update table1 set b = X'6162' where b = X'6364'",
+    );
+  });
+
+  it('should bind a Buffer in set and where if strictParams=true', () => {
+    const query = Update('table1', { b: Buffer.from('ab') }).where(
+      Eq('b', new Uint8Array([99, 100])),
+    );
+    const result = query.generate({ ...options, strictParams: true });
+    expect(result.sql).toStrictEqual(
+      'update table1 set b = :P_1 where b = :P_2',
+    );
+    expect(Buffer.isBuffer(result.params.P_1)).toStrictEqual(true);
+    expect(Buffer.isBuffer(result.params.P_2)).toStrictEqual(true);
+    expect(result.params.P_2.toString('hex')).toStrictEqual('6364');
+  });
 });

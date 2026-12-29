@@ -15,6 +15,8 @@
  *   is wrapped in a `ROWNUM` subquery that adds a `row$number` column;
  *   `@sqb/oracle` removes that column from the result.
  * - A `SELECT` without a table reads `from dual`.
+ * - A `Buffer` or `Uint8Array` literal is written as `hextoraw('6162')`.
+ *   No bytes give `hextoraw('')`, which Oracle stores as `NULL`.
  * - Parameters are named: `:name`. A parameter that holds an array is
  *   written into the SQL as a literal list, in every kind of statement,
  *   because Oracle cannot bind an array. `Eq` / `Ne` against an array
