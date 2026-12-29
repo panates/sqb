@@ -1,6 +1,23 @@
 # Changelog
 
-<!-- rman:documented-up-to bf647a82303810879e0d77c06246b38b10114134 -->
+<!-- rman:documented-up-to 87d9166afe38746a21b51011649608118146ac20 -->
+
+## v6.11.3 (2026-12-29)
+
+### 🐛 Bug Fixes
+
+- **builder:** write a Buffer as bytes, not as its JSON text (eab3632)
+- **sqlite:** keep every ':memory:' name in memory (a52820e)
+
+### 🧪 Tests
+
+- **builder:** stop the LIKE escape test depending on run order (93e481b)
+
+### 🧹 Chores
+
+- **deps:** upgrade dependencies (515b218)
+
+---
 
 ## v6.11.2 (2026-12-20)
 
