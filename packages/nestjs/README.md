@@ -110,7 +110,7 @@ All environment variables starts with prefix (SQB\_). This can be configured whi
 | SQB_POOL_FIFO                | Boolean |         | Whether the pool queue operates in FIFO mode          |
 | SQB_POOL_MAX_QUEUE            | Number  |         | Maximum number of queued connection requests          |
 | SQB_POOL_MIN_IDLE             | Number  |         | Minimum number of idle connections to keep            |
-| SQB_POOL_VALIDATION           | Boolean |         | Enables validation of connections before use          |
+| SQB_POOL_VALIDATION           | Boolean |         | Runs a test query on an idle connection before use    |
 | SQB_POOL_HOUSE_KEEP_INTERVAL | Number  |         | Interval (ms) for pool housekeeping tasks             |
 
 <!--- END env --->

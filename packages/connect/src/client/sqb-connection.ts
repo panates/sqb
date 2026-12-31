@@ -226,11 +226,15 @@ export class SqbConnection extends AsyncEventEmitter<SqbConnectionEvents> {
     // both calls passing the guard and releasing the same connection twice.
     const intlcon = this._intlcon;
     this._intlcon = undefined;
-    await this.emitAsyncSerial('close');
-    this.client.pool.release(intlcon, (e: any) => {
-      if (e) this.client.emit('error', e);
-    });
-    debug('[%s] closed', intlcon.sessionId);
+    try {
+      await this.emitAsyncSerial('close');
+    } finally {
+      // A failing listener must not keep the connection out of the pool.
+      this.client.pool.release(intlcon, (e: any) => {
+        if (e) this.client.emit('error', e);
+      });
+      debug('[%s] closed', intlcon.sessionId);
+    }
   }
 
   /**

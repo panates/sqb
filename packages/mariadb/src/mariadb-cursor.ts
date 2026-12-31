@@ -9,6 +9,7 @@ export class MariadbCursor implements Adapter.Cursor {
   private _iterator?: AsyncIterableIterator<any>;
   private readonly _rowType: RowType;
   private readonly _stream: Readable;
+  private _error?: Error;
 
   /** @internal */
   constructor(
@@ -19,6 +20,10 @@ export class MariadbCursor implements Adapter.Cursor {
   ) {
     this._rowType = opts.rowType;
     this._stream = stream;
+    // The driver emits `error` without destroying the stream, and the
+    // iterator listens only from the first read on. An error before that
+    // would be lost, and the rows that did arrive would look like all of them.
+    stream.on('error', (error: Error) => (this._error ??= error));
     this._iterator = stream[Symbol.asyncIterator]();
   }
 
@@ -46,6 +51,7 @@ export class MariadbCursor implements Adapter.Cursor {
    *
    * @param nRows - The most rows to return.
    * @returns The rows, or `undefined` when no rows are left or the cursor is closed.
+   * @throws Error The error that ended the result early, such as a lost connection.
    */
   async fetch(nRows: number): Promise<any[] | undefined> {
     if (!this._iterator) return undefined;
@@ -54,6 +60,7 @@ export class MariadbCursor implements Adapter.Cursor {
       const r = await this._iterator.next();
       if (r.done) {
         this._iterator = undefined;
+        if (this._error) throw this._error;
         break;
       }
       rows.push(r.value);

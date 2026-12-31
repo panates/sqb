@@ -93,6 +93,11 @@ export class OraConnection implements Adapter.Connection {
     this._inTransaction = false;
   }
 
+  /** Whether the driver still has the connection open. Sends nothing to the server. */
+  isAlive(): boolean {
+    return !!this.intlcon?.isHealthy();
+  }
+
   /**
    * Checks the connection by running `select 1 from dual`.
    *
