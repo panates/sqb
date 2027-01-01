@@ -35,7 +35,7 @@
     "mssql": "^12.8.9",
     "mysql2": "^3.27.0",
     "oracledb": "^26.2.0",
-    "postgrejs": "^3.18.2",
+    "postgrejs": "^3.18.3",
     "sql.js": "^1.17.0"
   },
   "type": "module",
