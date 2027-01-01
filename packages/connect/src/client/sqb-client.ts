@@ -137,14 +137,21 @@ export class SqbClient extends AsyncEventEmitter<SqbClientEvents> {
     poolOptions.maxUses = coerceToInt(popts.maxUses, 0);
     poolOptions.min = coerceToInt(popts.min, 0);
     poolOptions.minIdle = coerceToInt(popts.minIdle, 0);
-    poolOptions.validation = coerceToBoolean(popts.validation, false);
+    /* The pool calls `validate` only when this is on. It is always on, so that
+       a connection the driver knows is closed is never handed out; the user's
+       `validation` option decides whether `validate` also queries the server. */
+    poolOptions.validation = true;
+    const testOnAcquire = coerceToBoolean(popts.validation, false);
 
     const cfg = { ...config };
     const poolFactory: PoolFactory<Adapter.Connection> = {
       create: () => adapter.connect(cfg),
       destroy: instance => instance.close(),
       reset: async instance => instance.reset(),
-      validate: instance => instance.test(),
+      validate: instance => {
+        if (instance.isAlive?.() === false) return false;
+        return testOnAcquire ? instance.test() : true;
+      },
     };
 
     this._pool = createPool<Adapter.Connection>(poolFactory, poolOptions);
@@ -192,7 +199,9 @@ export class SqbClient extends AsyncEventEmitter<SqbClientEvents> {
    * on the connection before `fn` gets it.
    *
    * @param fn - Callback that receives the connection.
-   * @param options - Connection options (for example `autoCommit`).
+   * @param options - Connection options. With `autoCommit: false` the first
+   *   query starts a transaction: call `connection.commit()`, or the changes
+   *   are rolled back when the connection is released.
    * @returns What `fn` returns.
    *
    * @example
@@ -212,7 +221,9 @@ export class SqbClient extends AsyncEventEmitter<SqbClientEvents> {
    * Takes a connection from the pool. You must call `connection.release()`
    * when done. The `acquire(fn)` form releases it for you.
    *
-   * @param options - Connection options (for example `autoCommit`).
+   * @param options - Connection options. With `autoCommit: false` the first
+   *   query starts a transaction: call `connection.commit()`, or the changes
+   *   are rolled back when the connection is released.
    * @returns The acquired connection.
    */
   async acquire(options?: ConnectionOptions): Promise<SqbConnection>;
@@ -226,7 +237,7 @@ export class SqbClient extends AsyncEventEmitter<SqbClientEvents> {
         connection.release();
       }
     }
-    const options = arg1 as ConnectionOptions;
+    const options = arg0 as ConnectionOptions;
     const adapterConnection = await this._pool.acquire();
     const opts = { autoCommit: this.defaults.autoCommit, ...options };
     const connection = new SqbConnection(this, adapterConnection, opts);

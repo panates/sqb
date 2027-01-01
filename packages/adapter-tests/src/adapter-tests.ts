@@ -241,6 +241,14 @@ export function initAdapterTests(
     ).rejects.toBeDefined();
   });
 
+  it('should return error if sql is invalid in cursor mode', async () => {
+    if (!adapter.features?.cursor) return;
+    connection = await adapter.connect(clientConfig);
+    await expect(
+      connection.execute({ sql: 'select * from no_such_table', cursor: true }),
+    ).rejects.toBeDefined();
+  });
+
   it('should insert record with returning', async () => {
     connection = await adapter.connect(clientConfig);
     const givenName = 'X' + Math.floor(Math.random() * 1000000);

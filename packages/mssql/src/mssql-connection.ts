@@ -209,9 +209,10 @@ export class MssqlConnection implements Adapter.Connection {
       const request = this._newRequest();
       this._bindParams(request, query.params);
       request.stream = true;
-      const columnsPromise = new Promise<IColumnMetadata>(resolve =>
-        request.once('recordset', resolve),
-      );
+      const columnsPromise = new Promise<IColumnMetadata>((resolve, reject) => {
+        request.once('recordset', resolve);
+        request.once('error', reject);
+      });
       const cursor = new MssqlCursor(request, { rowType });
       this._openCursor = cursor;
       request.query(query.sql).catch(() => {

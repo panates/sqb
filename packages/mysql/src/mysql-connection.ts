@@ -54,6 +54,8 @@ export class MysqlConnection implements Adapter.Connection {
   private readonly _sessionTimeZone: string | false | undefined;
   private _appliedTimeZone?: string;
   private _noNamedZones = false;
+  /** Fails the cursor query that is running, if there is one. */
+  private _failCursor?: (error: Error) => void;
 
   /** @internal */
   constructor(
@@ -141,6 +143,8 @@ export class MysqlConnection implements Adapter.Connection {
     // fully consumed; end() waits for all in-flight commands to finish
     // and would hang in that case.
     conn.destroy();
+    // The driver reports nothing for a connection closed from this side.
+    this._failCursor?.(new Error('Connection closed'));
   }
 
   /**
@@ -180,6 +184,13 @@ export class MysqlConnection implements Adapter.Connection {
   /** Whether this connection has started a transaction that is not yet committed or rolled back. */
   getInTransaction(): boolean {
     return this._inTransaction;
+  }
+
+  /** Whether the driver still has the connection open. Sends nothing to the server. */
+  isAlive(): boolean {
+    /* The promise wrapper declares `state` too, but does not have it. */
+    const state = (this.intlcon as any)?.connection.state;
+    return !!state && state !== 'error' && state !== 'disconnected';
   }
 
   /** Checks the connection by running `select 1`. */
@@ -253,6 +264,9 @@ export class MysqlConnection implements Adapter.Connection {
     const rowType = query.objectRows ? 'object' : 'array';
 
     if (query.cursor) {
+      // The driver reports a query on a lost connection to the connection's
+      // `error` listeners only, so nothing would settle the promise below.
+      if (!this.isAlive()) throw new Error('Connection lost');
       const rawQuery = (intlcon as any).connection.query(
         { sql: query.sql, rowsAsArray },
         params,
@@ -264,6 +278,7 @@ export class MysqlConnection implements Adapter.Connection {
         rawQuery.on('fields', (f: any[]) => resolve(f));
         rawQuery.on('error', reject);
       });
+      this._watchCursorQuery(rawQuery);
       const cursor = new MysqlCursor(rawQuery, { rowType });
       out.fields = this._convertFields(await fieldsPromise);
       out.rowType = rowType;
@@ -281,6 +296,32 @@ export class MysqlConnection implements Adapter.Connection {
       out.rows = query.fetchRows ? rows.slice(0, query.fetchRows) : rows;
     }
     return out;
+  }
+
+  /**
+   * Makes a cursor query fail when the connection is lost or closed before
+   * the last row has arrived. The driver tells a lost connection only to
+   * queries that have a callback, and a streamed query has none, so reading
+   * its next row would wait forever.
+   */
+  private _watchCursorQuery(rawQuery: any) {
+    const core = (this.intlcon as any).connection;
+    const socket = core.stream;
+    const stop = () => {
+      core.off('error', fail);
+      socket.off('close', onClose);
+      rawQuery.off('end', stop);
+      if (this._failCursor === fail) this._failCursor = undefined;
+    };
+    const fail = (error: Error) => {
+      stop();
+      rawQuery.emit('error', error);
+    };
+    const onClose = () => fail(new Error('Connection lost'));
+    core.on('error', fail);
+    socket.on('close', onClose);
+    rawQuery.on('end', stop);
+    this._failCursor = fail;
   }
 
   /** Looks up (and caches, in `autoIncrementColumnCache`) the `AUTO_INCREMENT` column name for `table`, used to re-select a just-inserted row when emulating `RETURNING`. */

@@ -60,6 +60,11 @@ export class MariadbConnection implements Adapter.Connection {
   ) {
     this.intlcon = conn;
     this._sessionTimeZone = sessionTimeZone;
+    /* Without a listener, the driver throws the loss of an idle connection as
+       an uncaught exception, which ends the process. There is nothing to do
+       here: a running query rejects with the error, and `isAlive()` keeps the
+       pool from handing the connection out again. */
+    conn.on('error', () => undefined);
   }
 
   /**
@@ -178,6 +183,11 @@ export class MariadbConnection implements Adapter.Connection {
   /** Whether this connection has started a transaction that is not yet committed or rolled back. */
   getInTransaction(): boolean {
     return this._inTransaction;
+  }
+
+  /** Whether the driver still has the connection open. Sends nothing to the server. */
+  isAlive(): boolean {
+    return !!this.intlcon?.isValid();
   }
 
   /** Checks the connection by running `select 1`. */

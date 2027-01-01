@@ -49,6 +49,14 @@ export namespace Adapter {
     reset: () => Promise<void>;
     /** Validates that the connection is still usable (used by the pool for health checks). */
     test: () => Promise<void>;
+    /**
+     * Tells from what the driver already knows whether the connection is
+     * still open. It must not send anything to the server. The pool calls it
+     * each time it is about to hand out an idle connection, and replaces the
+     * connection when it returns `false`. Leave it out if the driver cannot
+     * tell, or reconnects by itself.
+     */
+    isAlive?: () => boolean;
     /** Begins a transaction. */
     startTransaction: () => Promise<void>;
     /** Creates a savepoint within the current transaction, if the driver supports savepoints. */

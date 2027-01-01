@@ -53,7 +53,8 @@ describe('connect:Client', () => {
     expect(opts.min).toStrictEqual(0);
     expect(opts.minIdle).toStrictEqual(0);
     expect(opts.maxQueue).toStrictEqual(1000);
-    expect(opts.validation).toStrictEqual(false);
+    /* Always on: `validate` also checks that the connection is still open. */
+    expect(opts.validation).toStrictEqual(true);
   });
 
   it('should apply pool.fifo, pool.houseKeepInterval and pool.maxUses', async () => {
@@ -298,6 +299,81 @@ describe('connect:Client', () => {
     const c2 = (await client.execute('select count(*) from customers')).rows[0]
       .count;
     expect(c2).toStrictEqual(c);
+  });
+
+  describe('acquire() options', () => {
+    let defaultAutoCommit: boolean | undefined;
+
+    beforeEach(() => (defaultAutoCommit = client.defaults.autoCommit));
+    afterEach(() => (client.defaults.autoCommit = defaultAutoCommit));
+
+    const count = async () =>
+      Number(
+        (await client.execute('select count(*) as n from customers')).rows![0]
+          .n,
+      );
+    const insert = (connection: SqbConnection, autoCommit?: boolean) =>
+      connection.execute(
+        Insert('customers', { given_name: 'acquire-options' }),
+        autoCommit == null ? undefined : { autoCommit },
+      );
+
+    it('should acquire(options) roll back uncommitted changes with "autoCommit: false"', async () => {
+      const n = await count();
+      const connection = await client.acquire({ autoCommit: false });
+      await insert(connection);
+      expect(connection.inTransaction).toStrictEqual(true);
+      expect(await count()).toStrictEqual(n);
+      await connection.close();
+      expect(await count()).toStrictEqual(n);
+    });
+
+    it('should acquire(options) keep changes after commit()', async () => {
+      const n = await count();
+      const connection = await client.acquire({ autoCommit: false });
+      await insert(connection);
+      await connection.commit();
+      await connection.close();
+      expect(await count()).toStrictEqual(n + 1);
+    });
+
+    it('should acquire(callback, options) use the options', async () => {
+      const n = await count();
+      await client.acquire(connection => insert(connection), {
+        autoCommit: false,
+      });
+      expect(await count()).toStrictEqual(n);
+      await client.acquire(
+        async connection => {
+          await insert(connection);
+          await connection.commit();
+        },
+        { autoCommit: false },
+      );
+      expect(await count()).toStrictEqual(n + 1);
+    });
+
+    it('should override defaults.autoCommit', async () => {
+      const n = await count();
+      client.defaults.autoCommit = false;
+      await client.acquire(connection => insert(connection), {
+        autoCommit: true,
+      });
+      expect(await count()).toStrictEqual(n + 1);
+      await client.acquire(connection => insert(connection), {
+        autoCommit: undefined,
+      });
+      await client.acquire(connection => insert(connection));
+      expect(await count()).toStrictEqual(n + 1);
+    });
+
+    it('should let execute() options override them', async () => {
+      const n = await count();
+      await client.acquire(connection => insert(connection, true), {
+        autoCommit: false,
+      });
+      expect(await count()).toStrictEqual(n + 1);
+    });
   });
 
   it('should getDriverConnection() return the driver connection in the open transaction', async () => {

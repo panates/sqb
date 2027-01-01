@@ -20,6 +20,10 @@ export class MysqlCursor implements Adapter.Cursor {
   ) {
     this._rowType = opts.rowType;
     this._stream = rawQuery.stream();
+    // The iterator listens for errors only from the first read on. An error
+    // before that would be an uncaught exception; the first read rejects
+    // with it anyway.
+    this._stream.on('error', () => undefined);
     this._iterator = this._stream[Symbol.asyncIterator]();
   }
 
@@ -47,6 +51,7 @@ export class MysqlCursor implements Adapter.Cursor {
    *
    * @param nRows - The most rows to return.
    * @returns The rows, or `undefined` when no rows are left or the cursor is closed.
+   * @throws Error The error that ended the result early, such as a lost connection.
    */
   async fetch(nRows: number): Promise<any[] | undefined> {
     if (!this._iterator) return undefined;

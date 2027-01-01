@@ -140,6 +140,11 @@ export interface ClientConfiguration {
    * `acquireTimeoutMillis` 0, `fifo` true, `houseKeepInterval` 1000,
    * `idleTimeoutMillis` 30000, `max` 10, `maxQueue` 1000, `min` 0,
    * `minIdle` 0, `validation` false.
+   *
+   * An idle connection that the driver knows is closed is always replaced
+   * before it is handed out. `validation: true` also runs a test query on
+   * each idle connection first, which finds a connection that was lost
+   * without the driver noticing, at the cost of one round trip.
    */
   pool?: PoolConfiguration;
 

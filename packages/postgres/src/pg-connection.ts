@@ -3,6 +3,7 @@ import { tokenize } from 'fast-tokenizer';
 import {
   BindParam,
   Connection,
+  ConnectionState,
   DataTypeOIDs,
   type FieldInfo,
   type OID,
@@ -148,6 +149,11 @@ export class PgConnection implements Adapter.Connection {
     return !!(this.intlcon && this.intlcon.inTransaction);
   }
 
+  /** Whether the driver still has the connection open. Sends nothing to the server. */
+  isAlive(): boolean {
+    return this.intlcon?.state === ConnectionState.READY;
+  }
+
   /**
    * Checks the connection by running `select 1`.
    *
@@ -240,7 +246,7 @@ export class PgConnection implements Adapter.Connection {
     const out: Adapter.Response = {};
     if (resp.fields) out.fields = this._convertFields(resp.fields);
     if (resp.rows) out.rows = resp.rows;
-    if (resp.cursor) out.cursor = PgCursor.create(resp.cursor);
+    if (resp.cursor) out.cursor = PgCursor.create(resp.cursor, this.intlcon);
     if (resp.rowType)
       out.rowType = resp.rowType === 'array' ? 'array' : 'object';
     if (resp.rowsAffected) out.rowsAffected = resp.rowsAffected;
