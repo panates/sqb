@@ -1,6 +1,18 @@
 # Changelog
 
-<!-- rman:documented-up-to 87d9166afe38746a21b51011649608118146ac20 -->
+<!-- rman:documented-up-to de14f9015c13360f09a6592601edacab0906b27c -->
+
+## v6.11.4 (2027-01-01)
+
+### 🐛 Bug Fixes
+
+- recover from lost connections and apply acquire() options (930d610)
+
+### 🧹 Chores
+
+- **deps:** upgrade dependencies (639f937)
+
+---
 
 ## v6.11.3 (2026-12-29)
 
