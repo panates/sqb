@@ -1,7 +1,7 @@
 {
   "name": "@sqb/builder",
   "description": "Extensible multi-dialect SQL query builder written with TypeScript",
-  "version": "6.11.3",
+  "version": "6.11.4",
   "author": "Panates",
   "private": true,
   "license": "BSD-3-Clause",
